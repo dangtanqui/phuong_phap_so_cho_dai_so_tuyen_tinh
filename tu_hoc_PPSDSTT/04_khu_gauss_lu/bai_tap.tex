@@ -1,0 +1,348 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 4 (BÀI TẬP)}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 4. Khử Gauss \& phân rã LU --- Bài tập}
+\def\coversubtitle{17 bài: khái niệm, tính tay, Octave/Python; có gợi ý và lời giải đầy đủ}
+\input{../_template/preamble.tex}
+\newcommand{\xx}{\times}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+\section*{Hướng dẫn}
+\addcontentsline{toc}{section}{Hướng dẫn}
+\begin{itemize}
+  \item Phần A: hiểu khái niệm. Phần B: tính tay (phân số đẹp). Phần C: Octave/Python. Độ khó tăng dần.
+  \item Các hàm \code{the\_nguoc}, \code{the\_xuoi}, \code{lu\_khong\_tru}, \code{lu\_tru\_mot\_phan}, \code{giai\_lu} nằm trong \code{code/} của bài 4 (\code{addpath("code")}).
+  \item Tự làm trước; \textsf{Gợi ý} chỉ đọc khi bí; \textsf{Lời giải} ở cuối, mọi con số đã kiểm tra bằng máy, mọi output là chạy thật (thời gian phụ thuộc máy).
+\end{itemize}
+
+% =====================================================================
+\section{Phần A --- Hiểu khái niệm}
+
+\begin{baitap}[title={Bài A1 (đúng hay sai? giải thích)}]
+\begin{enumerate}[label=(\alph*)]
+  \item Mọi ma trận khả nghịch đều có phân rã $A=LU$ (không đổi hàng).
+  \item Với chọn trụ một phần, mọi hệ số nhân thoả $|\ell_{ik}|\le1$.
+  \item Giải hai hệ $A\bx=\bb_1$, $A\bx=\bb_2$ tốn gấp đôi giải một hệ.
+  \item Nếu $A$ khả nghịch và $A=L_1U_1=L_2U_2$ với $L_1,L_2$ tam giác dưới đơn vị thì $L_1=L_2$, $U_1=U_2$.
+  \item \code{np.linalg.solve(U, b)} với $U$ tam giác trên chỉ tốn $n^2$ flop.
+  \item Khử Gauss không chọn trụ chỉ hỏng khi gặp trụ \emph{đúng bằng} 0.
+\end{enumerate}
+\end{baitap}
+
+\begin{baitap}[title={Bài A2 (đếm chi phí)}]
+\begin{enumerate}[label=(\alph*)]
+  \item Thế xuôi với $L$ tam giác dưới \emph{đơn vị} (đường chéo bằng 1, không cần chia) tốn đúng bao nhiêu flop?
+  \item Máy của bạn chạy LU khoảng $5$ Gflop/s. Ước lượng thời gian giải một hệ $n=3000$, và $50$ hệ cùng ma trận nếu (i) gọi \code{solve} 50 lần, (ii) phân rã một lần.
+  \item Vì sao tính $\bx=A^{-1}\bb$ bằng cách tính $A^{-1}$ trước tốn gấp khoảng 3 lần \code{A\textbackslash b}?
+\end{enumerate}
+\end{baitap}
+
+\begin{baitap}[title={Bài A3 (ma trận ba đường chéo --- vẽ sơ đồ)}]
+Ma trận ba đường chéo $n\times n$ chỉ khác 0 trên đường chéo chính và hai đường sát nó (ví dụ \code{tridiag(-1,2,-1)} của bài toán truyền nhiệt). Vẽ sơ đồ $\times$/$0$ cho $n=5$ qua từng bước khử Gauss (không đổi hàng). $L$, $U$ có dạng gì? Chi phí khử còn bao nhiêu (theo $n$)? (Bài 05 sẽ khai thác điều này.)
+\end{baitap}
+
+% =====================================================================
+\section{Phần B --- Tính tay}
+
+\begin{baitap}[title={Bài B1 (thế ngược, thế xuôi)}]
+Giải $U\bx=\mathbf c$ và $L\by=\bb$ với
+\[
+U=\begin{bmatrix}3&-1&2\\0&2&1\\0&0&4\end{bmatrix},\ \mathbf c=\begin{bmatrix}9\\4\\8\end{bmatrix};\qquad
+L=\begin{bmatrix}1&0&0\\-1&1&0\\2&3&1\end{bmatrix},\ \bb=\begin{bmatrix}1\\1\\9\end{bmatrix}.
+\]
+\end{baitap}
+
+\begin{baitap}[title={Bài B2 (khử Gauss ra LU)}]
+Khử Gauss (không đổi hàng) $A=\begin{bmatrix}1&1&1\\2&3&5\\4&6&8\end{bmatrix}$. Ghi các hệ số nhân, viết $L$, $U$, kiểm tra $LU=A$, và tính $\det A$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B3 (một phân rã, hai vế phải)}]
+Dùng $L,U$ của bài B2, giải $A\bx=\bb$ với $\bb=(3,10,18)$ và $\bb'=(1,0,0)$. Nghiệm thứ hai có ý nghĩa gì đối với $A^{-1}$?
+\end{baitap}
+
+\begin{baitap}[title={Bài B4 (thứ tự nhân ma trận khử, phỏng theo GVL 3.2.6)}]
+Với bài B2, viết $M_1$, $M_2$ và $M_1^{-1}$, $M_2^{-1}$. Tính $M_1^{-1}M_2^{-1}$ và $M_2^{-1}M_1^{-1}$. Tích nào bằng $L$? Vì sao tích kia có thêm một số ``lạ''?
+\end{baitap}
+
+\begin{baitap}[title={Bài B5 (chọn trụ một phần bằng tay)}]
+Tìm $P$, $L$, $U$ với $PA=LU$ bằng chọn trụ một phần cho $A=\begin{bmatrix}1&2&2\\4&4&2\\4&6&4\end{bmatrix}$ (khi hai ứng viên bằng nhau, chọn hàng trên). Suy ra $\det A$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B6 (trụ nhỏ trên máy 3 chữ số, GVL 3.3)}]
+Trên máy thập phân 3 chữ số, giải $\begin{bmatrix}0.0001&1\\1&1\end{bmatrix}\bx=\begin{bmatrix}1\\2\end{bmatrix}$ (a) không chọn trụ, (b) có chọn trụ một phần. Nghiệm đúng $\approx(1.0001,\ 0.9999)$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B7 (tồn tại và duy nhất)}]
+(a) Chứng minh $\begin{bmatrix}0&1\\1&0\end{bmatrix}$ không có phân rã LU (với $L$ tam giác dưới bất kỳ, $U$ tam giác trên bất kỳ). (b) Chứng minh nếu $A$ khả nghịch thì phân rã $A=LU$ với $L$ đơn vị, nếu có, là duy nhất.
+\end{baitap}
+\begin{goiy}
+(b) Từ $L_1U_1=L_2U_2$ suy ra $L_2^{-1}L_1=U_2U_1^{-1}$. Vế trái tam giác dưới đơn vị, vế phải tam giác trên.
+\end{goiy}
+
+\begin{baitap}[title={Bài B8 (định thức)}]
+(a) Tính $\det A$ của bài B2 và B5 qua LU. (b) Octave cho \code{det(0.5*eye(2000))} bằng \code{0}. Ma trận $0.5I$ có suy biến không? Giải thích con số $0$ và nói cách tính đúng $\log|\det|$.
+\end{baitap}
+
+% =====================================================================
+\section{Phần C --- Octave/Python}
+
+\begin{baitap}[title={Bài C1 (kiểm thử hàm tự viết)}]
+Với \code{rand("seed",5)}, \code{A = rand(5)}, \code{b = rand(5,1)}: so sánh \code{lu\_tru\_mot\_phan} với \code{lu} (khác biệt của $L$, $U$, $P$), tính $\|PA-LU\|$, và so nghiệm \code{giai\_lu} với \code{A\textbackslash b}. Kiểm tra $\max|\ell_{ij}|\le1$.
+\end{baitap}
+
+\begin{baitap}[title={Bài C2 (nhiều vế phải trong Python)}]
+Với \code{rng = np.random.default\_rng(0)}, $A$ ngẫu nhiên $1500\times1500$, $B$ ngẫu nhiên $1500\times300$: so sánh thời gian gọi \code{np.linalg.solve} trong vòng lặp cho từng cột với \code{lu\_factor} một lần $+$ \code{lu\_solve(f, B)}. Kiểm tra hai kết quả trùng nhau.
+\end{baitap}
+
+\begin{baitap}[title={Bài C3 (hệ số tăng trưởng trên ma trận ngẫu nhiên)}]
+Với \code{rand("seed",1)}, $A$ có phần tử đều trên $[-1,1]$, $n=50,100,\dots,800$, tính $\rho=\max|u_{ij}|/\max|a_{ij}|$ từ \code{lu}, so với cận $2^{n-1}$. Kết luận gì về ``chọn trụ một phần ổn định trong thực hành''?
+\end{baitap}
+
+\begin{baitap}[title={Bài C4 (sai số lùi: có và không chọn trụ)}]
+Với \code{rand("seed",2)}, $A$ = \code{rand(100)} và $B$ là $A$ nhưng $b_{11}=10^{-14}$. Với mỗi ma trận, tính sai số lùi tương đối $\|M-LU\|/\|M\|$ (không chọn trụ) và $\|PM-LU\|/\|M\|$ (có chọn trụ), cùng $\max|\ell_{ij}|$. Giải thích.
+\end{baitap}
+
+\begin{baitap}[title={Bài C5 (sai số chuẩn của hệ số hồi quy --- khi thật cần $A^{-1}$)}]
+Dùng dữ liệu giá nhà ở mục ``Kết nối KHDL'' của bài lý thuyết (seed 3, 200 căn). Giải phương trình chuẩn bằng \code{lu\_tru\_mot\_phan}/\code{giai\_lu}, ước lượng $\hat\sigma^2=\|\mathbf y-X\hat{\mathbf w}\|^2/(n-p)$, rồi tính sai số chuẩn $\mathrm{se}_j=\sqrt{\hat\sigma^2[(X^\top X)^{-1}]_{jj}}$ bằng chính phân rã LU đã có, và thống kê $t_j=\hat w_j/\mathrm{se}_j$. Đặc trưng nào có ý nghĩa thống kê?
+\end{baitap}
+\begin{goiy}
+$(X^\top X)^{-1}$ $=$ \code{giai\_lu(L, U, P, eye(p))} --- không phân rã lại.
+\end{goiy}
+
+\begin{baitap}[title={Bài C6 (log-định thức của ma trận hiệp phương sai)}]
+Với \code{rand("seed",4)}, $n=300$, \code{Z = rand(n)}, \code{S = 0.01*eye(n) + 1e-4*(Z*Z')/n}. Tính \code{log(det(S))} và $\log|\det S|$ qua đường chéo của $U$ trong \code{lu}. Giải thích. Ở đâu trong KHDL cần $\log\det$ của ma trận hiệp phương sai?
+\end{baitap}
+
+% =====================================================================
+\section{Lời giải}
+
+\subsection*{Phần A}
+\begin{loigiai}[title={A1}]
+\begin{enumerate}[label=(\alph*)]
+  \item \textbf{Sai.} $\begin{bmatrix}0&1\\1&1\end{bmatrix}$ khả nghịch nhưng trụ đầu bằng 0 (bài B7). Cần đổi hàng: luôn có $PA=LU$.
+  \item \textbf{Đúng.} Trụ là phần tử có trị tuyệt đối lớn nhất trong cột, nên $|\ell_{ik}|=|a_{ik}|/|a_{kk}|\le1$.
+  \item \textbf{Sai} (nếu làm đúng cách). Phân rã một lần $\frac23n^3$, mỗi vế phải thêm $2n^2$: hai hệ tốn $\frac23n^3+4n^2$, gần như bằng một hệ.
+  \item \textbf{Đúng.} Bài B7(b).
+  \item \textbf{Sai.} \code{np.linalg.solve} không kiểm tra cấu trúc, luôn chạy LU ($\frac23n^3$). Dùng \code{scipy.linalg.solve\_triangular}.
+  \item \textbf{Sai.} Trụ \emph{nhỏ} (so với các phần tử khác trong cột) đã đủ làm hệ số nhân khổng lồ và nghiệm sai hoàn toàn, như ví dụ trụ $10^{-20}$ (và bài B6, C4).
+\end{enumerate}
+\end{loigiai}
+
+\begin{loigiai}[title={A2}]
+(a) Hàng $i$: $(i-1)$ nhân $+$ $(i-1)$ trừ, không chia: $\sum_{i=1}^n2(i-1)=n(n-1)=n^2-n$ flop.
+
+(b) $\frac23\cdot3000^3=1.8\times10^{10}$ flop $\approx3.6$ s; thế xuôi/ngược $2n^2=1.8\times10^7$ flop $\approx0.004$ s. (i) 50 lần: $\approx180$ s. (ii) $3.6+50\times0.004\approx3.8$ s.
+
+(c) Tính $A^{-1}$ tốn khoảng $2n^3$ (phân rã $\frac23n^3$ rồi $n$ cặp thế xuôi/ngược, tận dụng số 0 của $I$), rồi nhân $A^{-1}\bb$ thêm $2n^2$. \code{A\textbackslash b} chỉ $\frac23n^3+2n^2$. Tỉ lệ $\approx2n^3:\frac23n^3=3$. Ngoài ra kết quả thường kém chính xác hơn.
+\end{loigiai}
+
+\begin{loigiai}[title={A3}]
+\[
+\begin{bmatrix}\xx&\xx&&&\\ \xx&\xx&\xx&&\\ &\xx&\xx&\xx&\\ &&\xx&\xx&\xx\\ &&&\xx&\xx\end{bmatrix}
+\to
+\begin{bmatrix}\xx&\xx&&&\\ 0&\xx&\xx&&\\ &\xx&\xx&\xx&\\ &&\xx&\xx&\xx\\ &&&\xx&\xx\end{bmatrix}
+\to\cdots\to
+\begin{bmatrix}\xx&\xx&&&\\ &\xx&\xx&&\\ &&\xx&\xx&\\ &&&\xx&\xx\\ &&&&\xx\end{bmatrix}
+\]
+Ở bước $k$ chỉ có \emph{một} hàng cần khử (hàng $k+1$), và hàng $k$ chỉ có 2 phần tử khác 0 (vị trí $k$, $k+1$) nên chỉ cập nhật đúng 1 phần tử. Không có phần tử mới nào khác 0 xuất hiện (không ``fill-in''). Do đó $L$ chỉ có đường chéo (bằng 1) và một đường dưới; $U$ có đường chéo và một đường trên (hai ma trận ``hai đường chéo''). Mỗi bước $O(1)$ flop (1 chia, 1 nhân, 1 trừ), tổng $\approx3n$ flop cho phân rã --- $O(n)$ thay vì $O(n^3)$. Đó là thuật toán Thomas (bài 05).
+\end{loigiai}
+
+\subsection*{Phần B}
+\begin{loigiai}[title={B1}]
+Thế ngược: $x_3=8/4=2$; $x_2=(4-1\cdot2)/2=1$; $x_1=(9-(-1)\cdot1-2\cdot2)/3=(9+1-4)/3=2$. Vậy $\bx=(2,1,2)$. Kiểm tra: $3\cdot2-1+4=9$, $2+2=4$, $8$. \checkmark
+
+Thế xuôi: $y_1=1$; $y_2=1-(-1)\cdot1=2$; $y_3=9-2\cdot1-3\cdot2=1$. Vậy $\by=(1,2,1)$.
+\end{loigiai}
+
+\begin{loigiai}[title={B2}]
+Bước 1, trụ $a_{11}=1$: $\ell_{21}=2$, hàng 2: $(2,3,5)-2(1,1,1)=(0,1,3)$; $\ell_{31}=4$, hàng 3: $(4,6,8)-4(1,1,1)=(0,2,4)$.\\
+Bước 2, trụ $1$: $\ell_{32}=2$, hàng 3: $(0,2,4)-2(0,1,3)=(0,0,-2)$.
+\[
+L=\begin{bmatrix}1&0&0\\2&1&0\\4&2&1\end{bmatrix},\qquad U=\begin{bmatrix}1&1&1\\0&1&3\\0&0&-2\end{bmatrix}.
+\]
+Kiểm tra hàng 3 của $LU$: $4(1,1,1)+2(0,1,3)+1(0,0,-2)=(4,6,8)$. \checkmark\ $\det A=1\cdot1\cdot(-2)=-2$. (Octave: \code{lu\_khong\_tru(A2)} cho đúng $L,U$ trên; \code{det(A2)} cho \code{-2}.)
+\end{loigiai}
+
+\begin{loigiai}[title={B3}]
+$\bb=(3,10,18)$: thế xuôi $y_1=3$, $y_2=10-2\cdot3=4$, $y_3=18-4\cdot3-2\cdot4=-2$; thế ngược $x_3=-2/(-2)=1$, $x_2=4-3\cdot1=1$, $x_1=3-1-1=1$. $\bx=(1,1,1)$.
+
+$\bb'=(1,0,0)$: $y=(1,\ 0-2,\ 0-4+4)=(1,-2,0)$; $x_3=0$, $x_2=-2-0=-2$, $x_1=1-(-2)-0=3$. $\bx'=(3,-2,0)$ (Octave: \code{A2\textbackslash[1;0;0]} cho \code{3 -2 0}).
+
+$A\bx'=\be_1$ nên $\bx'$ là \textbf{cột đầu tiên của $A^{-1}$}. Lặp lại với $\be_2,\be_3$ ta được toàn bộ $A^{-1}$ mà không phân rã lại.
+\end{loigiai}
+
+\begin{loigiai}[title={B4}]
+$M_1=\begin{bmatrix}1&0&0\\-2&1&0\\-4&0&1\end{bmatrix}$, $M_2=\begin{bmatrix}1&0&0\\0&1&0\\0&-2&1\end{bmatrix}$; $M_1^{-1}=\begin{bmatrix}1&0&0\\2&1&0\\4&0&1\end{bmatrix}$, $M_2^{-1}=\begin{bmatrix}1&0&0\\0&1&0\\0&2&1\end{bmatrix}$.
+
+$M_1^{-1}M_2^{-1}$: nhân theo hàng, hàng 3 $=4\cdot(1,0,0)+0\cdot(0,1,0)+1\cdot(0,2,1)=(4,2,1)$, nên $M_1^{-1}M_2^{-1}=\begin{bmatrix}1&0&0\\2&1&0\\4&2&1\end{bmatrix}=L$.
+
+$M_2^{-1}M_1^{-1}$: hàng 3 $=0\cdot(1,0,0)+2\cdot(2,1,0)+1\cdot(4,0,1)=(8,2,1)$, nên tích là $\begin{bmatrix}1&0&0\\2&1&0\\8&2&1\end{bmatrix}\ne L$.
+
+Vì $U=M_2M_1A$ nên $A=M_1^{-1}M_2^{-1}U$: thứ tự đúng là $M_1^{-1}M_2^{-1}$, và theo chứng minh trong lý thuyết, ở thứ tự này số hạng chéo $\boldsymbol\ell_1(\be_1^\top\boldsymbol\ell_2)\be_2^\top=0$. Ở thứ tự ngược lại, số hạng chéo là $\boldsymbol\ell_2(\be_2^\top\boldsymbol\ell_1)\be_1^\top$, mà $\be_2^\top\boldsymbol\ell_1=\ell_{21}=2\ne0$: thêm $2\cdot\ell_{32}=4$ vào vị trí $(3,1)$, thành $8$.
+\end{loigiai}
+
+\begin{loigiai}[title={B5}]
+\textbf{Bước 1.} Cột 1: $|1|,|4|,|4|$; lớn nhất $4$, chọn hàng trên là hàng 2. Đổi hàng 1 $\leftrightarrow$ 2: $\begin{bmatrix}4&4&2\\1&2&2\\4&6&4\end{bmatrix}$, thứ tự hàng gốc $(2,1,3)$. $\ell=\frac14$: hàng 2 $=(1,2,2)-\frac14(4,4,2)=(0,1,1.5)$; $\ell=1$: hàng 3 $=(4,6,4)-(4,4,2)=(0,2,2)$.
+
+\textbf{Bước 2.} Cột 2: $|1|,|2|$, chọn hàng 3. Đổi hàng 2 $\leftrightarrow$ 3 (cả hệ số nhân): thứ tự $(2,3,1)$, các hệ số nhân cột 1 thành $(1,\frac14)$. $\ell_{32}=\frac12$: hàng 3 $=(0,1,1.5)-\frac12(0,2,2)=(0,0,0.5)$.
+\[
+P=\begin{bmatrix}0&1&0\\0&0&1\\1&0&0\end{bmatrix},\quad
+L=\begin{bmatrix}1&0&0\\1&1&0\\ \frac14&\frac12&1\end{bmatrix},\quad
+U=\begin{bmatrix}4&4&2\\0&2&2\\0&0&\frac12\end{bmatrix}.
+\]
+Octave \code{[L,U,P]=lu(A)} cho đúng các ma trận này. Hai lần đổi hàng $\Rightarrow\det P=+1$, $\det A=4\cdot2\cdot\frac12=4$ (khai triển trực tiếp: $1(16-12)-2(16-8)+2(24-16)=4$ \checkmark).
+\end{loigiai}
+
+\begin{loigiai}[title={B6}]
+(a) Không chọn trụ: $\ell_{21}=1/0.0001=10^4$. $u_{22}=1-10^4\cdot1=-9999\to-1.00\times10^4$; $y_2=2-10^4\cdot1=-9998\to-1.00\times10^4$. $x_2=1.00$; $x_1=(1-1\cdot1.00)/0.0001=0$. Nghiệm $(0,\ 1.00)$: $x_1$ sai $100\%$.
+
+(b) Chọn trụ: cột 1 có $|1|>|0.0001|$, đổi hàng: $\begin{bmatrix}1&1\\0.0001&1\end{bmatrix}$, vế phải $(2,1)$. $\ell_{21}=0.0001$; $u_{22}=1-0.0001=0.9999\to1.00$; $y_2=1-0.0001\cdot2=0.9998\to1.00$. $x_2=1.00$, $x_1=2-1.00=1.00$. Nghiệm $(1.00,\ 1.00)$: đúng đến 3 chữ số --- tốt nhất có thể trên máy này. Trong (a), số $1$ ở $a_{22}$ bị ``nuốt'' bởi $10^4$; trong (b) cái bị làm tròn chỉ là $0.0001$, vô hại.
+\end{loigiai}
+
+\begin{loigiai}[title={B7}]
+(a) Giả sử $\begin{bmatrix}\ell_{11}&0\\ \ell_{21}&\ell_{22}\end{bmatrix}\begin{bmatrix}u_{11}&u_{12}\\0&u_{22}\end{bmatrix}=\begin{bmatrix}0&1\\1&0\end{bmatrix}$. Phần tử $(1,1)$: $\ell_{11}u_{11}=0$; $(1,2)$: $\ell_{11}u_{12}=1\Rightarrow\ell_{11}\ne0$, nên $u_{11}=0$. Phần tử $(2,1)$: $\ell_{21}u_{11}=1$, nhưng $u_{11}=0$: mâu thuẫn \sach{HJ Example 3.5.5}{236}.
+
+(b) $A$ khả nghịch nên $\det L_i\det U_i=\det A\ne0$, các $U_i$ khả nghịch. Từ $L_1U_1=L_2U_2$: $L_2^{-1}L_1=U_2U_1^{-1}$. Nghịch đảo và tích của các ma trận tam giác dưới đơn vị vẫn là tam giác dưới đơn vị; của tam giác trên vẫn là tam giác trên. Một ma trận vừa tam giác dưới đơn vị vừa tam giác trên chỉ có thể là $I$. Vậy $L_1=L_2$ và $U_1=U_2$.
+\end{loigiai}
+
+\begin{loigiai}[title={B8}]
+(a) B2: $\det A=1\cdot1\cdot(-2)=-2$. B5: $\det A=+4\cdot2\cdot\frac12=4$.
+
+(b) $0.5I_{2000}$ không suy biến, $\kappa=1$: hoàn hảo. Nhưng $\det=0.5^{2000}\approx10^{-602}$, nhỏ hơn số dương nhỏ nhất của double ($\approx5\times10^{-324}$) nên \textbf{tràn dưới} thành $0$ (Octave: cả $0.5^{2000}$ lẫn \code{det(0.5*eye(2000))} đều cho \code{0}). Cách đúng: $\log|\det A|=\sum_i\log|u_{ii}|=2000\log0.5\approx-1386.3$, tính từ đường chéo $U$, hoặc \code{np.linalg.slogdet}.
+\end{loigiai}
+
+\subsection*{Phần C}
+\begin{loigiai}[title={C1}]
+\begin{lstlisting}
+rand("seed", 5);
+A = rand(5);  b = rand(5, 1);
+[L, U, P] = lu_tru_mot_phan(A);
+[L2, U2, P2] = lu(A);
+printf("||PA - LU|| = %.1e\n", norm(P*A - L*U));
+printf("khac lu(): L %.1e  U %.1e  P %d\n", norm(L-L2), norm(U-U2), norm(P-P2));
+x = giai_lu(L, U, P, b);
+printf("khac A\\b: %.1e   max|l| = %.3f\n", norm(x - A\b)/norm(A\b), max(abs(L(:))));
+\end{lstlisting}
+\begin{ketqua}
+||PA - LU|| = 1.1e-16
+khac lu(): L 2.4e-16  U 2.2e-16  P 0
+khac A\b: 9.5e-17   max|l| = 1.000
+\end{ketqua}
+Hàm tự viết cho cùng hoán vị và cùng $L,U$ với LAPACK (khác ở mức làm tròn $10^{-16}$, do thứ tự cộng khác nhau); sai số lùi $\|PA-LU\|\approx u$; mọi hệ số nhân $\le1$. Đây là cách kiểm thử một hàm số học: so với thư viện chuẩn \emph{và} kiểm tra định nghĩa ($PA=LU$).
+\end{loigiai}
+
+\begin{loigiai}[title={C2}]
+\begin{pycode}
+import numpy as np, time
+from scipy.linalg import lu_factor, lu_solve
+rng = np.random.default_rng(0)
+n, k = 1500, 300
+A = rng.random((n, n)); B = rng.random((n, k))
+t = time.perf_counter()
+X1 = np.column_stack([np.linalg.solve(A, B[:, j]) for j in range(k)])
+t1 = time.perf_counter() - t
+t = time.perf_counter()
+f = lu_factor(A)                       # phân rã một lần
+X2 = lu_solve(f, B)                    # giải cả 300 cột
+t2 = time.perf_counter() - t
+print(f"solve trong vong lap: {t1:.2f} s   lu_factor + lu_solve: {t2:.3f} s")
+print(f"chenh lech: {np.abs(X1 - X2).max() / np.abs(X1).max():.1e}")
+\end{pycode}
+\begin{ketqua}
+solve trong vong lap: 149.46 s   lu_factor + lu_solve: 0.342 s
+chenh lech: 4.0e-14
+\end{ketqua}
+Trên máy chạy thử, chênh hơn $400$ lần (con số cụ thể phụ thuộc máy và thư viện BLAS; trên máy nhiều lõi cả hai đều nhanh hơn, nhưng tỉ lệ vẫn cỡ số vế phải). Lý thuyết: $300\times\frac23n^3$ so với $\frac23n^3+300\cdot2n^2$, tỉ lệ $\approx300/(1+900/n)\approx188$. Nghiệm trùng nhau tới sai số làm tròn.
+\end{loigiai}
+
+\begin{loigiai}[title={C3}]
+\begin{lstlisting}
+rand("seed", 1);
+printf("   n   rho (ngau nhien)   2^(n-1)\n");
+for n = [50 100 200 400 800]
+  A = 2*rand(n) - 1;
+  [L, U, P] = lu(A);
+  rho = max(abs(U(:))) / max(abs(A(:)));
+  printf("%4d   %8.2f          %.1e\n", n, rho, 2^(n-1));
+end
+\end{lstlisting}
+\begin{ketqua}
+   n   rho (ngau nhien)   2^(n-1)
+  50       6.57          5.6e+14
+ 100      10.55          6.3e+29
+ 200      18.01          8.0e+59
+ 400      26.17          1.3e+120
+ 800      36.90          3.3e+240
+\end{ketqua}
+Trên ma trận ngẫu nhiên, $\rho$ chỉ tăng chậm (cỡ $\sqrt n$ đến $n^{2/3}$), xa vời cận $2^{n-1}$. Nhân với $u\approx10^{-16}$, sai số lùi vẫn cỡ $10^{-14}$: hoàn toàn chấp nhận được. Cận xấu nhất chỉ đạt với ma trận được ``thiết kế'' đặc biệt (ma trận Wilkinson trong bài lý thuyết) --- vì thế chọn trụ một phần là mặc định.
+\end{loigiai}
+
+\begin{loigiai}[title={C4}]
+\begin{lstlisting}
+rand("seed", 2);
+n = 100;  A = rand(n);
+B = A;  B(1,1) = 1e-14;                  % trụ đầu tiên rất nhỏ
+for M = {A, B}
+  M = M{1};
+  [L, U] = lu_khong_tru(M);
+  [L2, U2, P2] = lu_tru_mot_phan(M);
+  printf("khong tru: %.1e  max|L| = %.1e  |  co tru: %.1e  max|L| = %.2f\n", ...
+    norm(M - L*U)/norm(M), max(abs(L(:))), norm(P2*M - L2*U2)/norm(M), max(abs(L2(:))));
+end
+\end{lstlisting}
+\begin{ketqua}
+khong tru: 6.3e-14  max|L| = 2.1e+02  |  co tru: 1.3e-16  max|L| = 1.00
+khong tru: 4.9e-03  max|L| = 9.9e+13  |  co tru: 1.3e-16  max|L| = 1.00
+\end{ketqua}
+Ngay cả với ma trận ngẫu nhiên ``bình thường'', không chọn trụ đã có lúc gặp trụ nhỏ (hệ số nhân tới $210$) và sai số lùi lớn hơn $500$ lần. Với trụ đầu $10^{-14}$, hệ số nhân $\approx10^{14}$ và sai số lùi $5\times10^{-3}$: phân rã tính được là phân rã đúng của một ma trận lệch $0.5\%$ --- mất 13 chữ số chỉ vì thuật toán. Có chọn trụ: luôn $\approx u$, $|\ell|\le1$.
+\end{loigiai}
+
+\begin{loigiai}[title={C5}]
+\begin{lstlisting}
+rand("seed", 3);  randn("seed", 3);
+n = 200;
+dien_tich = 40 + 160*rand(n,1);  phong = round(1 + 4*rand(n,1));  tuoi = 40*rand(n,1);
+gia = 0.5 + 0.03*dien_tich + 0.2*phong - 0.02*tuoi + 0.3*randn(n,1);
+X = [ones(n,1), dien_tich, phong, tuoi];  p = 4;
+[L, U, P] = lu_tru_mot_phan(X'*X);
+w = giai_lu(L, U, P, X'*gia);
+s2 = sum((gia - X*w).^2) / (n - p);        % ước lượng sigma^2
+Ginv = giai_lu(L, U, P, eye(p));           % (X'X)^{-1} bằng LU đã có
+se = sqrt(s2 * diag(Ginv));                % sai số chuẩn của từng hệ số
+disp([w, se, w./se])                       % hệ số, sai số chuẩn, thống kê t
+printf("khac inv(): %.1e\n", norm(Ginv - inv(X'*X)) / norm(inv(X'*X)));
+\end{lstlisting}
+\begin{ketqua}
+   5.3849e-01   9.0300e-02   5.9633e+00
+   2.9677e-02   4.8584e-04   6.1084e+01
+   1.8405e-01   1.7136e-02   1.0741e+01
+  -1.8064e-02   1.8912e-03  -9.5516e+00
+khac inv(): 1.2e-15
+\end{ketqua}
+Cột 3 là thống kê $t$; $|t|>2$ tương ứng ý nghĩa ở mức khoảng $5\%$. Cả 4 hệ số (hằng số, diện tích $t\approx61$, số phòng $t\approx10.7$, tuổi $t\approx-9.6$) đều có ý nghĩa --- đúng với cách sinh dữ liệu. Đây là bảng ``coef / std err / t'' của \code{statsmodels}. Ta dùng lại phân rã LU đã có cho $p$ vế phải $\be_j$, không phân rã lại; kết quả khớp \code{inv} tới $10^{-15}$.
+\end{loigiai}
+
+\begin{loigiai}[title={C6}]
+\begin{lstlisting}
+rand("seed", 4);
+n = 300;
+Z = rand(n);  S = 0.01*eye(n) + 1e-4*(Z*Z')/n;  % một ma trận hiệp phương sai
+log(det(S))                                     % det tràn dưới
+[L, U, P] = lu(S);
+sum(log(abs(diag(U))))                          % log|det| qua LU
+det(S)
+\end{lstlisting}
+\begin{ketqua}
+ans = -Inf
+ans = -1380.7
+ans = 0
+\end{ketqua}
+$\det S\approx e^{-1380.7}\approx10^{-600}$: tràn dưới thành $0$, nên \code{log(det(S))} $=-\infty$ --- dù $S$ hoàn toàn khả nghịch và lành ($S\succeq0.01I$). Tổng log đường chéo của $U$ cho $-1380.7$ chính xác. (Số hạng $0.01I$ đóng góp $300\log0.01\approx-1381.6$; phần $Z Z^\top$ cộng thêm chút ít.) Trong KHDL: log-likelihood của phân phối chuẩn nhiều chiều $-\frac12\log\det\Sigma-\frac12(\bx-\boldsymbol\mu)^\top\Sigma^{-1}(\bx-\boldsymbol\mu)+\dots$ dùng trong \code{GaussianMixture}, Gaussian process, LDA/QDA. Với $\Sigma$ đối xứng xác định dương, người ta dùng Cholesky (bài 05): $\log\det\Sigma=2\sum\log\ell_{ii}$.
+\end{loigiai}
+
+\end{document}

@@ -1,0 +1,435 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 9 (BÀI TẬP)}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 9. Phương pháp lặp cổ điển --- Bài tập}
+\def\coversubtitle{Jacobi, Gauss--Seidel, SOR: hiểu khái niệm, tính tay, thực hành Octave/Python với PageRank, Ridge, lan truyền nhãn; có gợi ý và lời giải đầy đủ}
+\input{../_template/preamble.tex}
+\providecommand{\br}{\mathbf{r}}
+\providecommand{\bxs}{\bx^{*}}
+\providecommand{\bv}{\mathbf{v}}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+\section*{Hướng dẫn}
+\addcontentsline{toc}{section}{Hướng dẫn}
+\begin{itemize}
+  \item 15 bài, chia ba phần: \textbf{A} hiểu khái niệm (4 bài), \textbf{B} tính tay (6 bài), \textbf{C} Octave/Python (5 bài). Độ khó tăng dần trong mỗi phần.
+  \item Các hàm \code{jacobi.m}, \code{gauss\_seidel.m}, \code{sor.m}, \code{poisson2d.m} nằm trong thư mục \code{code/} của bài; trước khi làm phần C chạy \code{addpath} tới thư mục đó.
+  \item Tự làm trước; chỉ đọc \textsf{Gợi ý} khi bí; \textsf{Lời giải} ở mục cuối. Mọi con số trong lời giải đã được kiểm tra bằng máy.
+\end{itemize}
+
+% =====================================================================
+\section{Phần A --- Hiểu khái niệm}
+
+\begin{baitap}[title={Bài A1 (đúng hay sai? giải thích)}]
+\begin{enumerate}[label=(\alph*)]
+  \item Nếu Jacobi hội tụ thì Gauss--Seidel cũng hội tụ.
+  \item Jacobi hội tụ hay phân kỳ (với mọi $\bx_0$) phụ thuộc vào vế phải $\bb$.
+  \item Đổi chỗ hai phương trình của hệ có thể biến Jacobi từ hội tụ thành phân kỳ.
+  \item Nếu $\|G\|_\infty\ge1$ thì phép lặp với ma trận lặp $G$ phân kỳ.
+  \item SOR với $\omega=1$ chính là Gauss--Seidel.
+  \item Phần dư tương đối $\|\bb-A\bx_k\|/\|\bb\| = 10^{-10}$ đảm bảo $\bx_k$ đúng khoảng 10 chữ số.
+\end{enumerate}
+\end{baitap}
+\begin{goiy}
+(a) Xem bài B4. (d) Chuẩn chỉ cho \emph{chặn trên} của $\rho$.
+\end{goiy}
+
+\begin{baitap}[title={Bài A2 (chi phí: vì sao phải lặp)}]
+Một hệ $A\bx=\bb$ với $n=10^6$ ẩn, $A$ có trung bình 5 số khác 0 mỗi hàng. Máy tính làm $10^{10}$ phép tính/giây, có 32 GB RAM.
+\begin{enumerate}[label=(\alph*)]
+  \item Lưu $A$ dạng đầy cần bao nhiêu byte? Dạng thưa (chỉ tính giá trị, 8 byte/số)?
+  \item Khử Gauss trên ma trận đầy tốn bao lâu?
+  \item Một vòng Jacobi tốn khoảng bao nhiêu phép tính? Với thời gian ở (b), chạy được bao nhiêu vòng Jacobi?
+\end{enumerate}
+\end{baitap}
+
+\begin{baitap}[title={Bài A3 (đọc tốc độ từ bán kính phổ)}]
+Ba phương pháp cho cùng một hệ có $\rho(G)$ lần lượt là $0.9$ (Jacobi), $0.81$ (Gauss--Seidel), $0.5$ (SOR với $\omega$ tốt). Chi phí mỗi vòng xấp xỉ nhau. Ước lượng số vòng mỗi phương pháp cần để giảm sai số $10^6$ lần. Vì sao giảm $\rho$ từ $0.9$ xuống $0.81$ lại giảm \emph{một nửa} số vòng?
+\end{baitap}
+
+\begin{baitap}[title={Bài A4 (vẽ hình Gauss--Seidel)}]
+Cho hệ $3x_1+x_2=4$, $x_1+2x_2=3$ (nghiệm $(1,1)$). Vẽ hai đường thẳng trên giấy kẻ ô, rồi vẽ 2 vòng Gauss--Seidel từ $\bx_0=(0,0)$ dưới dạng bậc thang (đi ngang tới đường thẳng 1, đi dọc tới đường thẳng 2). Ghi toạ độ các điểm. Sai số giảm bao nhiêu lần mỗi vòng?
+\end{baitap}
+
+% =====================================================================
+\section{Phần B --- Tính tay}
+
+\begin{baitap}[title={Bài B1 (Jacobi và Gauss--Seidel trên hệ $3\times3$)}]
+\[
+\begin{bmatrix}10&-1&2\\-1&11&-1\\2&-1&10\end{bmatrix}\bx=\begin{bmatrix}11\\9\\11\end{bmatrix}.
+\]
+(a) Kiểm tra $A$ chéo trội ngặt; tính $\|G_J\|_\infty$. (b) Làm 2 vòng Jacobi và 2 vòng Gauss--Seidel từ $\bx_0=\bzero$ (giữ 6 chữ số). (c) Nghiệm đúng là $(1,1,1)$; so sánh sai số sau 2 vòng.
+\end{baitap}
+
+\begin{baitap}[title={Bài B2 (vì sao Gauss--Seidel nhanh gấp đôi --- trường hợp $2\times2$)}]
+Cho $A=\begin{bmatrix}a&b\\c&d\end{bmatrix}$ với $a,d\ne0$. Tính $G_J=-D^{-1}(L+U)$ và $G_{GS}=-(D+L)^{-1}U$, tìm trị riêng của chúng, và chứng minh $\rho(G_{GS})=\rho(G_J)^2$. Suy ra: với hệ $2\times2$, Jacobi hội tụ $\iff$ Gauss--Seidel hội tụ $\iff |bc|<|ad|$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B3 (xác định dương nhưng Jacobi phân kỳ)}]
+Cho $A(a)=\begin{bmatrix}1&a&a\\a&1&a\\a&a&1\end{bmatrix}$.
+(a) Tìm các trị riêng của $A$ (gợi ý: $A=(1-a)I+a\,\mathbf 1\mathbf 1^\top$), suy ra $A$ xác định dương $\iff -\tfrac12<a<1$.
+(b) Tìm $\rho(G_J)$ theo $a$. Với $a$ nào Jacobi hội tụ?
+(c) Với $a$ nào $A$ xác định dương mà Jacobi phân kỳ? Gauss--Seidel thì sao với các $a$ đó?
+\end{baitap}
+\begin{goiy}
+Vector $\mathbf 1=(1,1,1)^\top$ là vector riêng của $\mathbf 1\mathbf 1^\top$ với trị riêng 3; mọi vector vuông góc với $\mathbf 1$ ứng với trị riêng 0.
+\end{goiy}
+
+\begin{baitap}[title={Bài B4 (Jacobi hội tụ, Gauss--Seidel phân kỳ --- ví dụ của Varga)}]
+Cho $A=\begin{bmatrix}1&2&-2\\1&1&1\\2&2&1\end{bmatrix}$, $\bb=(1,3,5)^\top$ (nghiệm $(1,1,1)$).
+(a) Tính $G_J$, $G_J^2$, $G_J^3$. Suy ra $\rho(G_J)$ và chứng minh Jacobi cho nghiệm đúng sau đúng 3 vòng từ \emph{mọi} $\bx_0$.
+(b) Tính $G_{GS}$ và trị riêng của nó. Gauss--Seidel có hội tụ không?
+(c) Kiểm tra bằng 3 vòng mỗi phương pháp từ $\bx_0=\bzero$.
+\end{baitap}
+\begin{goiy}
+(b) Giải $(D+L)Z=U$ theo từng cột bằng thế xuôi; $G_{GS}=-Z$ là ma trận tam giác trên nên trị riêng đọc trên đường chéo.
+\end{goiy}
+
+\begin{baitap}[title={Bài B5 (SOR với $\omega$ tối ưu)}]
+Cho $A=\begin{bmatrix}2&-1\\-1&2\end{bmatrix}$, $\bb=(1,1)^\top$.
+(a) Tính $\rho(G_J)$, $\rho(G_{GS})$ (dùng bài B2).
+(b) Tính $\omega_{\text{opt}}=\dfrac{2}{1+\sqrt{1-\rho_J^2}}$ (dạng căn và số thập phân) và $\rho_{SOR}=\omega_{\text{opt}}-1$.
+(c) Làm 1 vòng SOR với $\omega_{\text{opt}}$ từ $\bx_0=\bzero$.
+(d) Dự đoán số vòng mỗi phương pháp để phần dư giảm $10^8$ lần; so với số liệu máy: Jacobi 27, Gauss--Seidel 14, SOR 9. Vì sao SOR lệch dự đoán nhiều nhất?
+\end{baitap}
+
+\begin{baitap}[title={Bài B6 (tiêu chí dừng)}]
+(a) Một phép lặp có $\rho(G)\approx0.9$. Ở vòng $k$, $\|\bx_{k+1}-\bx_k\|=10^{-6}$. Ước lượng sai số $\|\bx_k-\bxs\|$.
+(b) Hệ có $\kappa(A)=10^4$; dừng khi phần dư tương đối $<10^{-8}$. Sai số tương đối của nghiệm có thể lớn tới đâu?
+(c) Với $\rho=0.9$ và $\|\be_0\|\approx1$, cần khoảng bao nhiêu vòng để $\|\be_k\|<10^{-8}$?
+\end{baitap}
+
+% =====================================================================
+\section{Phần C --- Thực hành Octave/Python}
+
+\begin{baitap}[title={Bài C1 (truyền nhiệt 1D: kiểm chứng lý thuyết $\rho_J=\cos(\pi h)$)}]
+Với $T=\mathrm{tridiag}(-1,2,-1)\in\R^{n\times n}$ (bài 05), $h=\frac1{n+1}$, $\bb=h^2\mathbf 1$, $n=25,50,100,200$:
+(a) chạy Jacobi và Gauss--Seidel tới phần dư $10^{-6}$, ghi số vòng;
+(b) tính $\rho(G_J)$ bằng \code{eig} và so với $\cos(\pi h)$;
+(c) so số vòng Jacobi với dự đoán $6\ln10/(-\ln\cos\pi h)$. Khi $n$ gấp đôi, số vòng gấp mấy?
+\end{baitap}
+
+\begin{baitap}[title={Bài C2 (PageRank 6 trang: Jacobi = luỹ thừa, Gauss--Seidel nhanh hơn)}]
+Đồ thị 6 trang với các link $1\to2$, $1\to3$, $2\to4$, $3\to1$, $3\to2$, $3\to4$, $4\to5$, $4\to6$, $5\to6$, $6\to4$. Dựng ma trận chuyển $P$ (thưa), giải $(I-\alpha P)\bx=\frac{1-\alpha}{n}\mathbf 1$ bằng Jacobi và Gauss--Seidel tới phần dư $10^{-10}$, với $\alpha=0.85$ và $\alpha=0.99$. Báo cáo số vòng, $\rho(G_{GS})$, vector PageRank. Nhận xét về tác động của $\alpha$ lên cả kết quả lẫn chi phí.
+\end{baitap}
+
+\begin{baitap}[title={Bài C3 (Ridge bằng Gauss--Seidel = coordinate descent)}]
+Với \code{load\_diabetes}, trừ trung bình cột của $X$ và của $\by$ (như \code{Ridge(fit\_intercept=True)}), rồi giải $(X_c^\top X_c+\alpha I)\mathbf w = X_c^\top\by_c$ bằng Gauss--Seidel tự viết (cập nhật từng hệ số $w_i$), với $\alpha\in\{0.01,0.1,1,10\}$. Với mỗi $\alpha$: số điều kiện, $\rho(G_J)$, $\rho(G_{GS})$, số vòng Gauss--Seidel tới phần dư $10^{-10}$, độ lệch so với \code{Ridge(solver="cholesky")}. Jacobi có dùng được không?
+\end{baitap}
+
+\begin{baitap}[title={Bài C4 (lan truyền nhãn trên \code{load\_digits})}]
+Giữ nhãn của đúng 5 ảnh mỗi chữ số (chọn ngẫu nhiên, \code{default\_rng(0)}), còn lại đặt $-1$.
+(a) Chạy \code{LabelSpreading(kernel="knn", n\_neighbors=10)} với $\alpha\in\{0.5,0.9,0.99,0.999\}$, \code{tol=1e-6}; ghi \code{n\_iter\_} và độ chính xác trên ảnh chưa nhãn. Giải thích quy luật của \code{n\_iter\_} bằng $\rho=\alpha$.
+(b) Với đồ thị rbf ($\gamma=0.02$, $\alpha=0.9$): tự dựng $S$, tự lặp Jacobi, kiểm tra trùng nhãn với sklearn và với nghiệm giải trực tiếp \code{np.linalg.solve}.
+\end{baitap}
+\begin{goiy}
+Dùng lại đoạn code mục 10.2 của bài lý thuyết; với $Y$ nhiều cột, Jacobi chạy đồng thời trên mọi cột.
+\end{goiy}
+
+\begin{baitap}[title={Bài C5 (SOR: tìm $\omega$ tốt bằng thực nghiệm)}]
+Với \code{poisson2d(30)}, $\bb=h^2\mathbf 1$: chạy SOR tới phần dư $10^{-6}$ với $\omega=1.70,1.72,\dots,1.90$. Tìm $\omega$ tốt nhất thực nghiệm, so với công thức $\omega_{\text{opt}}=2/(1+\sin\pi h)$ và với Gauss--Seidel. Nếu chọn $\omega$ lệch $0.04$ về mỗi phía thì mất bao nhiêu vòng?
+\end{baitap}
+
+% =====================================================================
+\newpage
+\section{Lời giải}
+
+\subsection*{Bài A1}
+\begin{loigiai}
+\begin{enumerate}[label=(\alph*)]
+  \item \textbf{Sai.} Bài B4 cho ma trận có $\rho(G_J)=0$ (Jacobi hội tụ, thậm chí đúng sau 3 vòng) nhưng $\rho(G_{GS})=2$ (Gauss--Seidel phân kỳ). Chiều ngược lại cũng sai: bài B3 với $a=0.8$ có Gauss--Seidel hội tụ, Jacobi phân kỳ.
+  \item \textbf{Sai.} Sai số thoả $\be_{k+1}=G\be_k$, không chứa $\bb$. Hội tụ với mọi $\bx_0$ $\iff\rho(G)<1$, chỉ phụ thuộc $A$ và cách tách. ($\bb$ chỉ ảnh hưởng nghiệm $\bxs$ mà dãy tiến về.)
+  \item \textbf{Đúng.} $\begin{bmatrix}2&1\\1&2\end{bmatrix}$: $\rho(G_J)=\tfrac12$. Đổi hai hàng thành $\begin{bmatrix}1&2\\2&1\end{bmatrix}$: $\rho(G_J)=2$ (bảng ở mục 6.1 bài lý thuyết).
+  \item \textbf{Sai.} $\rho(G)\le\|G\|$ chỉ là chặn trên. Ví dụ $G=\begin{bmatrix}0.5&10\\0&0.5\end{bmatrix}$ có $\|G\|_\infty=10.5$ nhưng $\rho(G)=0.5$, vẫn hội tụ. Ma trận Poisson 2D có $\|G_J\|_\infty=1$ nhưng $\rho(G_J)=\cos\pi h<1$.
+  \item \textbf{Đúng.} $\omega=1$: $x_i^{\text{mới}}=(1-1)x_i^{\text{cũ}}+1\cdot x_i^{\text{GS}}=x_i^{\text{GS}}$; dạng ma trận $(D+L)\bx_{k+1}=\bb-U\bx_k$.
+  \item \textbf{Sai.} $\frac{\|\be\|}{\|\bxs\|}\le\kappa(A)\frac{\|\br\|}{\|\bb\|}$. Nếu $\kappa=10^6$ thì chỉ đảm bảo khoảng 4 chữ số.
+\end{enumerate}
+\end{loigiai}
+
+\subsection*{Bài A2}
+\begin{loigiai}
+(a) Đầy: $n^2\cdot8=8\cdot10^{12}$ byte $=8$ TB, gấp 250 lần RAM. Thưa: $5n\cdot8=4\cdot10^7$ byte $=40$ MB (cộng chỉ số cột, khoảng 60--80 MB).
+
+(b) $\tfrac23n^3\approx6.7\cdot10^{17}$ phép tính, chia $10^{10}$: $6.7\cdot10^7$ giây $\approx 775$ ngày $\approx 2.1$ năm (chưa kể không đủ bộ nhớ).
+
+(c) Một vòng Jacobi: nhân $A\bx$ ($\approx2\cdot5n=10^7$ phép tính) + trừ, chia ($\approx2n$): khoảng $1.2\cdot10^7$ phép tính, tức $1.2$ ms. Trong 2.1 năm chạy được $\approx5.6\cdot10^{10}$ vòng. Ngay cả khi cần $10^5$ vòng, Jacobi vẫn chỉ mất 2 phút.
+\end{loigiai}
+
+\subsection*{Bài A3}
+\begin{loigiai}
+$k\approx6/(-\log_{10}\rho)$:
+Jacobi: $6/0.0458\approx131$; Gauss--Seidel: $6/0.0915\approx66$; SOR: $6/0.301\approx20$.
+Vì $0.81=0.9^2$ nên $-\log_{10}0.81=2\cdot(-\log_{10}0.9)$: mỗi vòng Gauss--Seidel ``ăn'' được gấp đôi số chữ số so với Jacobi, nên số vòng giảm một nửa. Đây là quan hệ $\rho_{GS}=\rho_J^2$ của các ma trận ba đường chéo và Poisson.
+\end{loigiai}
+
+\subsection*{Bài A4}
+\begin{loigiai}
+Gauss--Seidel: $x_1=(4-x_2)/3$, $x_2=(3-x_1)/2$.
+\begin{itemize}
+  \item Vòng 1: $x_1=4/3\approx1.333$ (đi ngang từ $(0,0)$ tới $(1.333,0)$ trên đường $3x_1+x_2=4$); $x_2=(3-4/3)/2=5/6\approx0.833$ (đi dọc tới $(1.333,0.833)$ trên đường $x_1+2x_2=3$).
+  \item Vòng 2: $x_1=(4-5/6)/3=19/18\approx1.056$; $x_2=(3-19/18)/2=35/36\approx0.972$. Điểm $(1.056,0.972)$.
+\end{itemize}
+Sai số theo $x_2$: $1\to1/6\to1/36$; theo $x_1$: $1/3\to1/18$. Mỗi vòng sai số nhân $\tfrac16$. Theo bài B2: $\rho_{GS}=|bc/(ad)|=\frac{1\cdot1}{3\cdot2}=\frac16$. Bậc thang co nhanh vì hai đường thẳng cắt nhau gần vuông góc với hướng đi.
+\end{loigiai}
+
+\subsection*{Bài B1}
+\begin{loigiai}
+(a) Hàng 1: $10>1+2$; hàng 2: $11>1+1$; hàng 3: $10>2+1$. Chéo trội ngặt. $\|G_J\|_\infty=\max(3/10,\,2/11,\,3/10)=0.3$. Vậy $\rho(G_J)\le0.3$ (máy cho $0.2679$).
+
+(b) Công thức: $x_1=(11+x_2-2x_3)/10$, $x_2=(9+x_1+x_3)/11$, $x_3=(11-2x_1+x_2)/10$.
+
+\textbf{Jacobi.} Vòng 1 (dùng $\bzero$): $x_1=1.1$, $x_2=9/11=0.818182$, $x_3=1.1$.\\
+Vòng 2 (dùng $\bx_1$): $x_1=(11+0.818182-2.2)/10=0.961818$; $x_2=(9+1.1+1.1)/11=1.018182$; $x_3=(11-2.2+0.818182)/10=0.961818$.
+
+\textbf{Gauss--Seidel.} Vòng 1: $x_1=1.1$; $x_2=(9+1.1+0)/11=0.918182$; $x_3=(11-2.2+0.918182)/10=0.971818$.\\
+Vòng 2: $x_1=(11+0.918182-1.943636)/10=0.997455$; $x_2=(9+0.997455+0.971818)/11=0.997207$; $x_3=(11-1.994909+0.997207)/10=1.000230$.
+
+(c) Sai số $\|\cdot\|_\infty$ sau 2 vòng: Jacobi $0.0382$, Gauss--Seidel $0.0028$, nhỏ hơn hơn 10 lần. Máy: tới phần dư $10^{-10}$ Jacobi cần 18 vòng, Gauss--Seidel 8 vòng; $\rho(G_J)=0.2679$, $\rho(G_{GS})=0.0426$. Ở đây $\rho_{GS}\ne\rho_J^2=0.0718$ vì ma trận không ba đường chéo; quan hệ bình phương không còn chính xác nhưng Gauss--Seidel vẫn nhanh hơn.
+\end{loigiai}
+
+\subsection*{Bài B2}
+\begin{loigiai}
+$D=\diag(a,d)$, $L=\begin{bmatrix}0&0\\c&0\end{bmatrix}$, $U=\begin{bmatrix}0&b\\0&0\end{bmatrix}$.
+
+\textbf{Jacobi:} $G_J=-D^{-1}(L+U)=\begin{bmatrix}0&-b/a\\-c/d&0\end{bmatrix}$. Đa thức đặc trưng $\lambda^2-\frac{bc}{ad}=0$, nên $\lambda=\pm\sqrt{bc/(ad)}$ và $\rho(G_J)=\sqrt{|bc/(ad)|}$.
+
+\textbf{Gauss--Seidel:} $(D+L)^{-1}=\begin{bmatrix}1/a&0\\-c/(ad)&1/d\end{bmatrix}$ (kiểm tra: nhân với $\begin{bmatrix}a&0\\c&d\end{bmatrix}$ được $I$).
+\[
+G_{GS}=-(D+L)^{-1}U=-\begin{bmatrix}1/a&0\\-c/(ad)&1/d\end{bmatrix}\begin{bmatrix}0&b\\0&0\end{bmatrix}
+=\begin{bmatrix}0&-b/a\\0&bc/(ad)\end{bmatrix}.
+\]
+Tam giác trên, trị riêng $0$ và $bc/(ad)$. Vậy $\rho(G_{GS})=|bc/(ad)|=\rho(G_J)^2$.
+
+Hệ quả: $\rho_J<1\iff\rho_J^2<1\iff|bc|<|ad|$. Hai phương pháp cùng hội tụ hoặc cùng phân kỳ, và khi hội tụ, Gauss--Seidel cần khoảng một nửa số vòng.
+\end{loigiai}
+
+\subsection*{Bài B3}
+\begin{loigiai}
+(a) $A=(1-a)I+a\,\mathbf 1\mathbf 1^\top$. Ma trận $\mathbf 1\mathbf 1^\top$ có trị riêng $3$ (vector $\mathbf1$) và $0,0$ (mặt phẳng vuông góc $\mathbf 1$). Cộng $(1-a)I$ dịch mọi trị riêng thêm $1-a$: trị riêng của $A$ là $1+2a$, $1-a$, $1-a$. $A$ đối xứng nên xác định dương $\iff$ mọi trị riêng dương $\iff 1+2a>0$ và $1-a>0\iff -\tfrac12<a<1$.
+
+(b) $D=I$, $G_J=-(A-I)=-a(\mathbf 1\mathbf 1^\top-I)$. Trị riêng của $\mathbf 1\mathbf 1^\top-I$ là $2,-1,-1$, nên của $G_J$ là $-2a,\ a,\ a$. $\rho(G_J)=2|a|$. Jacobi hội tụ $\iff|a|<\tfrac12$. (Trùng với điều kiện chéo trội ngặt $1>2|a|$.)
+
+(c) $\tfrac12\le a<1$: $A$ xác định dương nhưng $\rho(G_J)=2a\ge1$, Jacobi không hội tụ. Gauss--Seidel thì hội tụ với mọi $a$ trong khoảng xác định dương (định lý ``xác định dương $\Rightarrow$ Gauss--Seidel hội tụ''). Ví dụ $a=0.8$: $\rho(G_J)=1.6$, $\rho(G_{GS})=0.7155$.
+\end{loigiai}
+
+\subsection*{Bài B4}
+\begin{loigiai}
+(a) $D=I$, nên $G_J=-(A-I)=\begin{bmatrix}0&-2&2\\-1&0&-1\\-2&-2&0\end{bmatrix}$.
+\[
+G_J^2=\begin{bmatrix}-2&-4&2\\2&4&-2\\2&4&-2\end{bmatrix},\qquad G_J^3=0 .
+\]
+(Ví dụ phần tử $(1,1)$ của $G_J^2$: $0\cdot0+(-2)(-1)+2(-2)=-2$.) Nếu $G_J\bv=\lambda\bv$ thì $0=G_J^3\bv=\lambda^3\bv$ nên $\lambda=0$: $\rho(G_J)=0$. Sai số $\be_3=G_J^3\be_0=\bzero$ với \emph{mọi} $\be_0$: Jacobi cho nghiệm đúng sau 3 vòng.
+
+(b) $D+L=\begin{bmatrix}1&0&0\\1&1&0\\2&2&1\end{bmatrix}$, $U=\begin{bmatrix}0&2&-2\\0&0&1\\0&0&0\end{bmatrix}$. Giải $(D+L)Z=U$ theo cột bằng thế xuôi: cột 1: $(0,0,0)$; cột 2: $z_1=2$, $z_2=0-2=-2$, $z_3=0-2\cdot2-2\cdot(-2)=0$; cột 3: $z_1=-2$, $z_2=1+2=3$, $z_3=0+4-6=-2$.
+\[
+G_{GS}=-Z=\begin{bmatrix}0&-2&2\\0&2&-3\\0&0&2\end{bmatrix},
+\]
+tam giác trên, trị riêng $0,2,2$: $\rho(G_{GS})=2$. Gauss--Seidel phân kỳ.
+
+(c) Jacobi: $\bx_1=(1,3,5)$, $\bx_2=(5,-3,-3)$, $\bx_3=(1,1,1)$ --- đúng nghiệm. Gauss--Seidel: $\bx_1=(1,2,-1)$, $\bx_2=(-5,9,-3)$, $\bx_3=(-23,29,-7)$ --- phình ra; phần dư tương đối máy in: $1,\ 1.03,\ 3.06,\ 8.14,\ 20.3,\ 48.8$ (xấp xỉ nhân 2 mỗi vòng).
+\end{loigiai}
+
+\subsection*{Bài B5}
+\begin{loigiai}
+(a) B2 với $a=d=2$, $b=c=-1$: $bc/(ad)=1/4$. $\rho_J=1/2$, $\rho_{GS}=1/4$.
+
+(b) $\omega_{\text{opt}}=\dfrac{2}{1+\sqrt{3/4}}=\dfrac{2}{1+\sqrt3/2}=\dfrac{4}{2+\sqrt3}=4(2-\sqrt3)\approx1.071797$. $\rho_{SOR}=\omega_{\text{opt}}-1\approx0.071797$ (máy tính trị riêng cho đúng $0.0717968$).
+
+(c) $x_1=\omega\cdot\frac{1+0}{2}=0.535898$; $x_2=\omega\cdot\frac{1+x_1}{2}=1.071797\cdot0.767949=0.823085$.
+
+(d) $k\approx8/(-\log_{10}\rho)$: Jacobi $8/0.301=26.6$ (máy: 27); Gauss--Seidel $8/0.602=13.3$ (máy: 14); SOR $8/1.144=7.0$ (máy: 9). Ở $\omega_{\text{opt}}$, hai trị riêng của $G_{SOR}$ trùng nhau và ma trận \emph{không chéo hoá được}; khi đó $\|G^k\|\sim k\rho^k$ chứ không phải $\rho^k$, thêm thừa số $k$ làm chậm vài vòng. Dự đoán $k\approx d/(-\log_{10}\rho)$ chỉ là ``tiệm cận''.
+\end{loigiai}
+
+\subsection*{Bài B6}
+\begin{loigiai}
+(a) Thành phần trội: $\bx_{k+1}-\bx_k=\be_{k+1}-\be_k\approx(\rho-1)\be_k$ nên $\|\be_k\|\approx\frac{10^{-6}}{1-0.9}=10^{-5}$: lớn gấp 10 lần ``bước''.
+
+(b) $\frac{\|\be\|}{\|\bxs\|}\le\kappa\frac{\|\br\|}{\|\bb\|}=10^4\cdot10^{-8}=10^{-4}$.
+
+(c) $0.9^k<10^{-8}\iff k>8/(-\log_{10}0.9)=8/0.04576\approx175$ vòng.
+\end{loigiai}
+
+\subsection*{Bài C1}
+\begin{loigiai}
+\begin{lstlisting}
+printf('  n   rhoJ   cos   kJ   kG  kJ_dudoan\n');
+for n = [25 50 100 200]
+  e = ones(n,1); T = spdiags([-e 2*e -e], -1:1, n, n);
+  h = 1/(n+1); b = h^2*ones(n,1);
+  [x, kJ] = jacobi(T, b, [], 1e-6, 200000);
+  [x, kG] = gauss_seidel(T, b, [], 1e-6, 200000);
+  D = diag(diag(T)); rJ = max(abs(eig(full(-D\(T-D)))));
+  printf('%4d %.6f %.6f %6d %6d %8.0f\n', n, rJ, cos(pi*h), kJ, kG, ...
+         6*log(10)/(-log(cos(pi*h))));
+end
+\end{lstlisting}
+\begin{ketqua}
+  n   rhoJ   cos   kJ   kG  kJ_dudoan
+  25 0.992709 0.992709   1877    940     1888
+  50 0.998103 0.998103   7227   3615     7277
+ 100 0.999516 0.999516  28348  14175    28554
+ 200 0.999878 0.999878 112263  56133   113102
+\end{ketqua}
+\textbf{Nhận xét.} $\rho(G_J)$ trùng $\cos(\pi h)$ tới 6 chữ số. Dự đoán số vòng lệch dưới 1\%. Khi $n$ gấp đôi, số vòng gấp $\approx4$ (vì $-\ln\cos\pi h\approx\pi^2h^2/2$). Gauss--Seidel đúng một nửa Jacobi. Với thanh 200 điểm mà cần 112 nghìn vòng: phương pháp cổ điển quá chậm cho bài toán ``nhiều điểm lưới''; trong khi thuật toán Thomas (bài 05) giải trực tiếp trong $O(n)$. Lặp cổ điển chỉ có lý khi không có cấu trúc dễ khai thác như vậy.
+\end{loigiai}
+
+\subsection*{Bài C2}
+\begin{loigiai}
+\begin{lstlisting}
+nguon = [1 1 2 3 3 3 4 4 5 6];
+dich  = [2 3 4 1 2 4 5 6 6 4];
+n = 6;
+W = sparse(dich, nguon, 1, n, n);        % W(i,j) = 1 nếu j -> i
+P = W * spdiags(1 ./ full(sum(W,1))', 0, n, n);   % chia cột cho số link ra
+for alpha = [0.85 0.99]
+  A = speye(n) - alpha*P;  b = (1-alpha)/n*ones(n,1);
+  [xJ, kJ] = jacobi(A, b, [], 1e-10, 100000);
+  [xG, kG] = gauss_seidel(A, b, [], 1e-10, 100000);
+  D = diag(diag(A)); L = tril(A,-1); U = triu(A,1);
+  rG = max(abs(eig(full(-(D+L)\U))));
+  printf('alpha=%.2f: Jacobi %d vong, GS %d vong, rhoGS=%.4f\n', alpha, kJ, kG, rG);
+  printf('  PageRank: %s  tong=%.4f\n', mat2str(xG', 4), sum(xG));
+end
+\end{lstlisting}
+\begin{ketqua}
+alpha=0.85: Jacobi 145 vong, GS 60 vong, rhoGS=0.6683
+  PageRank: [0.03648 0.05198 0.0405 0.3617 0.1787 0.3306]  tong=1.0000
+alpha=0.99: Jacobi 2330 vong, GS 953 vong, rhoGS=0.9752
+  PageRank: [0.002649 0.003961 0.002978 0.3973 0.1984 0.3947]  tong=1.0000
+\end{ketqua}
+\textbf{Nhận xét.} Trang 4, 5, 6 tạo thành một ``bẫy'' (có link vào, không có link ra khỏi nhóm), nên hút gần hết điểm. Với $\alpha=0.99$ người lướt web gần như không bao giờ ``nhảy ngẫu nhiên'', nên trang 1--3 gần như mất hết điểm --- kết quả kém thông tin hơn. Về chi phí: $\rho(G_J)=\alpha$; từ $0.85$ lên $0.99$, $1-\alpha$ giảm 15 lần và số vòng Jacobi tăng $145\to2330$ (khoảng 16 lần). Gauss--Seidel luôn cần chưa tới một nửa. Đây là lý do Google chọn $\alpha=0.85$: cân bằng giữa ý nghĩa và tốc độ.
+\end{loigiai}
+
+\subsection*{Bài C3}
+\begin{loigiai}
+\begin{pycode}
+import numpy as np
+from sklearn.datasets import load_diabetes
+from sklearn.linear_model import Ridge
+
+X, y = load_diabetes(return_X_y=True)
+Xc = X - X.mean(axis=0); yc = y - y.mean()    # như fit_intercept=True
+
+def gauss_seidel(A, b, tol=1e-10, maxit=100000):
+    n = len(b); x = np.zeros(n)
+    for k in range(1, maxit + 1):
+        for i in range(n):                         # cực tiểu theo toạ độ i
+            x[i] = (b[i] - A[i] @ x + A[i, i] * x[i]) / A[i, i]
+        if np.linalg.norm(b - A @ x) < tol * np.linalg.norm(b):
+            return x, k
+    return x, maxit
+
+for alpha in [0.01, 0.1, 1.0, 10.0]:
+    A = Xc.T @ Xc + alpha * np.eye(10); b = Xc.T @ yc
+    D = np.diag(np.diag(A)); L = np.tril(A, -1); U = np.triu(A, 1)
+    rJ = max(abs(np.linalg.eigvals(-np.linalg.solve(D, L + U))))
+    rG = max(abs(np.linalg.eigvals(-np.linalg.solve(D + L, U))))
+    w, k = gauss_seidel(A, b)
+    w_sk = Ridge(alpha=alpha, solver="cholesky").fit(X, y).coef_
+    print(f"alpha={alpha:5}: cond={np.linalg.cond(A):6.1f} rhoJ={rJ:.3f} "
+          f"rhoGS={rG:.4f} GS={k:4d} vòng, lệch={np.abs(w - w_sk).max():.0e}")
+\end{pycode}
+\begin{ketqua}
+alpha= 0.01: cond= 217.4 rhoJ=2.994 rhoGS=0.9635 GS= 490 vòng, lệch=5e-06
+alpha=  0.1: cond=  38.0 rhoJ=2.749 rhoGS=0.8098 GS=  89 vòng, lệch=7e-07
+alpha=  1.0: cond=   5.0 rhoJ=1.512 rhoGS=0.3089 GS=  20 vòng, lệch=3e-08
+alpha= 10.0: cond=   1.4 rhoJ=0.275 rhoGS=0.0509 GS=   9 vòng, lệch=6e-10
+\end{ketqua}
+\textbf{Nhận xét.}
+\begin{itemize}
+  \item Vòng \code{for i} chính là coordinate descent: mỗi lần đặt $w_i$ bằng giá trị làm hàm $\tfrac12\|X_c\mathbf w-\by_c\|^2+\tfrac\alpha2\|\mathbf w\|^2$ nhỏ nhất theo $w_i$. Kết quả khớp \code{Ridge} (lệch $\le5\cdot10^{-6}$ trên các hệ số cỡ hàng trăm).
+  \item $X_c^\top X_c+\alpha I$ đối xứng xác định dương nên Gauss--Seidel \emph{luôn} hội tụ. Jacobi thì $\rho(G_J)>1$ khi $\alpha\le1$: phân kỳ. Lý do: các đặc trưng của diabetes tương quan mạnh, ma trận Gram xa chéo trội.
+  \item $\alpha$ lớn: đường chéo được ``bơm'' thêm, $\kappa$ giảm ($217\to1.4$), $\rho_{GS}$ giảm ($0.96\to0.05$), số vòng giảm ($490\to9$). Regularization vừa chống overfitting vừa làm bài toán \emph{dễ giải} hơn --- cùng hiện tượng như bài 03 đã thấy với $\kappa$.
+\end{itemize}
+\end{loigiai}
+
+\subsection*{Bài C4}
+\begin{loigiai}
+\begin{pycode}
+import numpy as np
+from sklearn.datasets import load_digits
+from sklearn.semi_supervised import LabelSpreading
+from sklearn.metrics.pairwise import rbf_kernel
+
+X, y_true = load_digits(return_X_y=True)
+n = len(y_true)
+rng = np.random.default_rng(0)
+y = np.full(n, -1)
+for c in range(10):                       # 5 ảnh có nhãn cho mỗi chữ số
+    y[rng.choice(np.where(y_true == c)[0], 5, replace=False)] = c
+chua_nhan = (y == -1)
+
+# (a) số vòng theo alpha, đồ thị 10 láng giềng gần nhất
+for a in [0.5, 0.9, 0.99, 0.999]:
+    m = LabelSpreading(kernel="knn", n_neighbors=10, alpha=a,
+                       max_iter=20000, tol=1e-6).fit(X, y)
+    acc = (m.transduction_[chua_nhan] == y_true[chua_nhan]).mean()
+    print(f"knn, alpha={a}: n_iter_={m.n_iter_:6d}, chính xác={acc:.3f}")
+
+# (b) tự lặp Jacobi với đồ thị rbf và so với giải trực tiếp
+a, g = 0.9, 0.02
+W = rbf_kernel(X, gamma=g); np.fill_diagonal(W, 0)
+d = W.sum(axis=1); S = W / np.sqrt(np.outer(d, d))
+Y = np.zeros((n, 10)); Y[~chua_nhan, y[~chua_nhan]] = 1
+F, k = Y.copy(), 0
+while True:
+    F_moi = a * S @ F + (1 - a) * Y
+    k += 1
+    if np.abs(F_moi - F).sum() < 1e-6:
+        F = F_moi; break
+    F = F_moi
+F_tt = np.linalg.solve(np.eye(n) - a * S, (1 - a) * Y)
+m = LabelSpreading(kernel="rbf", gamma=g, alpha=a,
+                   max_iter=20000, tol=1e-6).fit(X, y)
+print("Jacobi tự viết:", k, "vòng; sklearn:", m.n_iter_, "vòng")
+print("trùng nhãn sklearn:", np.array_equal(F.argmax(1), m.transduction_),
+      "| trùng nhãn giải trực tiếp:", np.array_equal(F.argmax(1), F_tt.argmax(1)))
+print("chính xác:", (F.argmax(1)[chua_nhan] == y_true[chua_nhan]).mean().round(3))
+\end{pycode}
+\begin{ketqua}
+knn, alpha=0.5: n_iter_=    22, chính xác=0.920
+knn, alpha=0.9: n_iter_=   134, chính xác=0.921
+knn, alpha=0.99: n_iter_=  1380, chính xác=0.899
+knn, alpha=0.999: n_iter_= 13856, chính xác=0.886
+Jacobi tự viết: 117 vòng; sklearn: 117 vòng
+trùng nhãn sklearn: True | trùng nhãn giải trực tiếp: True
+chính xác: 0.965
+\end{ketqua}
+\textbf{Nhận xét.} (a) Từ $\alpha=0.9$ trở lên, mỗi lần $1-\alpha$ giảm 10 lần thì \code{n\_iter\_} tăng $\approx10$ lần ($134\to1380\to13856$), đúng quy luật $k\approx\frac{c}{-\ln\alpha}\approx\frac{c}{1-\alpha}$ với $\rho=\alpha$. Ở bộ dữ liệu này $\alpha$ quá gần 1 còn làm giảm độ chính xác: nên chọn $\alpha$ bằng kiểm định chéo chứ không ``càng lớn càng tốt''. (b) Vòng lặp tự viết trùng số vòng và trùng nhãn với sklearn; nghiệm lặp và nghiệm giải trực tiếp cho cùng nhãn. Với 50 ảnh có nhãn (2.8\%), lan truyền trên đồ thị rbf đạt 96.5\%.
+\end{loigiai}
+
+\subsection*{Bài C5}
+\begin{loigiai}
+\begin{lstlisting}
+N = 30; A = poisson2d(N); h = 1/(N+1); b = h^2*ones(N^2,1);
+ws = 1.70:0.02:1.90; its = zeros(size(ws));
+for i = 1:numel(ws)
+  [~, its(i)] = sor(A, b, ws(i), [], 1e-6, 5000);
+end
+disp([ws; its])
+[kmin, imin] = min(its);
+printf('tot nhat thuc nghiem: omega=%.2f (%d vong); cong thuc: %.4f\n', ...
+       ws(imin), kmin, 2/(1+sin(pi*h)));
+[~, kG] = gauss_seidel(A, b, [], 1e-6, 50000); printf('GS: %d vong\n', kG);
+[~, kw] = sor(A, b, 2/(1+sin(pi*h)), [], 1e-6, 5000); printf('SOR omega_opt: %d vong\n', kw);
+\end{lstlisting}
+\begin{ketqua}
+ Columns 1 through 7:
+     1.7000     1.7200     1.7400     1.7600     1.7800     1.8000     1.8200
+   220.0000   200.0000   180.0000   160.0000   139.0000   117.0000    85.0000
+ Columns 8 through 11:
+     1.8400     1.8600     1.8800     1.9000
+    96.0000   117.0000   125.0000   152.0000
+tot nhat thuc nghiem: omega=1.82 (85 vong); cong thuc: 1.8163
+GS: 1327 vong
+SOR omega_opt: 91 vong
+\end{ketqua}
+\textbf{Nhận xét.} $\omega$ tốt nhất thực nghiệm $1.82$ trùng công thức ($1.8163$) tới 2 chữ số; cả hai cho khoảng 85--91 vòng, nhanh hơn Gauss--Seidel ($1327$ vòng) gần 15 lần. Lệch $0.04$: $\omega=1.78$ cần 139 vòng (+64\%), $\omega=1.86$ cần 117 vòng (+38\%). Đường cong không đối xứng: chọn $\omega$ hơi \emph{lớn} hơn tối ưu ít thiệt hơn chọn hơi \emph{nhỏ} hơn (Hình 5 bài lý thuyết cũng vậy). Điểm yếu thực tế của SOR: với bài toán không có công thức Young, ta phải dò $\omega$ như thế này. Gradient liên hợp ở bài 10 không cần tham số nào.
+\end{loigiai}
+
+\end{document}

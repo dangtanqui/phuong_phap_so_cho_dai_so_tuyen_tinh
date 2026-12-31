@@ -1,0 +1,739 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 11: TỔNG KẾT VÀ DỰ ÁN}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 11. Tổng kết, chọn thuật toán và ba dự án}
+\def\coversubtitle{Bức tranh toàn môn; sơ đồ quyết định ``bài toán nào, ma trận ra sao $\to$ dùng gì''; bảng chi phí và ổn định; bên trong các tham số scikit-learn; ba dự án có lời giải: Ridge bốn cách, PCA và nén ảnh, PageRank trên đồ thị thưa}
+\input{../_template/preamble.tex}
+\providecommand{\bw}{\mathbf{w}}
+\providecommand{\br}{\mathbf{r}}
+\providecommand{\bv}{\mathbf{v}}
+\providecommand{\bz}{\mathbf{z}}
+\providecommand{\bone}{\mathbf{1}}
+\providecommand{\nnz}{\operatorname{nnz}}
+\tikzset{
+  hop/.style={rectangle, rounded corners=3pt, draw=#1!60!black, fill=#1!6, align=center,
+              font=\small, inner sep=3pt},
+  hoi/.style={rectangle, draw=orange!70!black, fill=orange!8, align=center, font=\small,
+              inner sep=3pt, text width=3.6cm},
+  ket/.style={rectangle, rounded corners=3pt, draw=green!50!black, fill=green!7, align=center,
+              font=\small, inner sep=3pt, text width=3.4cm},
+  mui/.style={-{Stealth[length=2.2mm]}, thick, black!70},
+}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+% =====================================================================
+\section*{Mở đầu}
+\addcontentsline{toc}{section}{Mở đầu}
+
+\begin{dongco}[title={Câu hỏi của bài này}]
+\textbf{Gặp một bài toán mới --- một bảng dữ liệu, một đồ thị, một bức ảnh --- bạn chọn thuật toán nào, vì sao, và làm sao kiểm tra mình chọn đúng?}
+
+Mười bài trước mỗi bài mở một chiếc hộp đen: \code{A\textbackslash b}, \code{chol}, \code{qr}, \code{eig}, \code{svd}, \code{pcg}, \code{gmres}\dots{} Bài cuối này ghép chúng lại thành \emph{một tấm bản đồ}. Bạn sẽ thấy toàn môn chỉ xoay quanh bốn bài toán và một nhúm phân rã; mọi lựa chọn đều trả lời ba câu hỏi đã đặt ra từ bài 01: \emph{nhanh không, đúng không, có tận dụng cấu trúc không}. Sau đó bạn tự tay làm ba dự án nhỏ trên dữ liệu thật, dùng lại chính các hàm \code{.m} đã viết.
+\end{dongco}
+
+\noindent\textbf{Sau bài này bạn sẽ:}
+\begin{enumerate}
+  \item Vẽ lại được bức tranh ``bài toán $\leftrightarrow$ phân rã $\leftrightarrow$ thuật toán lặp'' của cả môn, và nói mỗi mảnh nằm ở bài nào.
+  \item Dùng sơ đồ quyết định để chọn giữa \code{\textbackslash}, \code{chol}, \code{lu}, \code{qr}, \code{svd}, \code{eig}, \code{pcg}, \code{gmres}, \code{eigs}, \code{svds} (và hàm tương đương trong NumPy/SciPy/scikit-learn) cho một tình huống cụ thể.
+  \item Ước lượng chi phí (flop, bộ nhớ) và mức chính xác có thể mong đợi của từng thuật toán trước khi chạy.
+  \item Đọc các tham số \code{solver}, \code{svd\_solver}, \code{eigen\_solver}, \code{tol}, \code{max\_iter} của scikit-learn như đọc tên thuật toán.
+  \item Hoàn thành ba dự án: Ridge giải bốn cách; PCA và nén ảnh từ đầu; PageRank trên đồ thị thưa 5000 nút --- kèm so sánh sai số, thời gian, số vòng lặp.
+\end{enumerate}
+
+\begin{ynghia}[title={Cần nhớ từ các bài trước}]
+\begin{itemize}
+  \item \textbf{Bài 02--03}: chi phí đo bằng flop; số điều kiện $\kappa(A)=\|A\|\|A^{-1}\|$ cho biết bài toán nhạy cảm cỡ nào, quy tắc ``mất khoảng $\log_{10}\kappa$ chữ số''.
+  \item \textbf{Bài 04--06}: LU ($PA=LU$), Cholesky ($A=LL^\top$), QR ($A=QR$); $\kappa(A^\top A)=\kappa(A)^2$; Ridge là bình phương tối thiểu mở rộng.
+  \item \textbf{Bài 07--08}: trị riêng, phương pháp luỹ thừa, PageRank; SVD, Eckart--Young, PCA (\code{pca\_svd}, \code{xap\_xi\_hang\_k}).
+  \item \textbf{Bài 09--10}: lặp Jacobi/Gauss--Seidel/SOR hội tụ khi $\rho(G)<1$; CG cần $\sim\sqrt\kappa$ vòng; GMRES cho ma trận không đối xứng; tiền điều kiện.
+\end{itemize}
+\end{ynghia}
+
+% =====================================================================
+\section{Bức tranh toàn môn}
+\label{sec:buctranh}
+
+\subsection{Bốn bài toán, năm phân rã, một họ phương pháp lặp}
+
+Nếu phải tóm cả môn trong một hình, đó là hình dưới. Cột trái là \textbf{bài toán} bạn gặp trong KHDL. Cột giữa là \textbf{phân rã} (thuật toán trực tiếp): biến ma trận thành tích các ma trận dễ (tam giác, trực giao, đường chéo), tốn $O(n^3)$ nhưng cho kết quả chính xác tới sai số làm tròn. Cột phải là \textbf{phương pháp lặp}: chỉ cần nhân ma trận với vector, rẻ mỗi vòng, dùng khi ma trận lớn và thưa.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm, y=1cm]
+  \node[font=\bfseries\small] at (0,1.55) {Bài toán};
+  \node[font=\bfseries\small] at (5.6,1.55) {Phân rã (trực tiếp)};
+  \node[font=\bfseries\small] at (11.1,1.55) {Lặp (chỉ cần $A\bv$)};
+  \node[hop=blue, text width=3.4cm] (P1) at (0,0) {Hệ vuông $A\bx=\bb$\\{\footnotesize truyền nhiệt, Ridge, PageRank}};
+  \node[hop=blue, text width=3.4cm] (P2) at (0,-2.1) {Bình phương tối thiểu\\$\min\|A\bx-\bb\|_2$ {\footnotesize (hồi quy)}};
+  \node[hop=blue, text width=3.4cm] (P3) at (0,-4.2) {Trị riêng $A\bv=\lambda\bv$\\{\footnotesize Markov, PageRank, phổ}};
+  \node[hop=blue, text width=3.4cm] (P4) at (0,-6.3) {Hạng thấp, hướng chính\\{\footnotesize PCA, nén ảnh, gợi ý}};
+  \node[hop=violet, text width=3.5cm] (D1) at (5.6,0.55) {LU chọn trụ \textbf{(04)}};
+  \node[hop=violet, text width=3.5cm] (D2) at (5.6,-0.55) {Cholesky, Thomas, thưa \textbf{(05)}};
+  \node[hop=violet, text width=3.5cm] (D3) at (5.6,-2.1) {QR Householder,\\Gram--Schmidt \textbf{(06)}};
+  \node[hop=violet, text width=3.5cm] (D4) at (5.6,-4.2) {Thuật toán QR (\code{eig}),\\định lý phổ \textbf{(07)}};
+  \node[hop=violet, text width=3.5cm] (D5) at (5.6,-6.3) {SVD \textbf{(08)}};
+  \node[hop=teal, text width=3.5cm] (I1) at (11.1,0.55) {Jacobi, G--S, SOR \textbf{(09)}};
+  \node[hop=teal, text width=3.5cm] (I2) at (11.1,-0.55) {CG/PCG, GMRES \textbf{(10)}};
+  \node[hop=teal, text width=3.5cm] (I3) at (11.1,-2.1) {LSQR, CG cho Ridge \textbf{(10)}};
+  \node[hop=teal, text width=3.5cm] (I4) at (11.1,-4.2) {Luỹ thừa, luỹ thừa\\nghịch đảo \textbf{(07)}};
+  \node[hop=teal, text width=3.5cm] (I5) at (11.1,-6.3) {Lanczos/Arnoldi:\\\code{eigs}, \code{svds} \textbf{(10)}};
+  \draw[mui] (P1.east) -- (D1.west);  \draw[mui] (P1.east) -- (D2.west);
+  \draw[mui] (P2.east) -- (D3.west);  \draw[mui] (P3.east) -- (D4.west);
+  \draw[mui] (P4.east) -- (D5.west);
+  \draw[mui, dashed] (P2.east) -- node[above, sloped, font=\scriptsize]{pt chuẩn} (D2.west);
+  \draw[mui, dashed] (P2.east) -- node[below, sloped, font=\scriptsize]{thiếu hạng} (D5.west);
+  \draw[mui] (D1.east) -- (I1.west);  \draw[mui] (D2.east) -- (I2.west);
+  \draw[mui] (D3.east) -- (I3.west);  \draw[mui] (D4.east) -- (I4.west);
+  \draw[mui] (D5.east) -- (I5.west);
+  \draw[mui, dashed] (D4.south) -- node[right, font=\scriptsize]{PCA = trị riêng của hiệp phương sai} (D5.north);
+  \node[hop=gray, text width=14.6cm] at (5.55,-7.75) {\textbf{Nền móng}: ma trận = phép biến đổi, đếm flop (bài 02) $\cdot$ dấu phẩy động, chuẩn, số điều kiện $\kappa$, ổn định (bài 03) $\cdot$ ``vì sao cần học'' (bài 01)};
+\end{tikzpicture}
+\end{center}
+Mũi tên từ cột giữa sang cột phải nghĩa là ``khi ma trận quá lớn để phân rã, đây là bản lặp tương ứng''. Ví dụ: Cholesky $\to$ CG (cùng đòi $A$ đối xứng xác định dương), QR $\to$ LSQR (cùng giải bình phương tối thiểu không qua $A^\top A$), \code{eig} $\to$ luỹ thừa/Lanczos (chỉ lấy vài trị riêng).
+
+\subsection{Mười bài trong một bảng}
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.06\linewidth}>{\raggedright\arraybackslash}p{0.28\linewidth}>{\raggedright\arraybackslash}p{0.33\linewidth}>{\raggedright\arraybackslash}p{0.24\linewidth}@{}}
+\toprule
+\textbf{Bài} & \textbf{Câu hỏi} & \textbf{Câu trả lời ngắn} & \textbf{Hàm đã viết} \\
+\midrule
+\endhead
+01 & Học môn này làm gì khi đã có sklearn? & \code{fit} = giải hệ; \code{solver=} là tên thuật toán; ba câu hỏi: nhanh, đúng, cấu trúc & \code{du\_doan}, \code{khop\_tuyen\_tinh}\\
+02 & $A\bx$ làm gì? Khi nào có nghiệm? & trộn cột; ảnh, hạch, hạng; chi phí $AB$ là $2mnp$ & \code{matvec\_cot}, \code{nhan\_ma\_tran}, \code{tuong\_dong\_cosine}\\
+03 & Vì sao máy đôi khi sai be bét? & $\epsilon\approx10^{-16}$; triệt tiêu; $\kappa$; bài toán xấu $\ne$ thuật toán tồi & \code{chuan\_ma\_tran}, \code{kiem\_tra\_nghiem}\\
+04 & \code{A\textbackslash b} làm gì? & khử Gauss $=PA=LU$, $\frac23n^3$; chọn trụ để ổn định & \code{the\_nguoc}, \code{lu\_tru\_mot\_phan}, \code{giai\_lu}\\
+05 & Cấu trúc đáng giá bao nhiêu? & Cholesky $\frac13n^3$; ba đường chéo $O(n)$; thưa: theo $\nnz$ & \code{cholesky\_tay}, \code{thomas}, \code{ridge\_cholesky}\\
+06 & \code{LinearRegression.fit} giải gì? & hình chiếu; QR tránh $\kappa^2$; Ridge $=$ BPTT mở rộng & \code{householder\_qr}, \code{bptt\_qr}, \code{ridge\_bptt}\\
+07 & Hướng nào ma trận không xoay? & trị riêng; luỹ thừa hội tụ theo $|\lambda_2/\lambda_1|$; PageRank & \code{power\_method}, \code{pagerank}, \code{qr\_algorithm}\\
+08 & Hướng quan trọng nhất trong dữ liệu? & SVD; Eckart--Young; PCA $=$ SVD của $X_c$ & \code{xap\_xi\_hang\_k}, \code{pca\_svd}, \code{tsvd\_solve}\\
+09 & $n=10^6$ thì làm sao? & lặp tách $A=M-N$; hội tụ $\iff\rho(G)<1$ & \code{jacobi}, \code{gauss\_seidel}, \code{sor}\\
+10 & \code{sparse\_cg}, \code{lsqr} làm gì? & giải hệ $=$ tìm đáy bát; CG $\sim\sqrt\kappa$ vòng; GMRES; tiền điều kiện & \code{cg\_co\_ban}, \code{pcg\_co\_ban}, \code{gmres\_co\_ban}\\
+\bottomrule
+\end{longtable}}
+
+\subsection{Ba câu hỏi, nhìn lại}
+Bài 01, mục ``Ba câu hỏi của môn học'', hứa rằng mọi chuyện quy về ba câu hỏi. Giờ bạn đã có công cụ để trả lời từng câu bằng con số:
+\begin{itemize}
+  \item \textbf{Nhanh không?} Đếm flop (bài 02, mục ``Chi phí tính toán'') và đếm vòng lặp: phân rã $O(n^3)$ hay $O(mn^2)$; lặp tốn (số vòng)$\times O(\nnz)$, với số vòng do $\kappa$ (CG: $\sqrt\kappa$) hoặc bán kính phổ $\rho$ quyết định.
+  \item \textbf{Đúng không?} Sai số tương đối $\lesssim\kappa\cdot\epsilon$ với thuật toán ổn định lùi (LU chọn trụ, Cholesky, QR Householder, SVD); lập $A^\top A$ đẩy lên $\kappa^2\epsilon$; thuật toán lặp đúng tới cỡ \code{tol}$\times\kappa$.
+  \item \textbf{Tận dụng cấu trúc?} Đối xứng xác định dương ($\times2$ nhanh hơn, không cần trụ), băng ($O(np^2)$), thưa (lưu $\nnz$, nhân $O(\nnz)$), hạng thấp (chỉ cần $k$ lớp SVD).
+\end{itemize}
+
+% =====================================================================
+\section{Chọn thuật toán: sơ đồ quyết định}
+\label{sec:quyetdinh}
+
+\begin{dongco}
+Đứng trước một ma trận, đừng hỏi ``thuật toán nào tốt nhất?'' --- không có câu trả lời chung. Hãy hỏi lần lượt: \emph{bài toán gì} (hệ vuông, bình phương tối thiểu, trị riêng, hạng thấp)? \emph{ma trận to cỡ nào, có thưa không}? \emph{có đối xứng xác định dương không}? \emph{có gần suy biến không}? Mỗi câu trả lời loại bớt một nửa lựa chọn.
+\end{dongco}
+
+\subsection{Hệ vuông $A\bx=\bb$}
+
+\begin{center}
+\begin{tikzpicture}[x=0.95cm,y=1cm]
+  \node[hoi] (q1) at (0,0) {$A$ lớn và thưa?\\{\footnotesize ($n\gtrsim10^4$, $\nnz\ll n^2$)}};
+  \node[hoi] (q2) at (-4.3,-2.0) {$A$ đối xứng xác định dương?};
+  \node[hoi] (q4) at (4.3,-2.0) {Phân rã thưa vừa bộ nhớ?\\{\footnotesize (lưới 2D, $n\lesssim10^5$)}};
+  \node[ket] (k1) at (-6.4,-4.3) {\code{R = chol(A)}\\\code{x = R\textbackslash(R'\textbackslash b)}\\{\footnotesize $\frac13n^3$ (bài 05)}};
+  \node[hoi, text width=2.9cm] (q3) at (-2.4,-4.3) {Băng / ba đường chéo?};
+  \node[ket, text width=2.7cm] (k2) at (-4.0,-6.5) {\code{thomas}, \code{A\textbackslash b} thưa\\{\footnotesize $O(np^2)$ (05)}};
+  \node[ket, text width=2.7cm] (k3) at (-0.9,-6.5) {\code{A\textbackslash b}, \code{lu}\\{\footnotesize $\frac23n^3$ (04)}};
+  \node[ket, text width=2.6cm] (k4) at (2.2,-4.3) {\code{A\textbackslash b} thưa\\{\footnotesize LU/Chol. thưa (05)}};
+  \node[hoi, text width=2.9cm] (q5) at (6.0,-4.3) {$A$ đối xứng xác định dương?};
+  \node[ket, text width=2.7cm] (k5) at (4.4,-6.5) {\code{pcg} + \code{ichol}\\{\footnotesize $\sim\sqrt\kappa$ vòng (10)}};
+  \node[ket, text width=2.7cm] (k6) at (7.5,-6.5) {\code{gmres} + \code{ilu}\\{\footnotesize (10); hoặc G--S (09)}};
+  \draw[mui] (q1) -- node[above left, font=\scriptsize]{không} (q2);
+  \draw[mui] (q1) -- node[above right, font=\scriptsize]{có} (q4);
+  \draw[mui] (q2) -- node[left, font=\scriptsize]{có} (k1);
+  \draw[mui] (q2) -- node[right, font=\scriptsize]{không} (q3);
+  \draw[mui] (q3) -- node[left, font=\scriptsize]{có} (k2);
+  \draw[mui] (q3) -- node[right, font=\scriptsize]{không} (k3);
+  \draw[mui] (q4) -- node[left, font=\scriptsize]{có} (k4);
+  \draw[mui] (q4) -- node[right, font=\scriptsize]{không} (q5);
+  \draw[mui] (q5) -- node[left, font=\scriptsize]{có} (k5);
+  \draw[mui] (q5) -- node[right, font=\scriptsize]{không} (k6);
+\end{tikzpicture}
+\end{center}
+Ghi chú: \code{A\textbackslash b} của Octave tự kiểm tra cấu trúc (tam giác? đối xứng có đường chéo dương thì thử Cholesky? thưa thì dùng bộ giải thưa) --- bài 04, mục ``Tổng hợp: \code{A\textbackslash b} làm gì?''. Nhưng nếu bạn biết $A$ xác định dương và cần \emph{nhiều} vế phải, hãy tự gọi \code{chol} một lần rồi dùng lại (bài 04, mục ``Vì sao tách LU: phân rã một lần, giải nhiều lần'').
+
+\subsection{Bình phương tối thiểu $\min\|A\bx-\bb\|_2$ (hồi quy, Ridge)}
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[hoi] (q1) at (0,0) {$A$ lớn, thưa hoặc chỉ biết nhân $A\bv$, $A^\top\bu$?};
+  \node[hoi] (q2) at (-4.3,-2.0) {Cột độc lập rõ ràng, $\kappa(A)$ vừa phải?};
+  \node[ket, text width=3.0cm] (k0) at (4.3,-2.0) {\code{lsqr} (BPTT, Ridge qua \code{damp}) hoặc CG trên pt chuẩn (10)};
+  \node[hoi, text width=3.0cm] (q3) at (-6.0,-4.3) {$\kappa(A)$ nhỏ, $m\gg n$, cần thật nhanh?};
+  \node[ket, text width=3.0cm] (k3) at (-1.3,-4.3) {\code{svd}, \code{pinv}, \code{tsvd\_solve}\\{\footnotesize thiếu hạng / gần suy biến (08)}};
+  \node[ket, text width=2.9cm] (k1) at (-7.6,-6.5) {pt chuẩn + \code{chol}\\{\footnotesize $mn^2+\frac13n^3$ (05, 06)}};
+  \node[ket, text width=2.9cm] (k2) at (-4.3,-6.5) {\code{qr(A,0)}, \code{A\textbackslash b}\\{\footnotesize $2mn^2-\frac23n^3$ (06)}};
+  \draw[mui] (q1) -- node[above left, font=\scriptsize]{không} (q2);
+  \draw[mui] (q1) -- node[above right, font=\scriptsize]{có} (k0);
+  \draw[mui] (q2) -- node[left, font=\scriptsize]{có} (q3);
+  \draw[mui] (q2) -- node[right, font=\scriptsize]{không} (k3);
+  \draw[mui] (q3) -- node[left, font=\scriptsize]{có} (k1);
+  \draw[mui] (q3) -- node[right, font=\scriptsize]{không / không rõ} (k2);
+\end{tikzpicture}
+\end{center}
+Với Ridge, $\alpha>0$ kéo $\kappa(X^\top X+\alpha I)=\frac{\sigma_1^2+\alpha}{\sigma_n^2+\alpha}$ xuống, nên phương trình chuẩn + Cholesky thường đủ tốt --- đó là lý do \code{Ridge} mặc định dùng \code{cholesky} trên dữ liệu đặc. Dự án 1 (mục~\ref{sec:duan1}) đo xem ``đủ tốt'' tới đâu.
+
+\subsection{Trị riêng, SVD, hạng thấp}
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[hoi] (q1) at (0,0) {Cần \emph{tất cả} trị riêng / giá trị kỳ dị, ma trận vừa bộ nhớ đặc?};
+  \node[hoi, text width=3.0cm] (q2) at (-4.3,-2.2) {Ma trận đối xứng?};
+  \node[hoi, text width=3.3cm] (q3) at (4.3,-2.2) {Chỉ cần trị riêng trội và một vector?};
+  \node[ket, text width=3.1cm] (k1) at (-6.2,-4.5) {\code{eig} (đối xứng: \code{eigh} trong NumPy), $\sim9n^3$};
+  \node[ket, text width=2.9cm] (k2) at (-2.5,-4.5) {\code{eig} ($\sim25n^3$); dữ liệu chữ nhật: \code{svd}};
+  \node[ket, text width=3.0cm] (k3) at (2.3,-4.5) {luỹ thừa: \code{power\_method}, \code{pagerank} (07)};
+  \node[ket, text width=3.1cm] (k4) at (6.2,-4.5) {$k$ trị riêng/kỳ dị: \code{eigs}, \code{svds} (Lanczos, 10)};
+  \draw[mui] (q1) -- node[above left, font=\scriptsize]{có} (q2);
+  \draw[mui] (q1) -- node[above right, font=\scriptsize]{không, chỉ vài cái} (q3);
+  \draw[mui] (q2) -- node[left, font=\scriptsize]{có} (k1);
+  \draw[mui] (q2) -- node[right, font=\scriptsize]{không} (k2);
+  \draw[mui] (q3) -- node[left, font=\scriptsize]{có} (k3);
+  \draw[mui] (q3) -- node[right, font=\scriptsize]{không} (k4);
+\end{tikzpicture}
+\end{center}
+Trị riêng gần một số $\mu$ cho trước: luỹ thừa nghịch đảo có dịch chuyển (\code{inverse\_iteration}, bài 07) hoặc \code{eigs(A, k, mu)}. PCA: SVD của dữ liệu đã trung tâm hoá (\code{pca\_svd}); khi chỉ cần vài thành phần của ma trận lớn: \code{svds}, \code{TruncatedSVD}.
+
+\subsection{Cùng một việc, ba ngôn ngữ}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.16\linewidth}>{\raggedright\arraybackslash}p{0.21\linewidth}>{\raggedright\arraybackslash}p{0.33\linewidth}>{\raggedright\arraybackslash}p{0.22\linewidth}@{}}
+\toprule
+\textbf{Việc} & \textbf{Octave} & \textbf{NumPy / SciPy} & \textbf{scikit-learn}\\
+\midrule
+\endhead
+Hệ vuông đặc & \code{A\textbackslash b}, \code{[L,U,P]=lu(A)} & \code{np.linalg.solve};\newline \code{scipy.linalg.lu\_factor} & ---\\
+Đối xứng xđd & \code{chol} & \code{scipy.linalg.cho\_factor};\newline \code{solve(A, b, assume\_a="pos")} & \code{Ridge}, \code{solver="cholesky"};\newline \code{KernelRidge}\\
+Hệ thưa trực tiếp & \code{A\textbackslash b} ($A$ thưa) & \code{spsolve}$^{*}$, \code{splu}$^{*}$ & ---\\
+Lặp, xđd & \code{pcg}, \code{ichol} & \code{cg}$^{*}$ & \code{Ridge},\newline\code{solver="sparse\_cg"}\\
+Lặp, không đối xứng & \code{gmres}, \code{ilu} & \code{gmres}$^{*}$, \code{spilu}$^{*}$ & ---\\
+BPTT & \code{A\textbackslash b}, \code{qr(A,0)} & \code{np.linalg.lstsq}, \code{np.linalg.qr};\newline \code{scipy.linalg.lstsq} & \code{LinearRegression}\\
+BPTT lớn/thưa & \code{lsqr} & \code{lsqr}$^{*}$ & \code{Ridge}, \code{solver="lsqr"}\\
+Trị riêng & \code{eig}, \code{eigs} & \code{np.linalg.eig}, \code{eigh};\newline \code{eigs}$^{*}$, \code{eigsh}$^{*}$ & \code{SpectralClustering}\\
+SVD & \code{svd(A,'econ')}, \code{svds} & \code{np.linalg.svd}; \code{svds}$^{*}$ & \code{PCA}, \code{TruncatedSVD}\\
+Số điều kiện & \code{cond}, \code{condest} & \code{np.linalg.cond} & ---\\
+\bottomrule
+\end{longtable}}
+\noindent{\footnotesize $^{*}$ trong \code{scipy.sparse.linalg}.}
+
+\subsection{Luyện tập: sáu tình huống}
+
+\begin{vidu}[title={Chọn thuật toán --- thử tự trả lời trước khi đọc}]
+\begin{enumerate}
+  \item \textbf{Gaussian process} với 3000 điểm: phải giải $K\bx=\by$ ($K$ là ma trận nhân $3000\times3000$, đối xứng xác định dương, đặc) cho 20 vế phải và tính $\log\det K$.\\
+  $\Rightarrow$ \code{chol} một lần ($\frac13\cdot2{,}7\cdot10^{10}=9\cdot10^9$ flop), 20 lần thế ($20\cdot2n^2$), và $\log\det K=2\sum\log\ell_{ii}$ (bài 04, mục ``Định thức qua LU'': không gọi \code{det}, tràn số).
+  \item \textbf{Hồi quy} $10^6$ mẫu, 50 đặc trưng đã chuẩn hoá, $\kappa(X)\approx30$.\\
+  $\Rightarrow$ $mn^2=2{,}5\cdot10^9$: phương trình chuẩn + Cholesky nhanh gấp đôi QR và chỉ mất $\log_{10}900\approx3$ chữ số; QR cũng hoàn toàn ổn.
+  \item \textbf{Hồi quy đa thức} bậc 12 trên 200 điểm, $\kappa(X)\approx10^{9}$.\\
+  $\Rightarrow$ Không lập $X^\top X$ ($\kappa^2=10^{18}$, vô nghĩa). Dùng QR hoặc SVD; tốt hơn: chuẩn hoá biến, dùng Ridge hoặc TSVD (bài 03, bài 08).
+  \item \textbf{Truyền nhiệt 2D} lưới $1000\times1000$ ($n=10^6$, 5 phần tử khác 0 mỗi hàng, xđd).\\
+  $\Rightarrow$ Phân rã đặc không thể ($8\cdot10^{12}$ byte). \code{pcg} + \code{ichol}: mỗi vòng $O(\nnz)$, cần $O(N)$ vòng thay vì $O(N^2)$ của Gauss--Seidel (bài 09, bài 10).
+  \item \textbf{Ridge trên TF-IDF} $10^5$ văn bản $\times$ $5\cdot10^4$ từ, mật độ $0{,}1\%$.\\
+  $\Rightarrow$ $X^\top X$ đặc là 20 GB: \code{Ridge(solver="sparse\_cg")} hoặc \code{"lsqr"} (bài 10, mục ``Bên trong Ridge'').
+  \item \textbf{10 thành phần chính} của ma trận thưa $10^6\times10^5$ (người dùng $\times$ sản phẩm).\\
+  $\Rightarrow$ \code{svds}/\code{TruncatedSVD} (Lanczos hoặc ngẫu nhiên hoá) --- không bao giờ \code{svd} đầy đủ. Lưu ý \code{TruncatedSVD} không trung tâm hoá (bài 08, mục ``PCA từng bước'').
+\end{enumerate}
+\end{vidu}
+
+\begin{luuy}[title={Sáu việc không bao giờ làm}]
+\begin{enumerate}
+  \item \code{inv(A)*b} để giải hệ: đắt gấp 3 và kém chính xác hơn \code{A\textbackslash b} (bài 02, bài 04).
+  \item Dùng \code{det(A)} để kiểm tra suy biến: định thức phụ thuộc thang đo; hãy nhìn $\kappa$ hoặc $\sigma_{\min}$ (bài 03, bài 04).
+  \item Tính trị riêng qua đa thức đặc trưng khi $n>4$: nghiệm đa thức cực kỳ nhạy (bài 07).
+  \item Lập $A^\top A$ khi $\kappa(A)$ lớn: bình phương số điều kiện (bài 06, mục ``Vì sao phương trình chuẩn nguy hiểm'').
+  \item Gọi \code{full()} trên ma trận thưa lớn, hoặc lập ma trận Google đặc $G$ (bài 05, bài 07).
+  \item Tin phần dư nhỏ là sai số nhỏ: $\|\bx-\hat\bx\|/\|\bx\|$ có thể lớn gấp $\kappa$ lần phần dư tương đối (bài 03).
+\end{enumerate}
+\end{luuy}
+
+% =====================================================================
+\section{Bảng tổng hợp: chi phí, bộ nhớ, ổn định}
+\label{sec:bang}
+
+\subsection{Thuật toán trực tiếp}
+Ký hiệu: $A$ là $n\times n$ (hoặc $m\times n$, $m\ge n$); $\epsilon\approx1{,}1\cdot10^{-16}$; ``sai số'' là sai số tương đối của nghiệm mong đợi với dữ liệu bình thường. Số flop theo \sach{GVL Fig.~5.5.1}{317}, \sach{GVL Fig.~8.6.1}{517}, \sach{GVL 7.5}{415}, \sach{GVL 8.3}{487}.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.16\linewidth}>{\raggedright\arraybackslash}p{0.10\linewidth}>{\raggedright\arraybackslash}p{0.21\linewidth}>{\raggedright\arraybackslash}p{0.23\linewidth}@{}}
+\toprule
+\textbf{Thuật toán} & \textbf{Flop} & \textbf{Bộ nhớ} & \textbf{Ổn định / sai số} & \textbf{Khi nào dùng}\\
+\midrule
+\endhead
+Thế xuôi/ngược (04) & $n^2$ & $n^2$ & ổn định lùi & sau mọi phân rã tam giác\\
+LU chọn trụ (04) & $\frac23n^3$ & $n^2$ (ghi đè) & ổn định lùi trong thực tế; $\sim\kappa\epsilon$ & hệ vuông đặc tổng quát\\
+LU không chọn trụ (04) & $\frac23n^3$ & $n^2$ & \textbf{không} ổn định (trụ nhỏ) & chỉ khi chéo trội / xđd\\
+Cholesky (05) & $\frac13n^3$ & $\frac12n^2$ & ổn định không cần trụ; $\sim\kappa\epsilon$ & đối xứng xđd: Ridge, GP\\
+Thomas / băng $p$ (05) & $8n$ / $O(np^2)$ & $O(np)$ & ổn định nếu chéo trội/xđd & làm trơn, truyền nhiệt 1D\\
+LU thưa (05) & tuỳ điền đầy & $\nnz(L+U)$ & như LU & thưa cỡ vừa, nhiều vế phải\\
+Pt chuẩn + Cholesky (05, 06) & $mn^2+\frac13n^3$ & $n^2$ & $\sim\kappa^2\epsilon$ & BPTT, $\kappa$ nhỏ, cần nhanh\\
+Gram--Schmidt cải biên (06) & $2mn^2$ & $mn$ & $Q$ mất trực giao $\sim\kappa\epsilon$ & minh hoạ, Arnoldi\\
+QR Householder (06) & $2mn^2-\frac23n^3$ & $mn$ & ổn định lùi & BPTT mặc định\\
+SVD ($\Sigma$, $V$) (08) & $4mn^2+8n^3$ & $mn$ & ổn định lùi & thiếu hạng, PCA, chọn $\alpha$\\
+\code{eig} đối xứng (07) & $\frac43n^3$ (chỉ trị riêng), $9n^3$ (cả vector) & $n^2$ & ổn định lùi & phổ đầy đủ, ma trận vừa\\
+\code{eig} tổng quát (07) & $10n^3$ / $25n^3$ & $n^2$ & ổn định lùi; trị riêng có thể nhạy & Markov nhỏ\\
+\bottomrule
+\end{longtable}}
+
+\subsection{Thuật toán lặp}
+Mỗi vòng chỉ cần nhân ma trận với vector: $O(\nnz)$ flop. Tổng chi phí $=$ (số vòng) $\times$ (chi phí một vòng).
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.17\linewidth}>{\raggedright\arraybackslash}p{0.17\linewidth}>{\raggedright\arraybackslash}p{0.10\linewidth}>{\raggedright\arraybackslash}p{0.23\linewidth}>{\raggedright\arraybackslash}p{0.21\linewidth}@{}}
+\toprule
+\textbf{Phương pháp} & \textbf{Một vòng} & \textbf{Bộ nhớ} & \textbf{Số vòng (để giảm sai số $10^{-d}$)} & \textbf{Điều kiện / khi nào}\\
+\midrule
+\endhead
+Luỹ thừa (07) & $2\nnz$ & $2n$ & $\dfrac{d}{\log_{10}|\lambda_1/\lambda_2|}$ & trị riêng trội, PageRank\\
+Luỹ thừa nghịch đảo (07) & 1 lần giải (LU sẵn) & như LU & rất ít nếu $\mu$ gần $\lambda$ & trị riêng gần $\mu$\\
+Jacobi (09) & $2\nnz$ & $3n$ & $\dfrac{d}{-\log_{10}\rho(G_J)}$; Poisson 2D: $\sim N^2$ & chéo trội; dễ song song\\
+Gauss--Seidel (09) & $2\nnz$ & $3n$ & thường $\approx\frac12$ Jacobi & chéo trội hoặc xđd\\
+SOR tối ưu (09) & $2\nnz$ & $3n$ & Poisson 2D: $\sim N$ & phải dò $\omega$\\
+Giảm nhanh nhất (10) & $2\nnz+4n$ & $3n$ & $\sim\kappa$ & minh hoạ (zig-zag)\\
+CG (10) & $2\nnz+10n$ & $4n$ & $\sim\frac12\sqrt\kappa\,d\ln10$ & $A$ đối xứng xđd\\
+PCG (10) & CG + giải $M$ & $5n$ + $M$ & $\sim\sqrt{\kappa(M^{-1}A)}$ & xđd, có $M\approx A$ dễ giải\\
+GMRES vòng $k$ (10) & $2\nnz+4kn$ & $kn$ & tuỳ phổ; khởi động lại GMRES($m$) & không đối xứng\\
+LSQR (10) & $4\nnz(X)$ & $O(m+n)$ & $\sim\sqrt{\kappa(X^\top X)}=\kappa(X)$ & BPTT/Ridge thưa\\
+Lanczos \code{eigs}/\code{svds} (10) & $2\nnz$ + trực giao hoá & $kn$ & vài chục--vài trăm & vài trị riêng/kỳ dị\\
+\bottomrule
+\end{longtable}}
+
+\begin{vidu}[title={Đọc bảng thành con số}]
+Hệ $n=10^4$ đặc: LU $\approx\frac23\cdot10^{12}$ flop --- máy tính bàn ($\sim10^{10}$--$10^{11}$ flop/s) mất vài giây đến một phút; bộ nhớ $10^8$ số $=800$ MB. Cùng $n$ nhưng thưa, 5 phần tử/hàng: một vòng CG $\approx2\cdot5\cdot10^4+10^5=2\cdot10^5$ flop; với $\kappa=10^4$ và $d=8$: $\frac12\cdot100\cdot8\cdot2{,}3\approx900$ vòng $\Rightarrow2\cdot10^8$ flop, nhanh hơn LU đặc khoảng 3000 lần, bộ nhớ vài MB.
+\end{vidu}
+
+\begin{ynghia}[title={Ba quy luật ngón tay cái}]
+\begin{itemize}
+  \item \textbf{Trực tiếp khi vừa, lặp khi lớn.} Dưới vài nghìn ẩn (đặc) hoặc vài trăm nghìn (thưa, 2D): \code{\textbackslash}. Lớn hơn: lặp + tiền điều kiện.
+  \item \textbf{Trực giao là an toàn.} QR, SVD, Householder không khuếch đại sai số; mỗi lần lập $A^\top A$ là một lần ``vay'' chính xác để lấy tốc độ.
+  \item \textbf{Số vòng lặp là câu chuyện của $\kappa$ (hay $\rho$).} Chuẩn hoá dữ liệu, Ridge, tiền điều kiện đều là cách giảm $\kappa$.
+\end{itemize}
+\end{ynghia}
+
+% =====================================================================
+\section{Bên trong scikit-learn: tham số $\leftrightarrow$ thuật toán}
+\label{sec:sklearn}
+
+\begin{dongco}
+Bài 01, mục ``Bản đồ môn học: bên trong scikit-learn có gì?'', đưa ra một bảng và hẹn ``hãy quay lại sau mỗi bài''. Đây là phiên bản đầy đủ, đã kiểm tra trên mã nguồn scikit-learn 1.10 (các tham số có thể đổi ở phiên bản khác --- đọc docstring khi nghi ngờ).
+\end{dongco}
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.30\linewidth}>{\raggedright\arraybackslash}p{0.52\linewidth}>{\raggedright\arraybackslash}p{0.08\linewidth}@{}}
+\toprule
+\textbf{Lớp / tham số} & \textbf{Thuật toán bên trong} & \textbf{Bài}\\
+\midrule
+\endhead
+\code{LinearRegression} (đặc) & \code{scipy.linalg.lstsq}, LAPACK \code{gelsd}: SVD; \code{tol} là ngưỡng cắt giá trị kỳ dị (\code{cond}) & 06, 08\\
+\code{LinearRegression} (thưa) & \code{lsqr} trên $X$ đã trừ trung bình ``ảo''; \code{tol} $\to$ \code{atol}, \code{btol} & 10\\
+\code{Ridge}, \code{solver="auto"} & đặc $\to$ \code{cholesky}; thưa $\to$ \code{sparse\_cg}; \code{positive=True} $\to$ \code{lbfgs} & 05, 10\\
+\code{Ridge}, \code{solver="cholesky"} & lập $X^\top X+\alpha I$, giải bằng Cholesky (\code{ridge\_cholesky}) & 05\\
+\code{Ridge}, \code{solver="svd"} & SVD của $X_c$, hệ số $\sigma_i/(\sigma_i^2+\alpha)$ (\code{ridge\_svd}) & 08\\
+\code{Ridge}, \code{solver="sparse\_cg"} & CG trên $(X^\top X+\alpha I)\bw=X^\top\by$, không lập $X^\top X$; \code{tol}, \code{max\_iter} của CG & 10\\
+\code{Ridge}, \code{solver="lsqr"} & LSQR với \code{damp}$=\sqrt\alpha$ (BPTT mở rộng); \code{n\_iter\_} = số vòng & 06, 10\\
+\code{Ridge}, \code{solver="sag"}, \code{"saga"} & gradient ngẫu nhiên (ngoài phạm vi môn) & ---\\
+\code{KernelRidge},\newline\code{GaussianProcessRegressor} & Cholesky của ma trận nhân $K+\alpha I$ & 05\\
+\code{LogisticRegression},\newline\code{solver="newton-cholesky"} & mỗi bước Newton giải hệ Hessian xđd bằng Cholesky & 05\\
+\code{LogisticRegression},\newline\code{solver="newton-cg"} & mỗi bước Newton giải hệ Hessian bằng CG & 10\\
+\code{Lasso}, \code{ElasticNet} & coordinate descent $\approx$ Gauss--Seidel & 09\\
+\code{PCA}, \code{svd\_solver="full"} & SVD đầy đủ (LAPACK) của $X_c$ (\code{pca\_svd}) & 08\\
+\code{PCA},\newline\code{svd\_solver="covariance\_eigh"} & \code{eigh} của $X_c^\top X_c$ --- nhanh khi ít cột; bình phương $\kappa$ nhưng chỉ cần các hướng lớn & 07, 08\\
+\code{PCA}, \code{svd\_solver="arpack"} & Lanczos (\code{svds}) cho $k$ thành phần & 10\\
+\code{PCA},\newline\code{svd\_solver="randomized"} & SVD ngẫu nhiên hoá: nhân $X$ với ma trận ngẫu nhiên, vài vòng luỹ thừa, rồi QR + SVD nhỏ & 06--08\\
+\code{PCA}, \code{svd\_solver="auto"} & $\le1000$ cột và số hàng $\ge10\times$ số cột $\to$ \code{covariance\_eigh}; $\max(m,n)\le500\to$ \code{full}; $k<0{,}8\min(m,n)\to$ \code{randomized}; thưa $\to$ \code{arpack} & 08\\
+\code{TruncatedSVD}, \code{algorithm} & \code{"randomized"} (mặc định) hoặc \code{"arpack"}; không trung tâm hoá & 08, 10\\
+\code{SpectralClustering},\newline\code{eigen\_solver} & \code{"arpack"} (Lanczos), \code{"lobpcg"}, \code{"amg"}: vài vector riêng của Laplacian thưa & 07, 10\\
+\code{LinearDiscriminantAnalysis},\newline\code{solver} & \code{"svd"}, \code{"lsqr"}, \code{"eigen"} (trị riêng tổng quát) & 06--08\\
+\code{LabelSpreading}, \code{alpha} & lặp Jacobi; \code{alpha} $=$ bán kính phổ & 09\\
+\code{networkx.pagerank} & luỹ thừa trên ma trận thưa & 07\\
+\bottomrule
+\end{longtable}}
+
+\begin{luuy}[title={Đọc cảnh báo như đọc chẩn đoán}]
+\begin{itemize}
+  \item \code{LinAlgWarning: Ill-conditioned matrix (rcond=...)}: $1/\kappa$ gần $\epsilon$ --- dữ liệu đa cộng tuyến; tăng $\alpha$, bỏ cột trùng, chuẩn hoá.
+  \item \code{ConvergenceWarning} của \code{sparse\_cg}, \code{lsqr}, \code{LogisticRegression}: hết \code{max\_iter} vòng; nguyên nhân thường là $\kappa$ lớn --- chuẩn hoá đặc trưng trước khi tăng \code{max\_iter}.
+  \item \code{LinAlgError: ... not positive definite} từ Cholesky: ma trận (trên máy) không xđd --- đúng như \code{chol} báo lỗi ở bài 05; thêm $\alpha I$ nhỏ (``jitter'') trong GP.
+\end{itemize}
+\end{luuy}
+
+% =====================================================================
+\section{Dự án 1: Ridge giải bằng bốn cách}
+\label{sec:duan1}
+
+\begin{dongco}[title={Đề bài}]
+Trên dữ liệu thật \code{load\_diabetes} (442 bệnh nhân, 10 đặc trưng) mở rộng thành đặc trưng bậc hai, giải hồi quy Ridge
+\[
+\min_{w_0,\bw}\ \|\by-w_0\bone-F\bw\|_2^2+\alpha\|\bw\|_2^2
+\]
+bằng bốn cách: (1) phương trình chuẩn + Cholesky (bài 05), (2) QR trên bài toán mở rộng (bài 06), (3) SVD (bài 08), (4) gradient liên hợp (bài 10). So sánh \textbf{sai số}, \textbf{số điều kiện}, \textbf{số vòng lặp} khi $\alpha$ giảm dần từ $1$ tới $10^{-10}$, và \textbf{thời gian} trên một bài toán lớn hơn. Kết luận: khi nào dùng cách nào.
+\end{dongco}
+
+\subsection{Bước 0: chuẩn bị}
+Thư mục bài có \code{code/tao\_du\_lieu.py}; chạy một lần (trong thư mục \code{11\_tong\_ket\_du\_an}) để tạo \code{code/diabetes.csv} (giống bài 05), \code{code/anh\_hoa.png} và \code{code/do\_thi\_web.csv} cho dự án 2, 3. Mọi script đều chạy \emph{trong thư mục bài 11} và gọi lại hàm của bài trước bằng \code{addpath}:
+\lstinputlisting[firstline=1, lastline=8]{code/du_an_1_ridge.m}
+
+\subsection{Bước 1: dữ liệu và đặc trưng bậc hai}
+Ta thêm mọi tích $x_ix_j$ ($i\le j$) --- giống \code{PolynomialFeatures(2, include\_bias=False)} --- được $10+55=65$ cột.
+\lstinputlisting[firstline=9, lastline=23]{code/du_an_1_ridge.m}
+\begin{ketqua}
+m = 442
+p = 65
+sigma_max = 2.007e+00  sigma_min = 2.667e-18  cond = 7.5e+17
+||sex^2 - (c1 + c2*sex)|| = 6.0e-17
+\end{ketqua}
+\paragraph{Đọc kết quả.} $\kappa(F_c)\approx10^{17}$: ma trận \emph{thiếu hạng}. Nguyên nhân rất ``đời'': cột \code{sex} chỉ có hai giá trị, nên \code{sex}$^2$ là một hàm bậc nhất của \code{sex} (một đường thẳng luôn đi qua hai điểm) --- hai cột đa cộng tuyến hoàn toàn (bài 02, mục ``Độc lập tuyến tính, span, cơ sở, số chiều''). Hồi quy thường (\code{LinearRegression}) ở đây chỉ có nghiệm chuẩn nhỏ nhất (bài 08); Ridge thì luôn có nghiệm duy nhất vì $F_c^\top F_c+\alpha I$ xác định dương (bài 05), với
+\[
+\kappa(F_c^\top F_c+\alpha I)=\frac{\sigma_1^2+\alpha}{\sigma_{\min}^2+\alpha}\approx\frac{4}{\alpha}.
+\]
+Giảm $\alpha$ là tăng dần độ khó --- một thí nghiệm hoàn hảo.
+
+\subsection{Bước 2: bốn hàm giải}
+Hai hàm đầu đã có: \code{ridge\_cholesky} (bài 05, mục ``Phân rã Cholesky $A=LL^\top$'', phần ứng dụng KHDL) và \code{ridge\_bptt} (bài 06, mục ``Ridge là bình phương tối thiểu mở rộng'', giải bằng \code{householder\_qr} tự viết). Hai hàm mới của bài này:
+\lstinputlisting{code/ridge_svd.m}
+\lstinputlisting{code/ridge_cg.m}
+
+\begin{ynghia}[title={Vì sao công thức SVD đúng (ba dòng)}]
+Thay $X_c=U\Sigma V^\top$ vào $(X_c^\top X_c+\alpha I)\bw=X_c^\top\by_c$: $V(\Sigma^2+\alpha I)V^\top\bw=V\Sigma U^\top\by_c$. Nhân trái với $V^\top$ (dùng $V^\top V=I$): $(\Sigma^2+\alpha I)V^\top\bw=\Sigma U^\top\by_c$, ma trận bên trái là đường chéo nên $V^\top\bw=\diag\!\big(\frac{\sigma_i}{\sigma_i^2+\alpha}\big)U^\top\by_c$. Nhân với $V$ được công thức trong \code{ridge\_svd}. Với $p$ cột và $m\ge p$, $V$ vuông nên phép nhân trái cuối là hợp lệ.
+\end{ynghia}
+
+\subsection{Bước 3: sai số so với nghiệm ``chính xác''}
+Để đo sai số ta cần nghiệm đúng. Script Python \code{code/du\_an\_1\_ridge.py} tính nó bằng \emph{tinh chỉnh lặp}: bắt đầu từ nghiệm SVD, tính phần dư $F_c^\top(\by_c-F_c\bw)-\alpha\bw$ bằng \textbf{số hữu tỉ chính xác} (\code{fractions.Fraction}, không làm tròn), giải hiệu chỉnh, lặp hai lần. Kết quả ghi vào \code{code/ridge\_ref.csv} để Octave đọc.
+\lstinputlisting[firstline=24, lastline=38]{code/du_an_1_ridge.m}
+\begin{ketqua}
+  alpha    kappa   Cholesky     QR       SVD       CG    vong
+  1e+00  5.0e+00   2.5e-15   1.1e-15   2.9e-15   1.4e-12    12
+  1e-02  4.0e+02   3.1e-14   3.4e-15   3.8e-15   6.5e-09    31
+  1e-04  4.0e+04   1.6e-12   9.3e-15   6.3e-15   4.6e-08   149
+  1e-06  4.0e+06   9.3e-11   1.7e-13   9.0e-14   5.8e-09   330
+  1e-08  4.0e+08   9.3e-10   1.3e-13   8.5e-13   2.5e-09   365
+  1e-10  4.0e+10   4.3e-10   2.3e-12   2.5e-12   2.2e-09   365
+\end{ketqua}
+(Cột ``kappa'' là $\kappa(F_c^\top F_c+\alpha I)$; các sai số là $\|\bw-\bw_{\text{ref}}\|_2/\|\bw_{\text{ref}}\|_2$.)
+
+\paragraph{Đọc kết quả.}
+\begin{itemize}
+  \item \textbf{Cholesky} (phương trình chuẩn) mất chính xác đều đặn khi $\kappa$ tăng: từ $10^{-15}$ xuống $10^{-10}$ --- đúng quy tắc ``sai số $\sim\kappa\epsilon$'' với $\kappa$ của \emph{ma trận đã bình phương} (bài 03, bài 06). Cận trên $\kappa\epsilon=4\cdot10^{10}\cdot10^{-16}=4\cdot10^{-6}$ là bi quan; thực tế tốt hơn, nhưng xu hướng thì đúng.
+  \item \textbf{QR} và \textbf{SVD} làm việc trực tiếp với $\begin{bmatrix}F_c\\\sqrt\alpha I\end{bmatrix}$ (số điều kiện chỉ là $\sqrt{\kappa}$) nên giữ được $12$--$15$ chữ số ở mọi $\alpha$: nhiều hơn Cholesky khoảng $100$--$1000$ lần.
+  \item \textbf{CG} dừng khi phần dư tương đối $<10^{-10}$, nên sai số cỡ $10^{-9}$--$10^{-8}$ (phần dư nhỏ $\ne$ sai số nhỏ, khoảng cách là $\kappa$). Số vòng tăng theo $\sqrt\kappa$ lúc đầu ($12\to31\to149$), rồi \emph{chững lại} ở $\approx365$: vì chỉ có 65 ẩn và các trị riêng nhỏ tụ cụm, CG không cần ``thấy'' hết $\kappa$. Đáng chú ý: $365>65=p$ --- trên giấy CG xong sau $p$ vòng, trên máy các hướng mất tính liên hợp do làm tròn (bài 10).
+  \item Ở $\alpha=1$ (một giá trị hợp lý cho dữ liệu này, $\kappa=5$), \textbf{cả bốn cách đều tốt}: lựa chọn khi đó chỉ còn là chuyện tốc độ.
+\end{itemize}
+
+\subsection{Bước 4: thời gian trên bài toán lớn hơn}
+Dữ liệu 442 dòng quá nhỏ để đo thời gian. Ta dựng dữ liệu tổng hợp $m=20\,000$, $p=400$ (seed cố định) và dùng các hàm có sẵn của thư viện (\code{chol}, \code{qr}, \code{svd} gọi LAPACK; CG vẫn là \code{cg\_co\_ban}):
+\lstinputlisting[firstline=39, lastline=55]{code/du_an_1_ridge.m}
+\begin{ketqua}
+chol 1.79 s | qr 5.23 s | svd 7.25 s | cg 4.02 s (103 vong)
+lech lon nhat so voi chol: 1.1e-08
+\end{ketqua}
+Cùng thí nghiệm trong Python (NumPy dùng thư viện BLAS đa luồng nhanh hơn bản đi kèm Octave):
+\begin{ketqua}
+m=20000, p=400: chol 0.03s  qr 0.48s  svd 0.56s  cg 0.54s (103 vong)
+\end{ketqua}
+(Thời gian phụ thuộc máy; đây là thời gian nhỏ nhất của 3 lần chạy.) So với dự báo của bảng mục~\ref{sec:bang}:
+\[
+\underbrace{mp^2+\tfrac13p^3}_{\text{Cholesky}}\approx3{,}2\cdot10^{9},\quad
+\underbrace{2mp^2}_{\text{QR}}\approx6{,}4\cdot10^{9},\quad
+\underbrace{4mp^2+8p^3}_{\text{SVD}}\approx1{,}3\cdot10^{10},\quad
+\underbrace{103\cdot4mp}_{\text{CG}}\approx3{,}3\cdot10^{9}.
+\]
+Thứ tự Cholesky $<$ QR $<$ SVD khớp dự báo. Cholesky nhanh vượt trội trong NumPy vì phần nặng nhất là \emph{một phép nhân ma trận} $X^\top X$ --- loại phép tính máy làm nhanh nhất (tận dụng bộ đệm, nhiều nhân). CG có số flop ngang Cholesky nhưng là 206 phép nhân ma trận--vector, chậm hơn trên máy thật; CG chỉ thắng khi $X$ \emph{thưa} (bài 10: nhanh hơn 30--40 lần trên TF-IDF) hoặc khi $p$ lớn đến mức $p^3$ không chịu nổi.
+
+\subsection{Bước 5: đối chiếu với scikit-learn (Python)}
+Phiên bản Python \code{code/du\_an\_1\_ridge.py} làm lại cả bốn bước (bảng sai số cùng bậc độ lớn và cùng xu hướng; các chữ số cuối khác nhau vì thư viện làm tròn theo thứ tự khác) và gọi thẳng các \code{solver} của sklearn ở $\alpha=10^{-6}$:
+\begin{pycode}
+for solver in ["cholesky", "svd", "lsqr", "sparse_cg"]:
+    mo_hinh = Ridge(alpha=1e-6, solver=solver, tol=1e-12, max_iter=20000).fit(F, y)
+    print(f"  {solver:9s}: sai so {sai(mo_hinh.coef_, REF[:, 3]):.1e}")
+\end{pycode}
+\begin{ketqua}
+  cholesky : sai so 1.2e-11
+  svd      : sai so 3.7e-14
+  lsqr     : sai so 2.3e-10
+  sparse_cg: sai so 1.8e-10
+\end{ketqua}
+Đúng ``chữ ký'' của từng thuật toán: \code{cholesky} $\approx$ cột Cholesky ($10^{-11}$), \code{svd} $\approx$ cột SVD ($10^{-14}$), hai solver lặp dừng theo \code{tol} nên kém hơn vài bậc.
+
+\begin{tongket}[title={Kết luận dự án 1}]
+\begin{itemize}
+  \item $\alpha$ hợp lý, dữ liệu đặc, $p$ vừa phải: \code{cholesky} --- nhanh nhất, đủ chính xác. Đây là lý do nó là mặc định.
+  \item $\alpha$ rất nhỏ hoặc dữ liệu gần suy biến: \code{svd} (hoặc QR) --- chính xác hơn hàng trăm lần; SVD còn cho mọi $\alpha$ với giá một lần phân rã (tiện cho kiểm định chéo chọn $\alpha$).
+  \item Dữ liệu thưa/rất lớn: \code{sparse\_cg}/\code{lsqr}; chất lượng phụ thuộc \code{tol} và $\kappa$ --- chuẩn hoá đặc trưng trước.
+\end{itemize}
+\end{tongket}
+
+% =====================================================================
+\section{Dự án 2: nén ảnh và PCA từ đầu}
+\label{sec:duan2}
+
+\begin{dongco}[title={Đề bài}]
+(a) Nén ảnh xám $427\times640$ (\code{flower.jpg} của sklearn) bằng xấp xỉ hạng $k$; đo năng lượng giữ lại, PSNR, tỉ lệ lưu trữ; tìm $k$ nhỏ nhất cho PSNR $\ge30$ dB; so \code{svd} đầy đủ với \code{svds}.
+(b) PCA trên \code{load\_digits}: \emph{fit trên tập huấn luyện} (1500 ảnh), nén tập kiểm tra (297 ảnh) xuống $k$ số mỗi ảnh, đo sai số tái tạo và độ chính xác của bộ phân loại ``tâm gần nhất'' tự viết theo $k$; kiểm tra ba con đường tính PCA (\code{svd}, \code{eig} của ma trận hiệp phương sai, \code{svds}) cho cùng kết quả. Dùng lại \code{xap\_xi\_hang\_k} và \code{pca\_svd} của bài 08.
+\end{dongco}
+
+\subsection{Bước 1: nén ảnh bằng xấp xỉ hạng $k$}
+\textbf{PSNR} (tỉ số tín hiệu đỉnh trên nhiễu) là thước đo chất lượng ảnh phổ biến: $\mathrm{PSNR}=10\log_{10}\frac{255^2}{\mathrm{MSE}}$ dB, với MSE là trung bình bình phương sai khác điểm ảnh. Trên 30 dB mắt thường khó thấy khác biệt lớn; mỗi $+6$ dB là sai số giảm một nửa.
+\lstinputlisting[firstline=1, lastline=21]{code/du_an_2_pca_nen_anh.m}
+\begin{ketqua}
+m = 427
+n = 640
+sigma_1 = 40679, sigma_10 = 2090, sigma_50 = 543, sigma_100 = 234
+k =  10: nang luong 0.9717  sai so 0.1683  PSNR 25.1 dB  luu  3.9%
+k =  25: nang luong 0.9881  sai so 0.1093  PSNR 28.8 dB  luu  9.8%
+k =  50: nang luong 0.9955  sai so 0.0668  PSNR 33.1 dB  luu 19.5%
+k = 100: nang luong 0.9990  sai so 0.0313  PSNR 39.7 dB  luu 39.1%
+k nho nhat cho PSNR >= 30 dB: 32 (luu 12.5%)
+\end{ketqua}
+\begin{center}
+\includegraphics[width=\linewidth]{hinh/du_an2_nen_anh.png}
+\end{center}
+\paragraph{Đọc kết quả.} Mẹo quan trọng ở dòng \code{mse = ...}: nhờ Eckart--Young (bài 08), $\|A-A_k\|_F^2=\sum_{i>k}\sigma_i^2$, nên MSE của \emph{mọi} $k$ tính được từ một vector $\sigma$, không cần dựng $A_k$ nào --- tìm $k=32$ tức thì. Ảnh hoa có nền mờ trơn nên nén tốt hơn ảnh chùa của bài 08 (với $k=50$: 33,1 dB, sai số 6,7\% so với 10,4\%). Hạng 32 giữ 12,5\% số liệu mà ảnh đã rõ nét.
+
+\subsection{Bước 2: chỉ cần $k$ lớp đầu}
+\lstinputlisting[firstline=22, lastline=27]{code/du_an_2_pca_nen_anh.m}
+\begin{ketqua}
+svd day du 0.376 s, svds(A,25) 0.189 s, lech sigma lon nhat 4.4e-11
+\end{ketqua}
+\code{svds} (Lanczos, bài 10 mục ``Đọc thêm'') chỉ tính 25 lớp, nhanh gấp đôi ở cỡ nhỏ này; với ma trận $10^5\times10^5$ thì \code{svd} đầy đủ không chạy nổi còn \code{svds} vẫn chạy. Sai lệch $4\cdot10^{-11}$ trên $\sigma\sim10^4$ là $10^{-15}$ tương đối.
+
+\subsection{Bước 3: PCA trên chữ số --- fit trên tập huấn luyện}
+\lstinputlisting[firstline=28, lastline=37]{code/du_an_2_pca_nen_anh.m}
+\begin{ketqua}
+so thanh phan cho 80/90/95% phuong sai: 13 21 28
+\end{ketqua}
+(Khớp với con số 13, 21, 29 trên toàn bộ dữ liệu ở bài 08, mục ``PCA từng bước''.)
+
+\subsection{Bước 4: nén, tái tạo, phân loại}
+Mỗi ảnh kiểm tra được \textbf{nén} thành $k$ toạ độ $\bz=(\bx-\boldsymbol\mu)W_k$ và \textbf{giải nén} $\hat\bx=\boldsymbol\mu+\bz W_k^\top$. Bộ phân loại \textbf{tâm gần nhất}: tính tâm (trung bình toạ độ) của mỗi chữ số trên tập huấn luyện, gán ảnh mới cho tâm gần nhất. Bình phương khoảng cách cả loạt tính bằng một phép nhân ma trận: $\|\bz-\mathbf c\|^2=\|\bz\|^2-2\bz^\top\mathbf c+\|\mathbf c\|^2$ (bài 02, mục ``Kết nối KHDL'').
+\lstinputlisting[firstline=38, lastline=53]{code/du_an_2_pca_nen_anh.m}
+\begin{ketqua}
+  k   sai so tai tao   do chinh xac   luu/anh
+  2       0.8436         0.5421      2/64
+  5       0.6877         0.7980      5/64
+ 10       0.5228         0.8485     10/64
+ 20       0.3389         0.8451     20/64
+ 30       0.2134         0.8519     30/64
+ 40       0.1111         0.8519     40/64
+ 64       0.0000         0.8519     64/64
+\end{ketqua}
+\begin{center}
+\includegraphics[width=0.9\linewidth]{hinh/du_an2_pca.png}
+\end{center}
+\paragraph{Đọc kết quả.}
+\begin{itemize}
+  \item Sai số tái tạo giảm đều; $k=64$ cho 0 (không nén). Nhưng \textbf{độ chính xác đã bão hoà từ $k=10$} (84,9\%, so với 85,2\% khi dùng đủ 64 chiều): mười hướng chính chứa gần hết thông tin \emph{phân biệt} chữ số. Nén $6{,}4$ lần mà mô hình gần như không mất gì --- đó là lý do người ta đặt PCA trước bộ phân loại.
+  \item Bản Python dùng \code{PCA} + \code{NearestCentroid} của sklearn cho \emph{đúng từng chữ số} độ chính xác như trên.
+\end{itemize}
+
+\subsection{Bước 5: ba con đường, một đáp án}
+\lstinputlisting[firstline=54, lastline=62]{code/du_an_2_pca_nen_anh.m}
+\begin{ketqua}
+svd 0.0107 s | eig(hiep phuong sai) 0.0037 s | svds 0.0266 s
+lech |cos| giua cac huong: eig 2.8e-15, svds 2.0e-15
+\end{ketqua}
+Ba cách cho cùng 10 hướng (khác dấu không sao, nên so $|\cos|$). Ở đây \code{eig} trên ma trận $64\times64$ nhanh nhất --- đúng lý do \code{PCA(svd\_solver="auto")} chọn \code{"covariance\_eigh"} khi ít cột và nhiều hàng (mục~\ref{sec:sklearn}). Python đối chiếu các \code{svd\_solver} của sklearn:
+\begin{ketqua}
+full             lech |cos| = 8.9e-16
+covariance_eigh  lech |cos| = 1.4e-15
+arpack           lech |cos| = 1.1e-15
+randomized       lech |cos| = 9.5e-07
+\end{ketqua}
+\code{randomized} chỉ đúng tới $10^{-6}$: nó là phương pháp \emph{xấp xỉ} (vài vòng luỹ thừa), rất nhanh trên dữ liệu lớn, đủ tốt cho giảm chiều nhưng không cho tính toán cần nhiều chữ số.
+
+\begin{tongket}[title={Kết luận dự án 2}]
+SVD trả lời cả hai câu hỏi ``nén được bao nhiêu'' và ``mất gì'' chỉ từ dãy $\sigma_i$. PCA là SVD của dữ liệu đã trung tâm hoá, \emph{fit trên train}, áp lên test. Khi chỉ cần vài thành phần: \code{svds}/\code{arpack}/\code{randomized}; ít cột nhiều hàng: \code{eig} của ma trận hiệp phương sai.
+\end{tongket}
+
+% =====================================================================
+\section{Dự án 3: PageRank trên đồ thị thưa 5000 nút}
+\label{sec:duan3}
+
+\begin{dongco}[title={Đề bài}]
+Đồ thị ``web'' tự sinh (\code{code/tao\_du\_lieu.py}, seed 2024): 5000 trang, mỗi trang có trung bình 6 link ra, trang đích chọn theo ``độ nổi tiếng'' kiểu luật luỹ thừa, 4\% là trang cụt. Tính PageRank ($\alpha=0{,}85$) bằng: (1) phương pháp luỹ thừa \code{pagerank} của bài 07; (2) giải trực tiếp một hệ thưa; (3) Jacobi, Gauss--Seidel (bài 09) và GMRES (bài 10) trên cùng hệ. So sánh số vòng, thời gian, độ lệch; giải thích bằng trị riêng; xem $\alpha$ ảnh hưởng thế nào.
+\end{dongco}
+
+\subsection{Bước 1: đồ thị thành ma trận thưa}
+\lstinputlisting[firstline=1, lastline=15]{code/du_an_3_pagerank.m}
+\begin{ketqua}
+n = 5000, so link = 28664, mat do = 0.11%, trang cut = 211, bac vao lon nhat = 1703
+\end{ketqua}
+Ma trận $5000\times5000$ có 25 triệu ô nhưng chỉ $28\,664$ ô khác 0 (0,11\%). Lưu thưa: khoảng $12\cdot\nnz\approx350$ KB thay vì 200 MB (bài 05, mục ``Ma trận thưa'').
+
+\subsection{Bước 2: phương pháp luỹ thừa (bài 07)}
+Hàm \code{pagerank} của bài 07, mục ``PageRank: Google xếp hạng trang web bằng vector riêng'', được viết để không bao giờ lập ma trận Google đặc; nó nhận thẳng ma trận thưa \code{W}.
+\lstinputlisting[firstline=16, lastline=19]{code/du_an_3_pagerank.m}
+\begin{ketqua}
+luy thua :  29 vong, 0.007 s
+\end{ketqua}
+
+\subsection{Bước 3: PageRank là nghiệm của một hệ thưa}
+Bài 07 viết (với $\sum_jr_j=1$)
+\[
+\br=\alpha H\br+c\,\bone,\qquad c=\frac{\alpha\sum_{j\text{ cụt}}r_j+1-\alpha}{n},
+\]
+trong đó $H$ là ma trận liên kết với cột của trang cụt bằng 0. \textbf{$c$ là một con số}, nên $(I-\alpha H)\br=c\bone$, tức $\br=c\,(I-\alpha H)^{-1}\bone$. Vậy: giải $(I-\alpha H)\bx=\bone$ rồi chuẩn hoá $\br=\bx/\sum x_i$ --- không cần biết $c$. Ma trận $I-\alpha H$ khả nghịch vì $\|\alpha H\|_1\le\alpha<1$ (mỗi cột của $H$ có tổng 1 hoặc 0). Bài 09, mục ``PageRank là một hệ tuyến tính, và Jacobi chính là phương pháp luỹ thừa'', làm điều này cho đồ thị không có trang cụt; hàm dưới đây xử lý cả trang cụt:
+\lstinputlisting{code/pagerank_truc_tiep.m}
+\lstinputlisting[firstline=20, lastline=25]{code/du_an_3_pagerank.m}
+\begin{ketqua}
+truc tiep: 0.618 s, ||r_luythua - r_tructiep||_1 = 2.1e-11
+nnz(A) = 33664, nnz(L)+nnz(U) = 1890114
+\end{ketqua}
+Hai cách trùng nhau tới $2\cdot10^{-11}$. Nhưng nhìn dòng thứ hai: phân rã LU thưa \textbf{điền đầy} từ $33\,664$ lên gần 1,9 triệu phần tử (gấp 56 lần) --- đồ thị web ``nối lung tung'', không có cấu trúc lưới như bài toán truyền nhiệt, nên sắp xếp lại không cứu được. Với 5000 nút vẫn ổn (0,6 s), với $10^8$ trang thì không.
+
+\subsection{Bước 4: phương pháp lặp trên cùng hệ}
+\lstinputlisting[firstline=26, lastline=35]{code/du_an_3_pagerank.m}
+\begin{ketqua}
+Jacobi      : 136 vong, 0.025 s, lech 4.7e-12
+Gauss-Seidel:  73 vong, 0.037 s, lech 3.7e-12
+GMRES       :  28 vong, 0.021 s, lech 4.4e-12
+\end{ketqua}
+\begin{center}
+\includegraphics[width=0.66\linewidth]{hinh/du_an3_hoi_tu.png}
+\end{center}
+
+\paragraph{Vì sao luỹ thừa cần 29 vòng mà Jacobi cần 136?} Trên giấy, bài 09 nói Jacobi \emph{là} luỹ thừa. Khác biệt nằm ở trị riêng --- ta đo:
+\begin{lstlisting}
+d = zeros(n,1);  d(bac_ra > 0) = 1 ./ bac_ra(bac_ra > 0);
+H = W' * spdiags(d, 0, n, n);                 % cột trang cụt bằng 0
+lam = eigs(H, 4);  disp(abs(lam'))
+Hh = H + ones(n,1) * (bac_ra == 0)' / n;      % H đã sửa trang cụt (bài 07)
+a = sort(abs(eig(full(Hh))), 'descend');  disp(a(1:4)')
+\end{lstlisting}
+\begin{ketqua}
+   0.9775   0.5215   0.5215   0.4615
+   1.0000   0.5215   0.5215   0.4615
+\end{ketqua}
+\begin{itemize}
+  \item \textbf{Luỹ thừa} trên ma trận Google bắt đầu từ $\br_0$ có tổng 1 nên thành phần theo vector riêng trội đã đúng ngay; sai số còn lại giảm theo $|\lambda_2(G)|=\alpha\cdot0{,}5215=0{,}443$: $\ \log(10^{-10})/\log0{,}443\approx28$ vòng. \checkmark
+  \item \textbf{Jacobi} với $\bx_0=\bzero$ phải ``bơm'' cả phần trội từ 0 lên; ma trận lặp là $\alpha H$, bán kính phổ $\rho=\alpha\cdot0{,}9775=0{,}831$ (bài 09, mục ``Khi nào hội tụ, và nhanh cỡ nào?''): $\log(10^{-10})/\log0{,}831\approx124$ vòng (thực tế 136, vì tiêu chí dừng theo phần dư). \checkmark
+  \item \textbf{Gauss--Seidel} dùng ngay giá trị mới nên nhanh gấp gần 2 lần Jacobi, như bài 09.
+  \item \textbf{GMRES} không quan tâm $\rho$: nó tìm nghiệm tốt nhất trong không gian Krylov, và với phổ ``một trị riêng gần 1, còn lại trong đĩa bán kính 0,52'' nó chỉ cần 28 vòng --- ngang luỹ thừa mà không cần mẹo chuẩn hoá.
+\end{itemize}
+
+\subsection{Bước 5: ai đứng đầu?}
+\lstinputlisting[firstline=36, lastline=42]{code/du_an_3_pagerank.m}
+\begin{ketqua}
+   3423   2468   4433   3757    752   1155   1229   2553
+    552    470    348    250    124    112    106     91
+   1703      6    991    758    464    577    125    314
+so trang chung giua top 20 PageRank va top 20 bac vao: 12
+\end{ketqua}
+(Hàng 1: số hiệu trang; hàng 2: PageRank $\times10^4$; hàng 3: số link trỏ vào.) Trang \textbf{2468} đứng \textbf{thứ hai} dù chỉ có \textbf{6} link trỏ tới: một trong sáu link đó đến từ trang 3423 --- trang mạnh nhất --- và trang 3423 chỉ có \emph{đúng một} link ra, nên dồn trọn ``phiếu bầu'' cho 2468 (giống trang Liên hệ dồn phiếu cho Trang chủ ở bài 07). Ta kiểm tra:
+\begin{lstlisting}
+nguon = E(E(:,2) == 2468, 1)'          % các trang trỏ tới 2468
+bac_ra(nguon)'                          % số link ra của từng trang đó
+\end{lstlisting}
+\begin{ketqua}
+nguon =
+    275    814   1044   3423   4037   4096
+ans =
+   8   8   7   1   5   9
+\end{ketqua} ``Được trang quan trọng trỏ tới'' quan trọng hơn ``được nhiều trang trỏ tới'' --- đúng định nghĩa vòng tròn của PageRank. Chỉ 12/20 trang đứng đầu trùng với xếp hạng theo bậc vào.
+
+\subsection{Bước 6: hệ số giảm chấn $\alpha$}
+\lstinputlisting[firstline=43, lastline=51]{code/du_an_3_pagerank.m}
+\begin{ketqua}
+ alpha  luy thua  G-S  GMRES  truc tiep(s)
+ 0.85      29      73    28      0.609
+ 0.90      31     105    30      0.444
+ 0.95      33     180    32      0.373
+ 0.99      35     402    34      0.352
+\end{ketqua}
+\begin{itemize}
+  \item Luỹ thừa và GMRES gần như không đổi: tốc độ do $\alpha|\lambda_2(\widehat H)|\le0{,}99\cdot0{,}52$ quyết định, vẫn xa 1.
+  \item Gauss--Seidel chậm hẳn khi $\alpha\to1$: bán kính phổ của nó tiến về 1 theo $\alpha\rho(H)$.
+  \item Giải trực tiếp không phụ thuộc $\alpha$ (thời gian dao động do máy), nhưng chậm hơn luỹ thừa khoảng 100 lần và tốn bộ nhớ điền đầy.
+\end{itemize}
+Bản Python \code{code/du\_an\_3\_pagerank.py} cho cùng số vòng (29, 136, 73, 28), cùng 8 trang đứng đầu, và \code{networkx.pagerank} lệch $1{,}3\cdot10^{-9}$ (do tiêu chí dừng lỏng hơn).
+
+\begin{tongket}[title={Kết luận dự án 3}]
+Đồ thị lớn, thưa, ``lộn xộn'': lặp thắng trực tiếp (điền đầy). Chọn phương pháp lặp bằng cách nhìn phổ: luỹ thừa nhanh khi khoảng cách phổ lớn; GMRES bền vững nhất; Jacobi/Gauss--Seidel chịu ảnh hưởng của $\rho$ và cách khởi đầu. Kiểm tra chéo hai phương pháp khác nhau (lệch $10^{-11}$) là cách rẻ nhất để tin vào kết quả.
+\end{tongket}
+
+\subsection{Mở rộng (tuỳ chọn)}
+\begin{itemize}
+  \item Dự án 1: thêm \code{lsqr} (Octave có sẵn) và \code{pcg} với tiền điều kiện Jacobi; lặp lại với $F$ đã \code{StandardScaler} --- $\kappa$ và số vòng CG thay đổi ra sao?
+  \item Dự án 2: nén ảnh màu (ba kênh riêng, hoặc ghép $427\times1920$); vẽ ``eigen-digits'' (các cột của $W$ dạng $8\times8$).
+  \item Dự án 3: PageRank cá nhân hoá (thay $\frac1n\bone$ bằng vector ưu tiên một nhóm trang); dùng Gauss--Seidel với $\bx_0$ là kết quả của $\alpha$ trước (khởi động ấm).
+\end{itemize}
+
+% =====================================================================
+\section*{Tổng kết}
+\addcontentsline{toc}{section}{Tổng kết}
+
+\begin{tongket}
+\begin{enumerate}
+  \item Toàn môn $=$ bốn bài toán (hệ vuông, bình phương tối thiểu, trị riêng, hạng thấp) $\times$ hai họ thuật toán (phân rã trực tiếp LU/Cholesky/QR/\code{eig}/SVD; lặp Jacobi--G--S--SOR/CG/GMRES/LSQR/luỹ thừa/Lanczos).
+  \item Chọn thuật toán bằng chuỗi câu hỏi: bài toán gì $\to$ lớn/thưa? $\to$ đối xứng xđd? $\to$ gần suy biến? Mặc định an toàn: \code{\textbackslash}, QR, SVD; nhanh khi có cấu trúc: Cholesky, băng, thưa; lớn: lặp + tiền điều kiện.
+  \item Chi phí: LU $\frac23n^3$, Cholesky $\frac13n^3$, QR $2mn^2-\frac23n^3$, SVD $4mn^2+8n^3$; lặp: (số vòng)$\times O(\nnz)$ với số vòng do $\kappa$ hoặc $\rho$ hoặc $|\lambda_2/\lambda_1|$.
+  \item Chính xác: thuật toán ổn định lùi cho sai số $\sim\kappa\epsilon$; phương trình chuẩn $\sim\kappa^2\epsilon$; lặp $\sim\kappa\cdot$\code{tol}.
+  \item Các tham số \code{solver}, \code{svd\_solver}, \code{eigen\_solver}, \code{algorithm} của sklearn chính là tên các thuật toán trong môn; \code{tol}, \code{max\_iter} là tiêu chí dừng của vòng lặp.
+  \item Ba dự án: Ridge (Cholesky nhanh, SVD/QR chính xác khi $\alpha$ nhỏ, CG cho thưa); PCA/nén ảnh (mọi thứ đọc từ dãy $\sigma_i$; fit trên train); PageRank (lặp thắng trực tiếp trên đồ thị thưa; tốc độ đọc từ phổ).
+\end{enumerate}
+\end{tongket}
+
+\begin{tukiemtra}
+\begin{enumerate}
+  \item Vẽ lại (không nhìn) hình ``bức tranh toàn môn'' ở mục~\ref{sec:buctranh} với ít nhất 12 ô.
+  \item Ma trận $5000\times5000$ đặc, đối xứng, bạn \emph{không chắc} có xác định dương. Bạn làm gì đầu tiên, và \code{chol} báo lỗi thì kết luận gì?
+  \item Vì sao QR ``giữ được'' gấp đôi số chữ số so với phương trình chuẩn? Liên hệ với bảng sai số của dự án 1.
+  \item Ước lượng thời gian LU một ma trận đặc $2\cdot10^4\times2\cdot10^4$ trên máy $5\cdot10^{10}$ flop/s, và bộ nhớ cần.
+  \item Trong dự án 1, vì sao CG cần hơn 65 vòng dù chỉ có 65 ẩn?
+  \item Vì sao không dùng \code{eig} để tìm 10 thành phần chính của ma trận thưa $10^6\times10^5$? Dùng gì?
+  \item Giải thích vì sao PageRank bằng luỹ thừa cần 29 vòng còn Jacobi cần 136 vòng trên cùng đồ thị.
+  \item Khi nào giải PageRank trực tiếp bằng \code{\textbackslash} là hợp lý? Khi nào không?
+  \item \code{PCA(svd\_solver="auto")} trên dữ liệu $10^5\times50$ chọn solver nào? Vì sao điều đó an toàn dù bình phương $\kappa$?
+  \item Giải thích cho bạn cùng lớp bằng lời: vì sao \code{Ridge} mặc định dùng Cholesky mà không dùng SVD, dù SVD chính xác hơn?
+  \item Giải thích cho bạn cùng lớp bằng lời: ``phần dư nhỏ không có nghĩa là sai số nhỏ'' --- dùng cột CG trong dự án 1 làm ví dụ.
+  \item Giải thích cho bạn cùng lớp bằng lời: vì sao trang 2468 đứng thứ hai về PageRank dù chỉ có 6 link trỏ tới?
+\end{enumerate}
+\end{tukiemtra}
+
+\section*{Thuật ngữ Việt -- Anh}
+\addcontentsline{toc}{section}{Thuật ngữ Việt -- Anh}
+{\small
+\begin{longtable}{@{}p{0.45\linewidth}p{0.49\linewidth}@{}}
+\toprule
+\textbf{Tiếng Việt} & \textbf{Tiếng Anh} \\
+\midrule
+\endhead
+sơ đồ quyết định & decision tree / flowchart \\
+phương pháp trực tiếp / lặp & direct / iterative method \\
+phân rã, thừa số hoá & decomposition, factorization \\
+điền đầy & fill-in \\
+ổn định lùi & backward stable \\
+tinh chỉnh lặp & iterative refinement \\
+nghiệm tham chiếu & reference solution \\
+hệ số lọc & filter factor \\
+tỉ số tín hiệu đỉnh trên nhiễu & peak signal-to-noise ratio (PSNR) \\
+bộ phân loại tâm gần nhất & nearest centroid classifier \\
+SVD ngẫu nhiên hoá & randomized SVD \\
+hệ số giảm chấn & damping factor \\
+khoảng cách phổ & spectral gap \\
+khởi động ấm & warm start \\
+PageRank cá nhân hoá & personalized PageRank \\
+bộ giải (thuật toán giải) & solver \\
+\bottomrule
+\end{longtable}
+}
+
+\begin{doichieu}[title={Đọc thêm từ sách}]
+\begin{itemize}
+  \item \sach{GVL Fig.~5.5.1}{317}: bảng flop của các phương pháp bình phương tối thiểu (phương trình chuẩn, Householder, MGS, Givens, SVD, R-SVD); \sach{GVL 5.3}{284}: bình phương tối thiểu toàn hạng, so sánh độ nhạy.
+  \item \sach{GVL Fig.~8.6.1}{517}: chi phí các biến thể SVD; \sach{GVL 8.6}{510}: tính SVD.
+  \item \sach{GVL 7.5}{415}: thuật toán QR thực hành ($25n^3$ / $10n^3$); \sach{GVL 8.3}{487}: QR đối xứng ($9n^3$).
+  \item \sach{GVL 3.2}{135}, \sach{GVL 4.2}{183}: LU và Cholesky; \sach{GVL 11.2}{635}, \sach{GVL 11.3}{649}, \sach{GVL 11.4}{663}: lặp cổ điển, CG, các phương pháp Krylov khác; \sach{GVL 10.1}{570}: Lanczos.
+  \item \sach{GVL P7.3.6}{398}: PageRank và tốc độ $\alpha^k$; \sach{HJ ch.8}{536}: ma trận không âm, định lý Perron.
+  \item \sachmuc{Wendland ch.3, ch.6, ch.7, ch.8}: phương pháp trực tiếp, hệ thưa lớn, trị riêng thưa, tiền điều kiện.
+\end{itemize}
+\end{doichieu}
+
+\end{document}

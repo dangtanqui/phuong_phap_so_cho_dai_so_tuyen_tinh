@@ -1,0 +1,870 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 4: KHỬ GAUSS \& LU}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 4. Giải hệ phương trình: khử Gauss và phân rã LU}
+\def\coversubtitle{A\textbackslash b bên trong làm gì? --- Thế ngược/xuôi, khử Gauss, A = LU, chọn trụ, định thức, phương trình chuẩn}
+\input{../_template/preamble.tex}
+\providecommand{\eps}{\varepsilon_{\mathrm{mach}}}
+\providecommand{\fl}{\operatorname{fl}}
+\newcommand{\xx}{\times}
+\usetikzlibrary{matrix}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+% =====================================================================
+\section*{Mở đầu}
+\addcontentsline{toc}{section}{Mở đầu}
+
+\begin{dongco}[title={Câu hỏi của bài này}]
+\textbf{\code{A\textbackslash b} (hay \code{np.linalg.solve(A, b)}) bên trong làm gì?}
+
+Mỗi lần bạn gọi \code{LinearRegression().fit}, \code{Ridge(solver="cholesky")}, hay tự viết \code{np.linalg.solve(X.T @ X, X.T @ y)}, máy đang giải một hệ $A\bx=\bb$. Thư viện bên dưới (LAPACK, chung cho Octave, NumPy, R, Julia\dots) gần như luôn làm cùng một việc: \textbf{phân rã $A$ thành tích hai ma trận tam giác}, rồi giải hai hệ tam giác. Bài này mở chiếc hộp đen đó:
+\begin{itemize}
+  \item Vì sao hệ tam giác dễ giải?
+  \item Khử Gauss bạn học ở năm nhất thực chất là \emph{một phép phân rã ma trận} $A=LU$ --- nhìn theo cách đó thì được lợi gì?
+  \item Vì sao máy phải ``đổi hàng'' (chọn trụ), dù trên giấy không cần?
+  \item Hồi quy giải bằng phương trình chuẩn + LU chạy được, nhưng có vấn đề gì?
+\end{itemize}
+\end{dongco}
+
+\noindent\textbf{Sau bài này bạn sẽ:}
+\begin{enumerate}
+  \item Giải tay và cài đặt thế ngược/thế xuôi cho hệ tam giác, đếm được chi phí $\approx n^2$ flop.
+  \item Khử Gauss một hệ $3\times3$ bằng tay và đọc ra ngay $L$, $U$ từ các hệ số nhân; giải thích vì sao khử Gauss $=$ nhân các ma trận khử, tức $A=LU$; đếm chi phí $\approx\frac23n^3$.
+  \item Giải thích vì sao tách $A=LU$ có lợi khi có nhiều vế phải, và tính $A^{-1}$ đúng cách khi thật sự cần.
+  \item Chỉ ra bằng ví dụ vì sao khử Gauss không chọn trụ \emph{không ổn định}; làm tay chọn trụ một phần, viết $PA=LU$.
+  \item Tính định thức qua LU và giải thích vì sao không dùng $\det$ để kiểm tra suy biến.
+  \item Giải hồi quy bằng phương trình chuẩn với LU tự viết, so với \code{\textbackslash}/sklearn, và thấy giới hạn của cách này.
+\end{enumerate}
+
+\noindent\textbf{Cần nhớ từ bài trước:}
+\begin{itemize}
+  \item Ma trận tam giác, ma trận nghịch đảo; giải bằng \code{A\textbackslash b} chứ không \code{inv(A)*b}; đếm flop của $A\bx$, $AB$ (bài 02).
+  \item Số điều kiện $\kappa(A)$; ``mất khoảng $\log_{10}\kappa$ chữ số''; ổn định lùi; phần dư nhỏ $\ne$ sai số nhỏ (bài 03, mục ``Số điều kiện: bài toán nhạy cảm đến mức nào?'' và mục ``Bài toán xấu hay thuật toán tồi?'').
+  \item Triệt tiêu và ``số nhỏ bị nuốt'' khi cộng với số lớn: $10^{16}+1=10^{16}$ (bài 03, mục ``Số trên máy tính: dấu phẩy động'' và mục ``Triệt tiêu: khi phép trừ `ăn mất' các chữ số'').
+\end{itemize}
+
+% =====================================================================
+\section{Hệ tam giác: loại hệ dễ nhất}
+\sach{GVL 3.1}{130} \sachmuc{Wendland ch.3}
+
+\begin{dongco}
+Chiến lược của cả bài: biến một hệ ``khó'' thành vài hệ ``dễ''. Hệ dễ nhất (ngoài hệ đường chéo) là hệ \textbf{tam giác}: mỗi phương trình chỉ có thêm đúng một ẩn mới.
+\end{dongco}
+
+\subsection{Thế ngược, làm tay}
+Giải
+\[
+\begin{bmatrix}2&1&1\\0&1&1\\0&0&2\end{bmatrix}
+\begin{bmatrix}x_1\\x_2\\x_3\end{bmatrix}=
+\begin{bmatrix}4\\2\\2\end{bmatrix}
+\quad\Longleftrightarrow\quad
+\begin{cases}2x_1+x_2+x_3=4\\ \phantom{2x_1+{}}x_2+x_3=2\\ \phantom{2x_1+x_2+{}}2x_3=2\end{cases}
+\]
+Phương trình cuối chỉ có một ẩn, nên đi từ \emph{dưới lên}:
+\begin{align*}
+x_3&=2/2=1,\\
+x_2&=(2-x_3)/1=(2-1)/1=1,\\
+x_1&=(4-x_2-x_3)/2=(4-1-1)/2=1.
+\end{align*}
+Đó là \textbf{thế ngược} (back substitution). Ma trận tam giác \emph{dưới} thì làm ngược lại, từ trên xuống: \textbf{thế xuôi} (forward substitution). Ví dụ
+\[
+\begin{bmatrix}1&0&0\\2&1&0\\4&3&1\end{bmatrix}\by=\begin{bmatrix}4\\10\\24\end{bmatrix}:\qquad
+y_1=4,\quad y_2=10-2\cdot4=2,\quad y_3=24-4\cdot4-3\cdot2=2 .
+\]
+(Hai ma trận này sẽ xuất hiện lại ở mục~\ref{sec:khu}: chúng chính là $U$ và $L$ của một ma trận.)
+
+\subsection{Thuật toán tổng quát}
+\begin{dinhnghia}[title={Ma trận tam giác}]
+$U\in\R^{n\times n}$ là \textbf{tam giác trên} nếu $u_{ij}=0$ khi $i>j$ (mọi phần tử dưới đường chéo bằng 0). $L$ là \textbf{tam giác dưới} nếu $\ell_{ij}=0$ khi $i<j$. Nếu thêm $\ell_{ii}=1$ với mọi $i$, ta nói $L$ là \textbf{tam giác dưới đơn vị}.
+\end{dinhnghia}
+
+\begin{phuongphap}[title={Thế ngược cho $U\bx=\mathbf c$}]
+Với $i=n,n-1,\dots,1$:
+\[
+x_i=\frac{1}{u_{ii}}\Big(c_i-\sum_{j=i+1}^n u_{ij}x_j\Big).
+\]
+Cần $u_{ii}\ne0$ với mọi $i$. (Và ngược lại: $U$ khả nghịch $\iff$ mọi $u_{ii}\ne0$, vì $\det U=u_{11}u_{22}\cdots u_{nn}$.)
+\end{phuongphap}
+
+\lstinputlisting[caption={\code{code/the\_nguoc.m}}]{code/the_nguoc.m}
+\lstinputlisting[caption={\code{code/the\_xuoi.m}}]{code/the_xuoi.m}
+\begin{lstlisting}
+U = [2 1 1; 0 1 1; 0 0 2];  c = [4; 2; 2];
+x = the_nguoc(U, c)
+L = [1 0 0; 2 1 0; 4 3 1];  b = [4; 10; 24];
+y = the_xuoi(L, b)
+\end{lstlisting}
+\begin{ketqua}
+x =
+
+   1
+   1
+   1
+
+y =
+
+   4
+   2
+   2
+
+\end{ketqua}
+
+\subsection{Chi phí: $n^2$ flop}
+Ở bước $i$ của thế ngược: $(n-i)$ phép nhân, $(n-i)$ phép trừ, $1$ phép chia, tổng $2(n-i)+1$ flop. Cộng lại:
+\[
+\sum_{i=1}^n\big(2(n-i)+1\big)=2\cdot\frac{(n-1)n}{2}+n=n^2 .
+\]
+So với $\approx\frac23n^3$ của khử Gauss (mục~\ref{sec:chiphi}), với $n=2000$ là $4\times10^6$ so với $5.3\times10^9$ --- chênh hơn $1000$ lần về số phép tính. Đo thật (Octave tự nhận ra ma trận tam giác và dùng thế ngược; thời gian phụ thuộc máy):
+\begin{lstlisting}
+rand("seed", 1);
+n = 2000;  A = rand(n);  b = rand(n, 1);
+U = triu(A) + n*eye(n);                % một ma trận tam giác trên
+tic; x = U \ b; t_tamgiac = toc;       % Octave nhận ra tam giác -> thế ngược
+tic; x = A \ b; t_day = toc;           % ma trận đầy -> LU
+printf("tam giac: %.4f s   day: %.4f s   ti le: %.0f lan\n", t_tamgiac, t_day, t_day/t_tamgiac);
+\end{lstlisting}
+\begin{ketqua}
+tam giac: 0.0215 s   day: 1.1526 s   ti le: 54 lan
+\end{ketqua}
+(Tỉ lệ thời gian nhỏ hơn tỉ lệ flop vì thế ngược phải đọc cả ma trận từ bộ nhớ mà chỉ làm 2 phép tính trên mỗi số; LU dùng lại mỗi số nhiều lần nên tận dụng bộ đệm CPU tốt hơn. Dù vậy, chênh vẫn hàng chục lần.)
+
+\begin{pycode}
+import numpy as np
+from scipy.linalg import solve_triangular
+U = np.array([[2.0, 1, 1], [0, 1, 1], [0, 0, 2]])
+print(solve_triangular(U, [4.0, 2, 2]))              # mặc định: tam giác trên
+L = np.array([[1.0, 0, 0], [2, 1, 0], [4, 3, 1]])
+print(solve_triangular(L, [4.0, 10, 24], lower=True))
+\end{pycode}
+\begin{ketqua}
+[1. 1. 1.]
+[4. 2. 2.]
+\end{ketqua}
+
+\begin{luuy}[title={Bẫy: \code{np.linalg.solve} không biết ma trận là tam giác}]
+\code{np.linalg.solve(U, b)} luôn chạy LU đầy đủ ($\frac23n^3$) kể cả khi $U$ tam giác. Muốn hưởng chi phí $n^2$, gọi \code{scipy.linalg.solve\_triangular}. Octave thì kiểm tra cấu trúc trước (mục~\ref{sec:caidat}).
+\end{luuy}
+
+% =====================================================================
+\section{Khử Gauss, làm tay}
+\label{sec:khu}
+\sach{GVL 3.2}{135}
+
+\begin{dongco}
+Ý tưởng khử Gauss: dùng các phép biến đổi hàng để biến $A$ thành tam giác trên, rồi thế ngược. Bạn đã làm ở năm nhất. Lần này hãy để ý \emph{các con số dùng để khử} --- chúng không bỏ đi được, chúng là một nửa của câu trả lời.
+\end{dongco}
+
+Giải $A\bx=\bb$ với
+\[
+A=\begin{bmatrix}2&1&1\\4&3&3\\8&7&9\end{bmatrix},\qquad \bb=\begin{bmatrix}4\\10\\24\end{bmatrix}.
+\]
+\textbf{Bước 1 (khử cột 1).} Phần tử $a_{11}=2$ gọi là \textbf{trụ} (pivot). Để làm $0$ dưới trụ:
+\begin{itemize}
+  \item hàng 2 $\leftarrow$ hàng 2 $-\ \ell_{21}\cdot$ hàng 1, với \textbf{hệ số nhân} $\ell_{21}=\frac{4}{2}=2$: $(4,3,3\,|\,10)-2(2,1,1\,|\,4)=(0,1,1\,|\,2)$;
+  \item hàng 3 $\leftarrow$ hàng 3 $-\ \ell_{31}\cdot$ hàng 1, $\ell_{31}=\frac82=4$: $(8,7,9\,|\,24)-4(2,1,1\,|\,4)=(0,3,5\,|\,8)$.
+\end{itemize}
+\[
+\left[\begin{array}{ccc|c}2&1&1&4\\4&3&3&10\\8&7&9&24\end{array}\right]
+\ \longrightarrow\
+\left[\begin{array}{ccc|c}2&1&1&4\\0&1&1&2\\0&3&5&8\end{array}\right]
+\]
+\textbf{Bước 2 (khử cột 2).} Trụ mới $=1$ (vị trí $(2,2)$). Hệ số nhân $\ell_{32}=\frac31=3$: hàng 3 $\leftarrow(0,3,5\,|\,8)-3(0,1,1\,|\,2)=(0,0,2\,|\,2)$.
+\[
+\longrightarrow\
+\left[\begin{array}{ccc|c}2&1&1&4\\0&1&1&2\\0&0&2&2\end{array}\right]
+\]
+\textbf{Bước 3 (thế ngược).} Đây đúng là hệ tam giác ở mục 1: $\bx=(1,1,1)$.
+
+\noindent\textbf{Bây giờ ghi lại các hệ số nhân} vào một ma trận tam giác dưới (đường chéo bằng 1), và ma trận cuối cùng vào $U$:
+\[
+L=\begin{bmatrix}1&0&0\\ \ell_{21}&1&0\\ \ell_{31}&\ell_{32}&1\end{bmatrix}=\begin{bmatrix}1&0&0\\2&1&0\\4&3&1\end{bmatrix},\qquad
+U=\begin{bmatrix}2&1&1\\0&1&1\\0&0&2\end{bmatrix}.
+\]
+Nhân thử (tự làm!): $LU=\begin{bmatrix}2&1&1\\4&3&3\\8&7&9\end{bmatrix}=A$. \textbf{Khử Gauss đã phân rã $A$ thành tích một ma trận tam giác dưới và một ma trận tam giác trên.} Và vế phải sau khi khử, $(4,2,2)$, chính là nghiệm $\by$ của $L\by=\bb$ ở mục 1.
+
+\begin{center}
+\begin{tikzpicture}[every node/.style={font=\small}]
+  \matrix (m0) [matrix of math nodes, left delimiter={[}, right delimiter={]}, nodes={minimum width=0.5cm}] at (0,0)
+    {\xx&\xx&\xx\\ \xx&\xx&\xx\\ \xx&\xx&\xx\\};
+  \matrix (m1) [matrix of math nodes, left delimiter={[}, right delimiter={]}, nodes={minimum width=0.5cm}] at (4,0)
+    {\xx&\xx&\xx\\ |[red]|0&\xx&\xx\\ |[red]|0&\xx&\xx\\};
+  \matrix (m2) [matrix of math nodes, left delimiter={[}, right delimiter={]}, nodes={minimum width=0.5cm}] at (8,0)
+    {\xx&\xx&\xx\\ 0&\xx&\xx\\ 0&|[red]|0&\xx\\};
+  \draw[->, thick] (1.2,0) -- node[above] {$M_1$} node[below] {\scriptsize $\ell_{21},\ell_{31}$} (2.8,0);
+  \draw[->, thick] (5.2,0) -- node[above] {$M_2$} node[below] {\scriptsize $\ell_{32}$} (6.8,0);
+  \node at (0,-1.2) {$A$};
+  \node at (4,-1.2) {$M_1A$};
+  \node at (8,-1.2) {$M_2M_1A=U$};
+\end{tikzpicture}
+\end{center}
+
+\begin{phuongphap}[title={Khử Gauss (không đổi hàng) cho $A\in\R^{n\times n}$}]
+Với $k=1,\dots,n-1$ (khử cột $k$):\\
+\quad với $i=k+1,\dots,n$:\quad $\ell_{ik}=a_{ik}/a_{kk}$;\quad hàng $i\leftarrow$ hàng $i-\ell_{ik}\cdot$ hàng $k$.\\
+Ở đây $a_{kk}$ là phần tử hiện tại (đã bị thay đổi bởi các bước trước), gọi là \textbf{trụ thứ $k$}. Kết thúc: $A$ đã thành $U$; các $\ell_{ik}$ tạo thành $L$.
+\end{phuongphap}
+
+\lstinputlisting[caption={\code{code/lu\_khong\_tru.m}}]{code/lu_khong_tru.m}
+\begin{lstlisting}
+A = [2 1 1; 4 3 3; 8 7 9];
+[L, U] = lu_khong_tru(A)
+L * U - A                     % kiểm tra: phải bằng 0
+\end{lstlisting}
+\begin{ketqua}
+L =
+
+   1   0   0
+   2   1   0
+   4   3   1
+
+U =
+
+   2   1   1
+   0   1   1
+   0   0   2
+
+ans =
+
+   0   0   0
+   0   0   0
+   0   0   0
+
+\end{ketqua}
+
+\begin{thuchanh}
+Khử Gauss bằng tay $A=\begin{bmatrix}1&2&1\\3&8&1\\0&4&1\end{bmatrix}$, ghi ra $L$ và $U$, rồi kiểm tra bằng \code{lu\_khong\_tru}. (Đáp số: $L=\begin{bmatrix}1&0&0\\3&1&0\\0&2&1\end{bmatrix}$, $U=\begin{bmatrix}1&2&1\\0&2&-2\\0&0&5\end{bmatrix}$.)
+\end{thuchanh}
+
+% =====================================================================
+\section{Vì sao khử Gauss chính là $A=LU$}
+\sach{GVL 3.2.1}{136} \sach{GVL 3.2.6}{139}
+
+\subsection{Mỗi bước khử là một phép nhân ma trận}
+Phép ``hàng 2 $-$ 2$\times$hàng 1, hàng 3 $-$ 4$\times$hàng 1'' chính là nhân bên trái với
+\[
+M_1=\begin{bmatrix}1&0&0\\-2&1&0\\-4&0&1\end{bmatrix}.
+\]
+Thử: hàng 2 của $M_1A$ $=$ (hàng 2 của $M_1$)$\cdot A=-2\cdot$(hàng 1 của $A$)$+1\cdot$(hàng 2 của $A$) --- đúng phép biến đổi hàng (cách nhìn ``tích theo hàng'' của bài 02). Tương tự $M_2=\begin{bmatrix}1&0&0\\0&1&0\\0&-3&1\end{bmatrix}$. Vậy
+\[
+M_2M_1A=U .
+\]
+\begin{lstlisting}
+A  = [2 1 1; 4 3 3; 8 7 9];
+M1 = [1 0 0; -2 1 0; -4 0 1];     % khử cột 1: hàng2 -= 2*hàng1, hàng3 -= 4*hàng1
+M1 * A
+M2 = [1 0 0; 0 1 0; 0 -3 1];      % khử cột 2: hàng3 -= 3*hàng2
+U = M2 * M1 * A
+inv(M1), inv(M2)
+inv(M1) * inv(M2)                 % = L: các hệ số nhân nằm đúng chỗ
+\end{lstlisting}
+\begin{ketqua}
+ans =
+
+   2   1   1
+   0   1   1
+   0   3   5
+
+U =
+
+   2   1   1
+   0   1   1
+   0   0   2
+
+ans =
+
+   1   0   0
+   2   1   0
+   4   0   1
+
+ans =
+
+   1   0   0
+   0   1   0
+   0   3   1
+
+ans =
+
+   1   0   0
+   2   1   0
+   4   3   1
+
+\end{ketqua}
+
+\subsection{Hai điều kỳ diệu nhỏ}
+Từ $M_2M_1A=U$ ta có $A=M_1^{-1}M_2^{-1}U$. Hai sự thật làm mọi thứ gọn gàng:
+\begin{enumerate}
+  \item \textbf{Nghịch đảo của ma trận khử chỉ là đổi dấu.} ``Trừ 2 lần hàng 1'' được hoàn tác bằng ``cộng 2 lần hàng 1'': $M_1^{-1}=\begin{bmatrix}1&0&0\\2&1&0\\4&0&1\end{bmatrix}$ (xem output).
+  \item \textbf{Tích $M_1^{-1}M_2^{-1}$ chỉ việc ``xếp'' các hệ số nhân vào đúng chỗ}, không có số hạng chéo nào: $M_1^{-1}M_2^{-1}=\begin{bmatrix}1&0&0\\2&1&0\\4&3&1\end{bmatrix}=L$.
+\end{enumerate}
+
+\begin{tinhchat}[title={Đọc thêm: vì sao hai điều trên đúng (tổng quát)}]
+Gọi $\boldsymbol\ell_k=(0,\dots,0,\ell_{k+1,k},\dots,\ell_{nk})^\top$ (chỉ khác 0 từ vị trí $k+1$). Ma trận khử bước $k$ là $M_k=I-\boldsymbol\ell_k\be_k^\top$ \sach{GVL 3.2.1}{136}.
+\begin{itemize}
+  \item $(I-\boldsymbol\ell_k\be_k^\top)(I+\boldsymbol\ell_k\be_k^\top)=I-\boldsymbol\ell_k(\be_k^\top\boldsymbol\ell_k)\be_k^\top=I$, vì $\be_k^\top\boldsymbol\ell_k=$ thành phần thứ $k$ của $\boldsymbol\ell_k=0$. Vậy $M_k^{-1}=I+\boldsymbol\ell_k\be_k^\top$.
+  \item Với $k<j$: $(I+\boldsymbol\ell_k\be_k^\top)(I+\boldsymbol\ell_j\be_j^\top)=I+\boldsymbol\ell_k\be_k^\top+\boldsymbol\ell_j\be_j^\top+\boldsymbol\ell_k(\be_k^\top\boldsymbol\ell_j)\be_j^\top$, và $\be_k^\top\boldsymbol\ell_j=0$ vì $\boldsymbol\ell_j$ chỉ khác 0 từ vị trí $j+1>k$. Do đó $L=M_1^{-1}\cdots M_{n-1}^{-1}=I+\sum_k\boldsymbol\ell_k\be_k^\top$: cột $k$ của $L$ dưới đường chéo đúng là các hệ số nhân của bước $k$.
+\end{itemize}
+\end{tinhchat}
+
+\begin{dinhly}[title={Phân rã LU}]
+Nếu khử Gauss (không đổi hàng) trên $A\in\R^{n\times n}$ không gặp trụ bằng 0, thì
+\[
+A=LU,
+\]
+với $L$ tam giác dưới đơn vị chứa các hệ số nhân, $U$ tam giác trên. Điều này xảy ra khi và chỉ khi các ma trận con chính đầu $A_k=A(1{:}k,1{:}k)$, $k=1,\dots,n-1$, đều khả nghịch; khi đó trụ thứ $k$ bằng $\det A_k/\det A_{k-1}$ \sach{GVL 3.2.5}{138} \sach{HJ 3.5}{235--237}.
+\end{dinhly}
+Kiểm tra với ví dụ: $\det A_1=2$, $\det A_2=2\cdot3-1\cdot4=2$, $\det A_3=\det A=4$; các trụ $2,\ 2/2=1,\ 4/2=2$ --- đúng đường chéo của $U$.
+
+\begin{phanvidu}[title={Ma trận khả nghịch nhưng không có LU}]
+$A=\begin{bmatrix}0&1\\1&1\end{bmatrix}$ khả nghịch ($\det=-1$), nhưng trụ đầu tiên bằng 0, $\det A_1=0$. Thật vậy, nếu $\begin{bmatrix}1&0\\ \ell&1\end{bmatrix}\begin{bmatrix}u_{11}&u_{12}\\0&u_{22}\end{bmatrix}=\begin{bmatrix}0&1\\1&1\end{bmatrix}$ thì $u_{11}=0$ nhưng $\ell u_{11}=1$: vô lý.
+\begin{lstlisting}
+[L, U] = lu_khong_tru([0 1; 1 1])
+\end{lstlisting}
+\begin{ketqua}
+error: lu_khong_tru: tru U(1,1) = 0
+\end{ketqua}
+Chỉ cần \textbf{đổi hai hàng} là hết vấn đề. Mục~\ref{sec:tru} biến ý này thành quy tắc.
+\end{phanvidu}
+
+\begin{pycode}
+import numpy as np
+from scipy.linalg import lu, lu_factor, lu_solve, solve_triangular
+A = np.array([[2.0, 1, 1], [4, 3, 3], [8, 7, 9]])
+P, L, U = lu(A)                    # chú ý: SciPy trả về A = P @ L @ U
+print(P)
+print(np.allclose(A, P @ L @ U), np.allclose(P.T @ A, L @ U))
+lu_piv = lu_factor(A)              # dạng gọn: L, U chung một mảng + chỉ số trụ
+B = np.array([[4.0, 1], [10, 0], [24, 0]])   # hai vế phải
+print(lu_solve(lu_piv, B))         # mỗi cột một nghiệm
+U3 = np.triu(A)
+print(solve_triangular(U3, [4.0, 3, 9]))     # thế ngược
+\end{pycode}
+\begin{ketqua}
+[[0. 1. 0.]
+ [0. 0. 1.]
+ [1. 0. 0.]]
+True True
+[[ 1.   1.5]
+ [ 1.  -3. ]
+ [ 1.   1. ]]
+[1.5 0.  1. ]
+\end{ketqua}
+(\code{lu} của SciPy luôn \emph{chọn trụ}, nên $P\ne I$ ở đây --- mục~\ref{sec:tru}. Cột thứ hai của kết quả \code{lu\_solve} là nghiệm của $A\bx=\be_1$, tức cột đầu của $A^{-1}$.)
+
+\begin{luuy}[title={Bẫy: quy ước $P$ của Octave và SciPy ngược nhau}]
+Octave/MATLAB: \code{[L,U,P] = lu(A)} cho $PA=LU$. SciPy: \code{P, L, U = scipy.linalg.lu(A)} cho $A=PLU$, tức $P_{\text{SciPy}}=P_{\text{Octave}}^\top$. Dịch code giữa hai bên mà quên điều này là lỗi rất hay gặp.
+\end{luuy}
+
+% =====================================================================
+\section{Chi phí: $\frac23n^3$}
+\label{sec:chiphi}
+\sach{GVL 3.2.8}{140}
+
+Ở bước $k$ còn $m=n-k$ hàng cần khử. Mỗi hàng: $1$ phép chia (hệ số nhân), rồi cập nhật $m$ phần tử (cột $k+1..n$), mỗi phần tử $1$ nhân $+$ $1$ trừ. Tổng bước $k$: $m+2m^2$ flop. Cộng qua $m=1,\dots,n-1$:
+\[
+\sum_{m=1}^{n-1}(2m^2+m)=2\cdot\frac{(n-1)n(2n-1)}{6}+\frac{(n-1)n}{2}\approx\frac23n^3 .
+\]
+Giải $A\bx=\bb$ hoàn chỉnh: $\frac23n^3$ (phân rã) $+\ n^2$ (thế xuôi) $+\ n^2$ (thế ngược). Với $n$ lớn, phân rã chiếm gần hết.
+
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+$n$ & $\frac23n^3$ flop & thời gian ở $5$ Gflop/s & ghi chú\\
+\midrule
+$1\,000$ & $6.7\times10^{8}$ & $0.13$ s & tức thì\\
+$10\,000$ & $6.7\times10^{11}$ & $2$ phút & RAM: $800$ MB\\
+$100\,000$ & $6.7\times10^{14}$ & $1.5$ ngày & RAM: $80$ GB\\
+\bottomrule
+\end{tabular}
+\end{center}
+Quy tắc nhớ: \textbf{gấp đôi $n$ thì thời gian gấp 8}. Đo thật (thời gian phụ thuộc máy):
+\begin{lstlisting}
+rand("seed", 1);
+for n = [500 1000 2000 4000]
+  A = rand(n);
+  tic; [L, U, P] = lu(A); t = toc;
+  printf("n = %4d   lu: %7.3f giay   ~ %6.2f Gflop/s\n", n, t, (2*n^3/3)/t/1e9);
+end
+\end{lstlisting}
+\begin{ketqua}
+n =  500   lu:   0.016 giay   ~   5.12 Gflop/s
+n = 1000   lu:   0.138 giay   ~   4.83 Gflop/s
+n = 2000   lu:   1.059 giay   ~   5.04 Gflop/s
+n = 4000   lu:   8.772 giay   ~   4.86 Gflop/s
+\end{ketqua}
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.78\linewidth]{hinh/thoi_gian_lu.png}
+\caption{Thời gian \code{lu(A)} theo $n$ (thang log--log, số liệu ở trên). Các điểm nằm trên đường dốc $3$: thời gian $\propto n^3$.}
+\end{figure}
+
+\begin{ungdung}[title={Ý nghĩa cho KHDL}]
+Hồi quy với $p$ đặc trưng qua phương trình chuẩn cần phân rã ma trận $p\times p$: chi phí $\frac23p^3$, \emph{không phụ thuộc} số quan sát (lập $X^\top X$ thì tốn $\approx2np^2$). Với $p=10^3$ không đáng kể; với $p=10^5$ (one-hot, TF-IDF) thì không thể --- và còn không đủ RAM để lưu ma trận đầy. Đó là lý do có ma trận thưa (bài 05) và phương pháp lặp (bài 09--10).
+\end{ungdung}
+
+% =====================================================================
+\section{Vì sao tách LU: phân rã một lần, giải nhiều lần}
+\sach{GVL 3.1.4}{132} \sach{GVL 3.4.9}{158}
+
+\begin{dongco}
+Thường bạn không giải một hệ, mà \emph{nhiều} hệ cùng ma trận $A$, khác vế phải: dự đoán nhiều cột mục tiêu cùng lúc (giá bán, giá thuê, thuế\dots\ trên cùng bảng đặc trưng); bộ lọc Kalman/mô phỏng theo thời gian (mỗi bước một vế phải mới); tính các cột của $A^{-1}$. Khử Gauss ``gộp chung'' với vế phải sẽ phải làm lại từ đầu cho mỗi $\bb$. Tách $A=LU$ thì phần đắt nhất chỉ làm một lần.
+\end{dongco}
+
+\begin{phuongphap}[title={Giải $A\bx=\bb$ khi đã có $A=LU$}]
+$A\bx=\bb\iff L(U\bx)=\bb$. Đặt $\by=U\bx$:
+\begin{enumerate}
+  \item thế xuôi $L\by=\bb$ ($n^2$ flop);
+  \item thế ngược $U\bx=\by$ ($n^2$ flop).
+\end{enumerate}
+$k$ vế phải: $\frac23n^3+2kn^2$ flop, thay vì $k\cdot\frac23n^3$.
+\end{phuongphap}
+
+\begin{lstlisting}
+rand("seed", 1);
+n = 1000;  k = 200;                  % 200 vế phải
+A = rand(n);  B = rand(n, k);
+tic;  X1 = zeros(n, k);
+for j = 1:k
+  X1(:, j) = A \ B(:, j);            % cách 1: giải lại từ đầu mỗi lần
+end
+t1 = toc;
+tic;  [L, U, P] = lu(A);             % cách 2: phân rã MỘT lần...
+X2 = U \ (L \ (P*B));                % ...rồi chỉ thế xuôi/ngược
+t2 = toc;
+tic;  X3 = A \ B;  t3 = toc;         % cách 3: đưa cả ma trận B cho "\"
+printf("giai lai %d lan: %.3f s | LU mot lan: %.3f s | A\\B: %.3f s\n", k, t1, t2, t3);
+printf("chenh lech nghiem: %.1e  %.1e\n", norm(X1-X2,1)/norm(X1,1), norm(X1-X3,1)/norm(X1,1));
+\end{lstlisting}
+\begin{ketqua}
+giai lai 200 lan: 29.836 s | LU mot lan: 0.344 s | A\B: 0.586 s
+chenh lech nghiem: 0.0e+00  0.0e+00
+\end{ketqua}
+Cùng kết quả đến từng bit, nhanh gần $90$ lần (thời gian phụ thuộc máy). \code{A\textbackslash B} với $B$ nhiều cột cũng chỉ phân rã một lần. Bài học: \textbf{đừng gọi \code{solve} trong vòng lặp với cùng một ma trận}; hãy gom vế phải thành ma trận, hoặc giữ lại \code{lu\_factor} để dùng lại.
+
+\subsection{Khi thật sự cần $A^{-1}$}
+Bài 02 dặn: giải hệ thì không tính \code{inv(A)*b}. Nhưng đôi khi chính $A^{-1}$ (hoặc vài phần tử của nó) là thứ cần tìm. Ví dụ KHDL: trong hồi quy tuyến tính, phương sai của hệ số ước lượng là
+\[
+\mathrm{Var}(\hat w_j)=\sigma^2\big[(X^\top X)^{-1}\big]_{jj},
+\]
+dùng để tính sai số chuẩn, khoảng tin cậy, $p$-value (bảng \code{summary()} của statsmodels). Cách tính đúng: $A^{-1}$ là nghiệm của $AX=I$, tức $n$ hệ với vế phải là các cột $\be_1,\dots,\be_n$ --- đúng tình huống ``phân rã một lần, giải nhiều lần''.
+\lstinputlisting[caption={\code{code/giai\_lu.m}}]{code/giai_lu.m}
+\begin{lstlisting}
+A = [2 1 1; 4 3 3; 8 7 9];
+[L, U, P] = lu_tru_mot_phan(A);
+X = giai_lu(L, U, P, eye(3))       % giải A*X = I, cột j là A^{-1} e_j
+inv(A)
+\end{lstlisting}
+\begin{ketqua}
+X =
+
+   1.5000  -0.5000        0
+  -3.0000   2.5000  -0.5000
+   1.0000  -1.5000   0.5000
+
+ans =
+
+   1.5000e+00  -5.0000e-01  -1.3878e-16
+  -3.0000e+00   2.5000e+00  -5.0000e-01
+   1.0000e+00  -1.5000e+00   5.0000e-01
+
+\end{ketqua}
+Chi phí tính $A^{-1}$: khoảng $2n^3$ (tận dụng các số 0 của $I$), gấp 3 lần một lần phân rã. Còn \code{inv(A)*b} để giải hệ thì vừa tốn $2n^3+2n^2$ thay vì $\frac23n^3+2n^2$, vừa thường kém chính xác hơn \code{A\textbackslash b} \sach{GVL 3.4.9}{158}.
+
+% =====================================================================
+\section{Chọn trụ: vì sao máy phải đổi hàng}
+\label{sec:tru}
+\sach{GVL 3.3}{146} \sach{GVL 3.4}{149}
+
+\subsection{Trụ bằng 0 thì hỏng --- trụ rất nhỏ còn tệ hơn}
+Trụ bằng 0 làm thuật toán dừng (phản ví dụ ở trên): ít nhất bạn \emph{biết} có lỗi. Trụ \emph{rất nhỏ} thì thuật toán chạy êm và trả về kết quả sai. Xét
+\[
+A=\begin{bmatrix}10^{-20}&1\\1&1\end{bmatrix},\qquad \bb=\begin{bmatrix}1\\2\end{bmatrix}.
+\]
+Nghiệm đúng: $x_1=\frac{1}{1-10^{-20}}\approx1$, $x_2=\frac{1-2\cdot10^{-20}}{1-10^{-20}}\approx1$. Ma trận \textbf{rất lành}: $\kappa_2(A)\approx2.6$. Khử Gauss trên máy (bài 03: mỗi phép tính làm tròn về 16 chữ số):
+\begin{align*}
+\ell_{21}&=1/10^{-20}=10^{20},\\
+u_{22}&=1-10^{20}\cdot1=1-10^{20}\ \xrightarrow{\ \fl\ }\ -10^{20}\quad(\text{số 1 bị ``nuốt''}),\\
+y_2&=2-10^{20}\cdot1\ \xrightarrow{\ \fl\ }\ -10^{20},\\
+x_2&=y_2/u_{22}=1\quad(\text{vẫn đúng}),\\
+x_1&=(1-1\cdot x_2)/10^{-20}=0/10^{-20}=0\quad(\text{sai hoàn toàn!})
+\end{align*}
+\begin{lstlisting}
+A = [1e-20 1; 1 1];  b = [1; 2];      % nghiệm đúng ~ (1, 1)
+[L, U] = lu_khong_tru(A)
+x_khong_tru = the_nguoc(U, the_xuoi(L, b))
+L * U                                  % không còn bằng A!
+[L, U, P] = lu_tru_mot_phan(A);
+x_co_tru = giai_lu(L, U, P, b)
+cond(A)
+\end{lstlisting}
+\begin{ketqua}
+L =
+
+   1.0000e+00            0
+   1.0000e+20   1.0000e+00
+
+U =
+
+   1.0000e-20   1.0000e+00
+            0  -1.0000e+20
+
+x_khong_tru =
+
+   0
+   1
+
+ans =
+
+   0.0000   1.0000
+   1.0000        0
+
+x_co_tru =
+
+   1
+   1
+
+ans = 2.6180
+\end{ketqua}
+
+\begin{ynghia}[title={Nhìn bằng ``sai số lùi'' của bài 03}]
+$L$ và $U$ tính được là phân rã \emph{đúng} của $\begin{bmatrix}10^{-20}&1\\1&\mathbf 0\end{bmatrix}$, không phải của $A$: phần tử $a_{22}=1$ đã biến mất. Nhiễu lùi $E=\begin{bmatrix}0&0\\0&-1\end{bmatrix}$, $\|E\|_2/\|A\|_2\approx0.6$, chứ không phải $10^{-16}$. Bài toán tốt ($\kappa\approx2.6$), thuật toán tồi: \textbf{khử Gauss không chọn trụ không ổn định}. Thủ phạm là hệ số nhân khổng lồ $10^{20}$ làm các số trong $U$ phình to, nuốt mất thông tin của $A$.
+\end{ynghia}
+
+\subsection{Chọn trụ một phần}
+Cách chữa: ở mỗi bước $k$, trong cột $k$ (từ hàng $k$ trở xuống) chọn phần tử có \textbf{trị tuyệt đối lớn nhất} làm trụ, đổi hàng đó lên vị trí $k$, rồi mới khử. Hệ quả: mọi hệ số nhân $|\ell_{ik}|=|a_{ik}|/|a_{kk}|\le1$, không còn phình to.
+
+Với ví dụ trên: đổi hàng để trụ là $1$: $\begin{bmatrix}1&1\\10^{-20}&1\end{bmatrix}$, $\ell_{21}=10^{-20}$, $u_{22}=1-10^{-20}\to1$ (bị làm tròn, nhưng sai số $10^{-20}$ là vô hại), và nghiệm ra $(1,1)$.
+
+\begin{vidu}[title={Làm tay chọn trụ một phần, $A=\begin{bmatrix}2&1&1\\4&3&3\\8&7&9\end{bmatrix}$}]
+\textbf{Bước 1.} Cột 1: $|2|,|4|,|8|$, lớn nhất là $8$ ở hàng 3. Đổi hàng 1 $\leftrightarrow$ hàng 3:
+\[
+\begin{bmatrix}8&7&9\\4&3&3\\2&1&1\end{bmatrix},\qquad
+\ell_{21}=\tfrac48=\tfrac12,\ \ \ell_{31}=\tfrac28=\tfrac14 .
+\]
+Hàng 2: $(4,3,3)-\frac12(8,7,9)=(0,-0.5,-1.5)$. Hàng 3: $(2,1,1)-\frac14(8,7,9)=(0,-0.75,-1.25)$.
+
+\textbf{Bước 2.} Cột 2 từ hàng 2: $|-0.5|,|-0.75|$, lớn nhất ở hàng 3. Đổi hàng 2 $\leftrightarrow$ 3 (\emph{kể cả các hệ số nhân đã lưu}: $\frac12\leftrightarrow\frac14$):
+\[
+\begin{bmatrix}8&7&9\\0&-0.75&-1.25\\0&-0.5&-1.5\end{bmatrix},\qquad \ell_{32}=\frac{-0.5}{-0.75}=\frac23 .
+\]
+Hàng 3: $(0,-0.5,-1.5)-\frac23(0,-0.75,-1.25)=(0,0,-\frac23)$.
+
+\textbf{Kết quả.} Thứ tự hàng cuối cùng là (3, 1, 2) của $A$:
+\[
+P=\begin{bmatrix}0&0&1\\1&0&0\\0&1&0\end{bmatrix},\quad
+L=\begin{bmatrix}1&0&0\\ \frac14&1&0\\ \frac12&\frac23&1\end{bmatrix},\quad
+U=\begin{bmatrix}8&7&9\\0&-\frac34&-\frac54\\0&0&-\frac23\end{bmatrix},\qquad PA=LU.
+\]
+Mọi $|\ell_{ik}|\le1$.
+\end{vidu}
+
+\begin{dinhly}[title={$PA=LU$ luôn tồn tại}]
+Với \emph{mọi} $A\in\R^{n\times n}$, khử Gauss chọn trụ một phần chạy hết và cho $PA=LU$, trong đó $P$ là \textbf{ma trận hoán vị} (ma trận đơn vị bị đổi thứ tự hàng; $PA$ là $A$ với các hàng xếp lại), $L$ tam giác dưới đơn vị với $|\ell_{ij}|\le1$, $U$ tam giác trên. $A$ khả nghịch $\iff$ mọi $u_{ii}\ne0$ \sach{GVL 3.4.3}{152} \sach{HJ 3.5.8}{238}.
+\end{dinhly}
+Giải $A\bx=\bb$: $PA\bx=P\bb\Rightarrow LU\bx=P\bb$: hoán vị vế phải, rồi thế xuôi, thế ngược (đúng như \code{giai\_lu}).
+
+\lstinputlisting[caption={\code{code/lu\_tru\_mot\_phan.m}}]{code/lu_tru_mot_phan.m}
+\begin{lstlisting}
+A = [2 1 1; 4 3 3; 8 7 9];
+[L, U, P] = lu_tru_mot_phan(A)
+[L2, U2, P2] = lu(A)              % hàm có sẵn của Octave (LAPACK)
+norm(P*A - L*U)
+\end{lstlisting}
+\begin{ketqua}
+L =
+
+   1.0000        0        0
+   0.2500   1.0000        0
+   0.5000   0.6667   1.0000
+
+U =
+
+   8.0000   7.0000   9.0000
+        0  -0.7500  -1.2500
+        0        0  -0.6667
+
+P =
+
+Permutation Matrix
+
+   0   0   1
+   1   0   0
+   0   1   0
+
+L2 =
+
+   1.0000        0        0
+   0.2500   1.0000        0
+   0.5000   0.6667   1.0000
+
+U2 =
+
+   8.0000   7.0000   9.0000
+        0  -0.7500  -1.2500
+        0        0  -0.6667
+
+P2 =
+
+Permutation Matrix
+
+   0   0   1
+   1   0   0
+   0   1   0
+
+ans = 0
+\end{ketqua}
+Hàm tự viết cho đúng kết quả của \code{lu}. Trong Python, phiên bản ``không chọn trụ'' viết tay cũng hỏng y như vậy, còn \code{np.linalg.solve} (LAPACK, có chọn trụ) thì không:
+\begin{pycode}
+import numpy as np
+A = np.array([[1e-20, 1.0], [1.0, 1.0]]); b = np.array([1.0, 2.0])
+l = A[1, 0] / A[0, 0]                         # hệ số nhân 1e20
+u22 = A[1, 1] - l * A[0, 1]; c2 = b[1] - l * b[0]
+x2 = c2 / u22; x1 = (b[0] - A[0, 1] * x2) / A[0, 0]
+print("khong chon tru:", x1, x2)
+print("np.linalg.solve:", np.linalg.solve(A, b))
+\end{pycode}
+\begin{ketqua}
+khong chon tru: 0.0 1.0
+np.linalg.solve: [1. 1.]
+\end{ketqua}
+
+\subsection{Tăng trưởng phần tử (nhắc qua)}
+Chọn trụ một phần có ổn định lùi không? Phân tích sai số \sach{GVL 3.4.5}{154} cho thấy nghiệm tính được thoả $(A+E)\hat\bx=\bb$ với $\|E\|$ cỡ $u\cdot\rho\cdot\|A\|$ (nhân một đa thức theo $n$), trong đó
+\[
+\rho=\frac{\max|\text{phần tử xuất hiện trong quá trình khử}|}{\max|a_{ij}|}
+\]
+là \textbf{hệ số tăng trưởng}. Với chọn trụ một phần, $\rho\le2^{n-1}$, và cận này \emph{đạt được} với một ma trận đặc biệt (do Wilkinson tìm ra):
+\begin{lstlisting}
+for n = [10 30 60]
+  W = eye(n) - tril(ones(n), -1);  W(:, n) = 1;   % ma trận của Wilkinson
+  [L, U, P] = lu(W);
+  x = ones(n, 1);  b = W*x;
+  xh = W \ b;
+  printf("n=%2d  max|U| = %.2e   cond = %.1f   sai so = %.1e\n", n, max(abs(U(:))), cond(W), norm(xh-x)/norm(x));
+end
+\end{lstlisting}
+\begin{ketqua}
+n=10  max|U| = 5.12e+02   cond = 4.4   sai so = 0.0e+00
+n=30  max|U| = 5.37e+08   cond = 13.3   sai so = 0.0e+00
+n=60  max|U| = 5.76e+17   cond = 26.8   sai so = 3.2e-01
+\end{ketqua}
+Với $n=60$, $\max|U|=2^{59}\approx5.8\times10^{17}$, và nghiệm sai $32\%$ dù $\kappa\approx27$. Tuy nhiên ma trận như vậy \textbf{cực hiếm} trong thực tế: hàng chục năm dùng, gần như không ai gặp $\rho$ lớn với dữ liệu thật. Vì thế chọn trụ một phần là mặc định của mọi thư viện, và được coi là ``ổn định lùi trong thực hành''. (Có \textbf{chọn trụ toàn phần} --- đổi cả hàng lẫn cột để lấy phần tử lớn nhất của cả ma trận con --- có cận tăng trưởng tốt hơn nhiều nhưng tốn thêm $O(n^3)$ phép so sánh nên ít dùng \sach{GVL 3.4.6}{155}.)
+
+% =====================================================================
+\section{Định thức qua LU}
+\sach{GVL 2.6.3}{113}
+
+Từ $PA=LU$: $\det P\cdot\det A=\det L\cdot\det U=1\cdot u_{11}u_{22}\cdots u_{nn}$. Mà $\det P=\pm1$ ($+1$ nếu số lần đổi hàng chẵn, $-1$ nếu lẻ). Vậy
+\[
+\det A=\pm\,u_{11}u_{22}\cdots u_{nn}.
+\]
+Ví dụ: không chọn trụ, $\det A=2\cdot1\cdot2=4$. Có chọn trụ: $8\cdot(-\frac34)\cdot(-\frac23)=4$, hai lần đổi hàng nên dấu $+$. Chi phí $\frac23n^3$ --- so với khai triển Laplace (theo hàng/cột) ở năm nhất cần $\sim n!$ phép tính ($20!\approx2.4\times10^{18}$): đây là cách \code{det} thật sự được tính.
+\begin{lstlisting}
+A = [2 1 1; 4 3 3; 8 7 9];
+[L, U, P] = lu(A);
+det(P) * prod(diag(U))         % det(P) = +1 hoặc -1 (số lần đổi hàng chẵn/lẻ)
+det(A)
+det(0.1 * eye(100))            % rất nhỏ, nhưng ma trận "hoàn hảo"
+cond(0.1 * eye(100))
+det(10 * eye(400))             % tràn trên!
+sum(log(abs(diag(lu(10*eye(400))))))   % log|det| = 400*log(10)
+400*log(10)
+\end{lstlisting}
+\begin{ketqua}
+ans = 4
+ans = 4
+ans = 1.0000e-100
+ans = 1
+ans = Inf
+ans = 921.03
+ans = 921.03
+\end{ketqua}
+
+\begin{luuy}[title={Vì sao không dùng $\det$ để kiểm tra suy biến}]
+\begin{enumerate}
+  \item $\det$ thay đổi theo tỉ lệ: $\det(\alpha A)=\alpha^n\det A$. $0.1I_{100}$ có $\det=10^{-100}$ nhưng $\kappa=1$; $10I_{400}$ có $\det=10^{400}$ --- tràn thành \code{Inf}. Con số $\det$ chẳng nói gì về độ ``gần suy biến''.
+  \item Câu hỏi ``$\det A=0$?'' trên máy gần như không bao giờ có câu trả lời ``đúng bằng 0'' vì sai số làm tròn (và ngược lại có thể tràn dưới thành $0$ dù $A$ rất lành).
+\end{enumerate}
+Dùng $\kappa(A)$ hoặc \code{rcond} (bài 03), hoặc hạng số (bài 08).
+\end{luuy}
+
+\begin{ungdung}[title={Log-định thức trong KHDL}]
+Mật độ của phân phối chuẩn nhiều chiều $\mathcal N(\boldsymbol\mu,\Sigma)$ chứa $\det\Sigma$; log-likelihood chứa $\log\det\Sigma$. Gaussian process, Gaussian mixture (\code{GaussianMixture} của sklearn), phân tích nhân tố đều cần nó. Không bao giờ tính \code{log(det(S))} (tràn!); tính $\sum_i\log|u_{ii}|$ từ phân rã như dòng cuối của đoạn code trên. NumPy có sẵn \code{np.linalg.slogdet}. Với $\Sigma$ đối xứng xác định dương, người ta dùng Cholesky thay LU (bài 05).
+\end{ungdung}
+
+% =====================================================================
+\section{Tổng hợp: \code{A\textbackslash b} làm gì?}
+\label{sec:caidat}
+\sach{GVL 3.4.9}{158}
+
+Giờ bạn đã có đủ mảnh ghép: \code{the\_nguoc}, \code{the\_xuoi}, \code{lu\_khong\_tru}, \code{lu\_tru\_mot\_phan}, \code{giai\_lu} --- một bộ giải hệ hoàn chỉnh (chậm hơn LAPACK nhiều vì vòng lặp Octave, nhưng cùng thuật toán).
+
+\begin{phuongphap}[title={Bên trong \code{A\textbackslash b} của Octave (ma trận vuông, đầy)}]
+\begin{enumerate}
+  \item Kiểm tra cấu trúc: nếu $A$ tam giác $\to$ thế ngược/xuôi ($n^2$).
+  \item Nếu $A$ đối xứng, đường chéo dương $\to$ thử Cholesky (bài 05, $\frac13n^3$); thất bại thì chuyển sang bước 3.
+  \item Còn lại: LU chọn trụ một phần (LAPACK \code{dgetrf}), rồi thế xuôi/ngược (\code{dgetrs}). Ước lượng \code{rcond}; nếu quá nhỏ thì cảnh báo ``matrix singular to machine precision'' (bài 03).
+\end{enumerate}
+Với $A$ chữ nhật, \code{\textbackslash} giải bình phương tối thiểu bằng QR (bài 06). \code{np.linalg.solve} luôn đi thẳng bước 3 (\code{dgesv} $=$ \code{dgetrf} $+$ \code{dgetrs}); \code{scipy.linalg.solve(A, b, assume\_a="pos")} cho phép chọn Cholesky.
+\end{phuongphap}
+
+% =====================================================================
+\section{Kết nối KHDL: hồi quy bằng phương trình chuẩn + LU}
+
+\begin{dongco}
+Hồi quy tuyến tính: tìm $\mathbf w$ để $X\mathbf w\approx\mathbf y$ ($X$ có $n$ hàng quan sát, $p$ cột đặc trưng, $n>p$). Bài 06 sẽ chứng minh nghiệm thoả \textbf{phương trình chuẩn}
+\[
+(X^\top X)\,\mathbf w=X^\top\mathbf y ,
+\]
+một hệ \emph{vuông} $p\times p$. Ta có sẵn công cụ: giải nó bằng LU tự viết.
+\end{dongco}
+
+\paragraph{Dữ liệu giá nhà (200 căn, tự sinh).}
+\begin{lstlisting}
+rand("seed", 3);  randn("seed", 3);
+n = 200;
+dien_tich = 40 + 160*rand(n,1);              % m^2
+phong     = round(1 + 4*rand(n,1));          % 1..5 phòng
+tuoi      = 40*rand(n,1);                    % năm
+gia = 0.5 + 0.03*dien_tich + 0.2*phong - 0.02*tuoi + 0.3*randn(n,1);  % tỷ đồng
+X = [ones(n,1), dien_tich, phong, tuoi];     % ma trận thiết kế
+G = X' * X;   c = X' * gia;                  % phương trình chuẩn G*w = c
+[L, U, P] = lu_tru_mot_phan(G);
+w_lu = giai_lu(L, U, P, c)
+w_qr = X \ gia;                              % "\" với X chữ nhật: dùng QR (bài 06)
+printf("chenh lech LU vs QR: %.1e   cond(X) = %.1e   cond(G) = %.1e\n", ...
+       norm(w_lu - w_qr)/norm(w_qr), cond(X), cond(G));
+\end{lstlisting}
+\begin{ketqua}
+w_lu =
+
+   0.538486
+   0.029677
+   0.184052
+  -0.018064
+
+chenh lech LU vs QR: 2.3e-14   cond(X) = 5.2e+02   cond(G) = 2.7e+05
+\end{ketqua}
+Hệ số gần với giá trị thật dùng để sinh dữ liệu $(0.5,\ 0.03,\ 0.2,\ -0.02)$, và trùng với cách QR tới 14 chữ số. \textbf{Chạy được.} Python, trên \code{load\_diabetes}:
+\begin{pycode}
+import numpy as np
+from scipy.linalg import lu_factor, lu_solve
+from sklearn.datasets import load_diabetes
+from sklearn.linear_model import LinearRegression
+X, y = load_diabetes(return_X_y=True)
+X1 = np.column_stack([np.ones(len(y)), X])      # thêm cột hệ số chặn
+G, c = X1.T @ X1, X1.T @ y                      # phương trình chuẩn
+w_lu = lu_solve(lu_factor(G), c)
+mh = LinearRegression().fit(X, y)
+w_sk = np.r_[mh.intercept_, mh.coef_]
+print(np.round(w_lu[:4], 3))
+print(np.round(w_sk[:4], 3))
+print(f"chenh lech: {np.linalg.norm(w_lu - w_sk) / np.linalg.norm(w_sk):.1e}",
+      f" cond(X1)={np.linalg.cond(X1):.1e}  cond(G)={np.linalg.cond(G):.1e}")
+\end{pycode}
+\begin{ketqua}
+[ 152.133  -10.01  -239.816  519.846]
+[ 152.133  -10.01  -239.816  519.846]
+chenh lech: 2.2e-14  cond(X1)=2.3e+02  cond(G)=5.2e+04
+\end{ketqua}
+
+\paragraph{Nhưng hãy nhìn cột cond.} Ở cả hai ví dụ, $\kappa(G)\approx\kappa(X)^2$ ($520^2\approx2.7\times10^5$; $230^2\approx5.3\times10^4$). Khi $X$ hơi xấu, bình phương lên là rất xấu. Thử với đặc trưng đa thức (biết trước hệ số đúng bằng $1$):
+\begin{lstlisting}
+rand("seed", 3);
+t = linspace(0, 1, 50)';
+for bac = [5 10 15]
+  X = t .^ (0:bac);                          % cột 1, t, ..., t^bac
+  w_dung = ones(bac+1, 1);  y = X * w_dung;  % biết trước hệ số đúng
+  G = X'*X;  [L, U, P] = lu_tru_mot_phan(G);
+  w_lu = giai_lu(L, U, P, X'*y);             % phương trình chuẩn + LU
+  w_qr = X \ y;                              % QR
+  printf("bac %2d: cond(X)=%.1e cond(G)=%.1e | sai so LU=%.1e  QR=%.1e\n", bac, ...
+         cond(X), cond(G), norm(w_lu-w_dung)/norm(w_dung), norm(w_qr-w_dung)/norm(w_dung));
+end
+\end{lstlisting}
+\begin{ketqua}
+bac  5: cond(X)=3.5e+03 cond(G)=1.3e+07 | sai so LU=2.4e-10  QR=5.6e-14
+bac 10: cond(X)=2.0e+07 cond(G)=4.2e+14 | sai so LU=4.3e-03  QR=1.2e-09
+bac 15: cond(X)=1.4e+11 cond(G)=5.6e+17 | sai so LU=1.5e+02  QR=1.8e-07
+\end{ketqua}
+Đúng quy tắc ``mất $\log_{10}\kappa$ chữ số'' của bài 03 --- nhưng với $\kappa(G)=\kappa(X)^2$: bậc 10, phương trình chuẩn chỉ còn $\sim2$ chữ số đúng trong khi QR còn $9$; bậc 15, phương trình chuẩn cho rác ($150$ lần sai), QR vẫn đúng $7$ chữ số. LU ở đây không có lỗi gì (nó ổn định lùi): lỗi nằm ở chỗ ta đã \emph{đổi bài toán} $X\mathbf w\approx\mathbf y$ thành bài toán xấu hơn $G\mathbf w=X^\top\mathbf y$.
+
+\begin{ynghia}[title={Hai bài học, dẫn sang hai bài tiếp theo}]
+\begin{enumerate}
+  \item $G=X^\top X$ \textbf{đối xứng} và (khi các cột độc lập) \textbf{xác định dương}. LU không dùng tới cấu trúc này. \textbf{Bài 05}: Cholesky $G=LL^\top$ chỉ tốn $\frac13p^3$ (một nửa), không cần chọn trụ --- đây là \code{Ridge(solver="cholesky")}.
+  \item Lập $X^\top X$ bình phương số điều kiện. \textbf{Bài 06}: QR giải thẳng trên $X$, tránh hoàn toàn $X^\top X$ --- đây là cách \code{\textbackslash}, \code{np.linalg.lstsq} và \code{LinearRegression} làm.
+\end{enumerate}
+\end{ynghia}
+
+% =====================================================================
+\section*{Tổng kết bài 4}
+\addcontentsline{toc}{section}{Tổng kết bài 4}
+\begin{tongket}
+\begin{enumerate}
+  \item Hệ tam giác giải bằng thế ngược (tam giác trên, từ dưới lên) / thế xuôi (tam giác dưới, từ trên xuống), $n^2$ flop.
+  \item Khử Gauss $=$ nhân trái với các ma trận khử $M_k=I-\boldsymbol\ell_k\be_k^\top$; gom lại thành $A=LU$, $L$ chứa các hệ số nhân (đúng chỗ, không cần tính thêm), $U$ là ma trận sau khử. Chi phí $\frac23n^3$: gấp đôi $n$ thì gấp 8 thời gian.
+  \item Tách LU để \emph{phân rã một lần, giải nhiều lần}: mỗi vế phải chỉ $2n^2$. $A^{-1}$ (khi thật cần) $=$ giải $AX=I$.
+  \item Trụ nhỏ $\Rightarrow$ hệ số nhân lớn $\Rightarrow$ ``nuốt'' thông tin $\Rightarrow$ không ổn định, kể cả khi $\kappa$ nhỏ. Chọn trụ một phần: $PA=LU$, $|\ell_{ij}|\le1$, luôn tồn tại; ổn định lùi trong thực hành (tăng trưởng $2^{n-1}$ chỉ là trường hợp hiếm).
+  \item $\det A=\pm\prod u_{ii}$; dùng log-tổng để tránh tràn; không dùng $\det$ đo suy biến.
+  \item \code{A\textbackslash b} $=$ kiểm tra cấu trúc $+$ LU chọn trụ (LAPACK). Hồi quy bằng phương trình chuẩn + LU chạy được nhưng $\kappa(X^\top X)=\kappa(X)^2$ $\Rightarrow$ bài 05 (Cholesky), bài 06 (QR).
+\end{enumerate}
+\end{tongket}
+
+\begin{tukiemtra}
+\begin{enumerate}
+  \item Viết công thức thế ngược. Vì sao chi phí là $n^2$?
+  \item Khử Gauss tay $\begin{bmatrix}2&4\\1&5\end{bmatrix}$, chỉ ra $L$, $U$.
+  \item Ma trận khử $M_1$ cho bước 1 trông thế nào? Vì sao $M_1^{-1}$ chỉ là đổi dấu?
+  \item Vì sao các hệ số nhân ``tự xếp đúng chỗ'' trong $L$?
+  \item Điều kiện để $A$ có phân rã LU không đổi hàng? Cho một ma trận khả nghịch không có LU.
+  \item Đếm chi phí khử Gauss. Giải hệ $n=4000$ mất 9 giây; ước lượng cho $n=8000$.
+  \item Bạn phải giải 1000 hệ cùng ma trận $A$ ($n=2000$). Viết code thế nào? Tiết kiệm được khoảng bao nhiêu lần?
+  \item \textbf{Giải thích cho bạn cùng lớp bằng lời}: vì sao trụ $10^{-20}$ làm hỏng nghiệm, dù ma trận có $\kappa\approx2.6$; chọn trụ một phần sửa thế nào.
+  \item Viết $PA=LU$ cho $\begin{bmatrix}1&2\\3&4\end{bmatrix}$ với chọn trụ một phần.
+  \item Tính $\det A$ từ $PA=LU$ như thế nào? Vì sao \code{det(A)} nhỏ không có nghĩa $A$ gần suy biến?
+  \item Octave \code{[L,U,P]=lu(A)} và SciPy \code{P,L,U=lu(A)} khác nhau ở đâu?
+  \item Vì sao giải hồi quy bằng phương trình chuẩn mất gấp đôi số chữ số so với QR?
+\end{enumerate}
+\end{tukiemtra}
+
+\section*{Bảng thuật ngữ Việt--Anh}
+\addcontentsline{toc}{section}{Bảng thuật ngữ Việt--Anh}
+\begin{center}
+{\small
+\begin{tabular}{@{}p{0.42\linewidth}p{0.5\linewidth}@{}}
+\toprule
+\textbf{Tiếng Việt} & \textbf{Tiếng Anh}\\
+\midrule
+ma trận tam giác trên / dưới & upper / lower triangular matrix\\
+tam giác dưới đơn vị & unit lower triangular\\
+thế ngược / thế xuôi & back / forward substitution\\
+khử Gauss & Gaussian elimination\\
+trụ; chọn trụ & pivot; pivoting\\
+chọn trụ một phần / toàn phần & partial / complete pivoting\\
+hệ số nhân & multiplier\\
+ma trận khử (biến đổi Gauss) & elimination matrix (Gauss transformation)\\
+phân rã LU & LU factorization (decomposition)\\
+ma trận hoán vị & permutation matrix\\
+ma trận con chính đầu & leading principal submatrix\\
+hệ số tăng trưởng & growth factor\\
+nhiều vế phải & multiple right-hand sides\\
+định thức; log-định thức & determinant; log-determinant\\
+phương trình chuẩn & normal equations\\
+ma trận thiết kế & design matrix\\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+\begin{doichieu}[title={Đọc thêm từ sách}]
+\begin{itemize}
+  \item \textbf{Golub--Van Loan} (trang PDF): hệ tam giác \sach{GVL 3.1}{130} (thế xuôi 3.1.1 tr.~130, thế ngược 3.1.2 tr.~131, nhiều vế phải 3.1.4 tr.~132); phân rã LU \sach{GVL 3.2}{135} (biến đổi Gauss 3.2.1 tr.~136, tồn tại 3.2.5 tr.~138, ``L là ma trận các hệ số nhân'' 3.2.6 tr.~139, cài đặt 3.2.8 tr.~140); sai số làm tròn trong khử Gauss, ví dụ trụ nhỏ \sach{GVL 3.3}{146--149}; chọn trụ \sach{GVL 3.4}{149} (chọn trụ một phần 3.4.2 tr.~151, ``Where is L?'' 3.4.3 tr.~152, hệ số tăng trưởng 3.4.5 tr.~154, chọn trụ toàn phần 3.4.6 tr.~155, ``LU mentality'' --- nhiều vế phải, $A^{-1}$, định thức 3.4.9 tr.~158); định thức và gần suy biến \sach{GVL 2.6.3}{113}. Bài tập gốc: P3.1.x \sach{GVL}{134}, P3.2.x \sach{GVL}{144--145}, P3.4.x \sach{GVL}{160}.
+  \item \textbf{Horn--Johnson}: phân rã tam giác \sach{HJ 3.5}{235}; ma trận $\begin{bmatrix}0&1\\1&0\end{bmatrix}$ không có LU (Example 3.5.5) \sach{HJ}{236}; điều kiện tồn tại theo ma trận con chính đầu \sach{HJ}{237}; $PLU$ (Theorem 3.5.8) \sach{HJ}{238}.
+  \item \textbf{Wendland} \sachmuc{Wendland ch.3}: phương pháp trực tiếp --- LU, chọn trụ (cùng chương có Cholesky, QR cho bài 05--06).
+\end{itemize}
+\end{doichieu}
+
+\end{document}

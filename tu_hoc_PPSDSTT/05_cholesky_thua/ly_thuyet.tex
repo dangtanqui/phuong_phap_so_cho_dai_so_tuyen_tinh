@@ -1,0 +1,1075 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 5: CHOLESKY, BĂNG, THƯA}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 5. Hệ đặc biệt: Cholesky, ma trận băng, ma trận thưa}
+\def\coversubtitle{Khi ma trận có cấu trúc (đối xứng xác định dương, ba đường chéo, phần lớn là số 0), ta giải nhanh hơn bao nhiêu? --- Ridge(solver='cholesky'), làm trơn chuỗi thời gian, ma trận người dùng $\times$ sản phẩm}
+\input{../_template/preamble.tex}
+\providecommand{\sachtd}[2]{{\normalfont\small[#1, tr.~#2]}}
+\providecommand{\bv}{\mathbf{v}}
+\providecommand{\bw}{\mathbf{w}}
+\providecommand{\bz}{\mathbf{z}}
+\providecommand{\nnz}{\operatorname{nnz}}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+% =====================================================================
+\section*{Mở đầu}
+\addcontentsline{toc}{section}{Mở đầu}
+
+\begin{dongco}[title={Câu hỏi của bài này}]
+Ở bài 04 bạn đã có một công cụ giải \emph{mọi} hệ vuông khả nghịch: khử Gauss/LU có chọn trụ, giá khoảng $\tfrac23n^3$ phép tính. Nhưng ma trận gặp trong thực tế hiếm khi ``tuỳ ý'':
+\begin{itemize}
+  \item ma trận của Ridge $X^\top X+\alpha I$ \textbf{đối xứng} và \textbf{xác định dương};
+  \item ma trận làm trơn chuỗi thời gian, mô phỏng truyền nhiệt chỉ khác 0 trên \textbf{vài đường chéo};
+  \item ma trận người dùng $\times$ sản phẩm, ma trận TF-IDF có hơn 99\% phần tử bằng \textbf{0}.
+\end{itemize}
+\textbf{Khi ma trận có cấu trúc, ta giải nhanh hơn bao nhiêu --- và làm sao để không phí công tính với những số 0?}
+\end{dongco}
+
+\noindent\textbf{Sau bài này bạn sẽ:}
+\begin{enumerate}
+  \item Hiểu ``xác định dương'' bằng hình ảnh (hàm bậc hai có \emph{đáy}), biết 4 cách nhận biết, và chứng minh được $X^\top X+\alpha I$ luôn xác định dương.
+  \item Tính tay phân rã Cholesky $A=LL^\top$ của ma trận $3\times3$, viết được hàm Octave, biết vì sao nó rẻ gấp đôi LU và không cần chọn trụ.
+  \item Dùng \code{chol} để \emph{kiểm tra} một ma trận có xác định dương không, và tự viết lại bộ giải\\ \code{Ridge(solver='cholesky')} của scikit-learn.
+  \item Giải hệ ba đường chéo bằng thuật toán Thomas trong $O(n)$; áp dụng cho bài toán truyền nhiệt và làm trơn chuỗi thời gian.
+  \item Đọc được cách lưu ma trận thưa (COO, CSR), hiểu hiện tượng \emph{điền đầy} (fill-in) và vì sao thứ tự đánh số quan trọng.
+\end{enumerate}
+
+\noindent\textbf{Cần nhớ từ bài trước:}
+\begin{itemize}
+  \item Bài 04: giải $A\bx=\bb$ bằng $A=LU$ (chi phí $\tfrac23n^3$), rồi \emph{thế xuôi} $L\by=\bb$ và \emph{thế ngược} $U\bx=\by$ (mỗi lần $\approx n^2$). Chọn trụ để tránh chia cho số rất nhỏ.
+  \item Bài 02: ma trận đối xứng $A^\top=A$; ma trận Gram $X^\top X$ (phần tử $(j,k)$ là tích vô hướng cột $j$ với cột $k$); đa cộng tuyến = các cột phụ thuộc tuyến tính.
+  \item Bài 03: số điều kiện $\kappa(A)$; thêm $\alpha I$ (Ridge) làm $\kappa$ giảm.
+\end{itemize}
+
+% =====================================================================
+\section{Thí nghiệm mở đầu: cấu trúc đáng giá bao nhiêu?}
+
+Trước khi học lý thuyết, hãy xem \emph{con số}. Hai thí nghiệm dưới đây dùng đúng những hàm bạn sẽ hiểu bên trong ở cuối bài.
+
+\begin{vidu}[title={Thí nghiệm 1: ma trận đối xứng xác định dương, $n=3000$}]
+\begin{pycode}
+import time
+import numpy as np
+import scipy.linalg as sl
+
+rng = np.random.default_rng(0)
+n = 3000
+X = rng.standard_normal((2 * n, n))
+A = X.T @ X + np.eye(n)                 # đối xứng xác định dương
+b = A @ np.ones(n)
+
+def do_tg(f, lap=5):                     # lấy thời gian nhỏ nhất trong 5 lần
+    t = []
+    for _ in range(lap):
+        t0 = time.perf_counter(); f(); t.append(time.perf_counter() - t0)
+    return min(t)
+
+t_chol = do_tg(lambda: sl.cho_factor(A))
+t_lu   = do_tg(lambda: sl.lu_factor(A))
+print(f"cho_factor: {t_chol:.3f} s   lu_factor: {t_lu:.3f} s   lu/chol = {t_lu/t_chol:.1f}")
+x1 = sl.cho_solve(sl.cho_factor(A), b)
+x2 = sl.lu_solve(sl.lu_factor(A), b)
+print(f"sai số chol: {np.abs(x1-1).max():.1e}   sai số lu: {np.abs(x2-1).max():.1e}")
+\end{pycode}
+\begin{ketqua}
+cho_factor: 0.244 s   lu_factor: 0.805 s   lu/chol = 3.3
+sai số chol: 9.2e-15   sai số lu: 1.4e-14
+\end{ketqua}
+(Thời gian phụ thuộc máy.) Cholesky nhanh hơn LU vài lần mà còn chính xác không kém.
+\end{vidu}
+
+\begin{vidu}[title={Thí nghiệm 2: ma trận ba đường chéo, $n=1\,000\,000$}]
+\begin{lstlisting}
+n = 1e6;  h = 1/(n+1);  e = ones(n,1);  xs = (1:n)' * h;
+T = spdiags([-e 2*e -e], -1:1, n, n);       % ma trận thưa n x n
+tic; u = T \ (h^2*e); t = toc;
+printf("n = %d   T\\b: %.3f s   sai so max = %.1e\n", n, t, max(abs(u - xs.*(1-xs)/2)));
+whos T
+\end{lstlisting}
+\begin{ketqua}
+n = 1000000   T\b: 0.036 s   sai so max = 8.2e-08
+  Attr   Name         Size                     Bytes  Class
+  ====   ====         ====                     =====  =====
+   s     T      1000000x1000000             55999976  double
+\end{ketqua}
+Một triệu ẩn, giải trong vài phần trăm giây, ma trận chiếm 56 MB. Nếu lưu \emph{đầy đủ} $10^6\times10^6$ số thực ($8$ byte mỗi số) thì cần $8\cdot10^{12}$ byte $=8000$ GB; còn LU đầy đủ cần cỡ $\tfrac23(10^6)^3\approx 7\cdot10^{17}$ phép tính --- nhiều năm trên laptop.
+\end{vidu}
+
+\begin{ynghia}[title={Bài học của hai thí nghiệm}]
+Thuật toán ``vạn năng'' (LU đầy đủ) bỏ phí thông tin. Biết ma trận \textbf{đối xứng xác định dương} $\Rightarrow$ tiết kiệm một nửa (mục 3). Biết ma trận \textbf{chỉ có vài đường chéo} $\Rightarrow$ từ $n^3$ xuống $n$ (mục 4). Biết ma trận \textbf{gần như toàn số 0} $\Rightarrow$ chỉ lưu và tính với số khác 0 (mục 5). Câu hỏi thứ ba của môn học (bài 01) --- ``có tận dụng cấu trúc không?'' --- chính là bài này.
+\end{ynghia}
+
+% =====================================================================
+\section{Ma trận xác định dương}
+\sach{GVL 4.2}{183} \sach{HJ 7.1}{448}
+
+\subsection{Câu hỏi thực tế: hàm mất mát có ``đáy'' không?}
+
+\begin{dongco}
+Khi huấn luyện hồi quy tuyến tính, bạn cực tiểu hàm mất mát $J(\bw)=\|X\bw-\by\|^2$. Khai triển ra, phần ``bậc hai'' của $J$ là $\bw^\top(X^\top X)\bw$. Hàm này có điểm thấp nhất \emph{duy nhất} hay không --- tức là bài toán có \emph{một} nghiệm tốt nhất hay vô số --- phụ thuộc hoàn toàn vào một tính chất của ma trận $X^\top X$: \textbf{xác định dương}.
+\end{dongco}
+
+Ta xem hai ma trận đối xứng $2\times2$ trông rất giống nhau:
+\[
+A=\begin{bmatrix}2&1\\1&2\end{bmatrix},\qquad
+B=\begin{bmatrix}1&2\\2&1\end{bmatrix}.
+\]
+Với $\bx=(x,y)^\top$, tính ``dạng toàn phương'' $\bx^\top A\bx$ (nhân ra từng bước):
+\[
+A\bx=\begin{bmatrix}2x+y\\x+2y\end{bmatrix},\qquad
+\bx^\top A\bx = x(2x+y)+y(x+2y)=2x^2+2xy+2y^2 .
+\]
+Tương tự $\bx^\top B\bx=x^2+4xy+y^2$. Thử vài điểm:
+
+\begin{center}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+$(x,y)$ & $2x^2+2xy+2y^2$ & $x^2+4xy+y^2$\\
+\midrule
+$(1,0)$ & $2$ & $1$\\
+$(1,1)$ & $6$ & $6$\\
+$(1,-1)$ & $2$ & $\mathbf{-2}$\\
+$(2,-1)$ & $6$ & $\mathbf{-3}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Với $A$, ta còn viết được $2x^2+2xy+2y^2 = x^2+y^2+(x+y)^2$, là tổng các bình phương, nên \textbf{luôn $>0$ khi $(x,y)\ne(0,0)$}. Với $B$ thì có hướng làm giá trị \emph{âm}. Hình dưới vẽ các đường đồng mức (tập điểm có cùng giá trị) của hai hàm.
+
+\begin{center}
+\begin{tikzpicture}[scale=1.05]
+  % ---- A: elip
+  \begin{scope}
+    \clip (-2.2,-2.2) rectangle (2.2,2.2);
+    \foreach \c in {0.5,1.5,3,5} {
+      \draw[blue!70!black, thick, rotate=45] (0,0) ellipse ({sqrt(\c/3)} and {sqrt(\c)});
+    }
+  \end{scope}
+  \draw[->, gray] (-2.3,0) -- (2.4,0) node[right, black] {$x$};
+  \draw[->, gray] (0,-2.3) -- (0,2.4) node[above, black] {$y$};
+  \fill[red] (0,0) circle (2pt);
+  \node[align=center] at (0,-2.9) {$f=2x^2+2xy+2y^2$\\ \small đồng mức là \textbf{elip}: cái \textbf{bát} có đáy tại $\bzero$};
+  % ---- B: hyperbol
+  \begin{scope}[xshift=6.3cm]
+    \begin{scope}
+      \clip (-2.2,-2.2) rectangle (2.2,2.2);
+      \foreach \c in {0.5,2,4} {
+        \draw[blue!70!black, thick, rotate=45, domain=-2.2:2.2, smooth, variable=\t]
+          plot ({sqrt(\c/3)*cosh(\t)}, {sqrt(\c)*sinh(\t)});
+        \draw[blue!70!black, thick, rotate=45, domain=-2.2:2.2, smooth, variable=\t]
+          plot ({-sqrt(\c/3)*cosh(\t)}, {sqrt(\c)*sinh(\t)});
+        \draw[red!70!black, thick, dashed, rotate=45, domain=-2.2:2.2, smooth, variable=\t]
+          plot ({sqrt(\c/3)*sinh(\t)}, {sqrt(\c)*cosh(\t)});
+        \draw[red!70!black, thick, dashed, rotate=45, domain=-2.2:2.2, smooth, variable=\t]
+          plot ({sqrt(\c/3)*sinh(\t)}, {-sqrt(\c)*cosh(\t)});
+      }
+    \end{scope}
+    \draw[->, gray] (-2.3,0) -- (2.4,0) node[right, black] {$x$};
+    \draw[->, gray] (0,-2.3) -- (0,2.4) node[above, black] {$y$};
+    \node[align=center] at (0,-2.9) {$f=x^2+4xy+y^2$\\ \small đồng mức là \textbf{hyperbol}: \textbf{yên ngựa}};
+    \node[red!70!black, font=\small, fill=white, inner sep=1pt] at (-1.75,1.95) {$f<0$};
+    \node[blue!70!black, font=\small, fill=white, inner sep=1pt] at (1.75,1.95) {$f>0$};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+
+\begin{ynghia}[title={Bát và yên ngựa}]
+Hãy tưởng tượng $f(\bx)=\bx^\top A\bx$ là độ cao của mặt đất. Với $A$, mặt đất là một \textbf{cái bát}: đi theo hướng nào cũng đi lên, đáy duy nhất ở $\bzero$. Với $B$, mặt đất là một \textbf{yên ngựa}: theo hướng $(1,1)$ đi lên, theo hướng $(1,-1)$ đi xuống --- không có đáy. Trong học máy, ``hàm mất mát có đáy duy nhất'' chính là ``ma trận bậc hai của nó là cái bát''. Các nhà vật lý gọi $\bx^\top A\bx$ là \emph{năng lượng}: lò xo, mạch điện, kết cấu chịu lực đều có năng lượng dương khi bị lệch khỏi vị trí cân bằng.
+\end{ynghia}
+
+\subsection{Định nghĩa}
+
+\begin{dinhnghia}[title={Ma trận xác định dương}]
+Cho $A\in\R^{n\times n}$ ($n$ hàng, $n$ cột, phần tử thực) \textbf{đối xứng}, tức $A^\top=A$ (phần tử $a_{ij}=a_{ji}$).
+\begin{itemize}
+  \item $A$ \textbf{xác định dương} (viết tắt \emph{xđd}; tiếng Anh \emph{symmetric positive definite}, SPD) nếu
+  \[
+  \bx^\top A\bx>0\qquad\text{với mọi }\bx\in\R^n,\ \bx\ne\bzero.
+  \]
+  \item $A$ \textbf{nửa xác định dương} nếu $\bx^\top A\bx\ge0$ với mọi $\bx$ (cho phép bằng 0 ở một số hướng khác $\bzero$).
+\end{itemize}
+Số $\bx^\top A\bx=\sum_{i,j}a_{ij}x_ix_j$ gọi là \textbf{dạng toàn phương} của $A$ tại $\bx$.
+\end{dinhnghia}
+
+\begin{luuy}
+Trong môn này ``xác định dương'' luôn đi kèm ``đối xứng''. Lý do: phần phản xứng của ma trận không đóng góp gì vào $\bx^\top A\bx$ (thử với $\begin{bmatrix}0&1\\-1&0\end{bmatrix}$: $\bx^\top A\bx = xy-yx=0$), nên chỉ phần đối xứng mới quan trọng. Ở mục này, khi viết ``$A$ xđd'' ta luôn hiểu $A$ đối xứng.
+\end{luuy}
+
+\begin{phanvidu}[title={``Mọi phần tử dương'' \emph{không} có nghĩa là xác định dương}]
+$B=\begin{bmatrix}1&2\\2&1\end{bmatrix}$ có mọi phần tử dương nhưng $\bx=(1,-1)^\top$ cho $\bx^\top B\bx=-2<0$. Ngược lại, $\begin{bmatrix}2&-1\\-1&2\end{bmatrix}$ có phần tử âm nhưng xđd vì $2x^2-2xy+2y^2=x^2+y^2+(x-y)^2>0$. Xác định dương là tính chất của \emph{cả ma trận}, không đọc được từ dấu từng phần tử.
+\end{phanvidu}
+
+\subsection{Bốn cách nhận biết}
+\sach{HJ 7.2}{457--460}
+
+Kiểm tra trực tiếp ``với mọi $\bx$'' là không làm được trên máy. Ta cần dấu hiệu tính được.
+
+\begin{tinhchat}[title={Các dấu hiệu nhận biết $A$ đối xứng xác định dương}]
+Với $A\in\R^{n\times n}$ đối xứng, các điều sau \textbf{tương đương}:
+\begin{enumerate}
+  \item[(a)] $\bx^\top A\bx>0$ với mọi $\bx\ne\bzero$ (định nghĩa).
+  \item[(b)] \textbf{Mọi trị riêng của $A$ đều dương.} (Trị riêng được dạy ở bài 07; bài 07 sẽ chứng minh (a)$\Leftrightarrow$(b). Ở đây chỉ cần biết \code{eig(A)} cho ra các số này.)
+  \item[(c)] \textbf{Khử Gauss không chọn trụ chạy được đến cuối và mọi trụ đều dương.}
+  \item[(d)] \textbf{Tiêu chuẩn Sylvester}: mọi định thức con chính góc trên trái đều dương:
+  \[
+  \det A_{1:1,1:1}>0,\quad \det A_{1:2,1:2}>0,\quad\dots,\quad \det A>0 .
+  \]
+  \item[(e)] Có phân rã Cholesky $A=LL^\top$ với $L$ tam giác dưới, đường chéo dương (mục 3).
+\end{enumerate}
+\textbf{Điều kiện cần} (dùng để loại nhanh): nếu $A$ xđd thì mọi $a_{ii}>0$ (lấy $\bx=\be_i$: $\be_i^\top A\be_i=a_{ii}$) và $a_{ij}^2<a_{ii}a_{jj}$ (xét ma trận con $2\times2$ hàng/cột $i,j$).
+\end{tinhchat}
+
+\begin{vidu}[title={Kiểm tra $A=\begin{bmatrix}4&2&-2\\2&10&2\\-2&2&6\end{bmatrix}$ bằng ba cách}]
+\textbf{Cách (c) --- trụ của khử Gauss.} Bước 1: trụ $4$. Lấy hàng 2 trừ $\tfrac24=\tfrac12$ hàng 1, hàng 3 trừ $\tfrac{-2}{4}=-\tfrac12$ hàng 1:
+\[
+\begin{bmatrix}4&2&-2\\0&10-1&2+1\\0&2+1&6-1\end{bmatrix}=\begin{bmatrix}4&2&-2\\0&9&3\\0&3&5\end{bmatrix}.
+\]
+Bước 2: trụ $9$. Hàng 3 trừ $\tfrac39=\tfrac13$ hàng 2: phần tử $(3,3)$ thành $5-\tfrac13\cdot3=4$. Ba trụ $4,9,4$ đều dương $\Rightarrow$ xđd.
+
+Để ý: phần còn lại sau bước 1, $\begin{bmatrix}9&3\\3&5\end{bmatrix}$, \emph{vẫn đối xứng}. Đây là chìa khoá của mục 3.
+
+\textbf{Cách (d) --- Sylvester.} $\det[4]=4$; $\det\begin{bmatrix}4&2\\2&10\end{bmatrix}=40-4=36$; $\det A = 4\cdot9\cdot4=144$ (tích các trụ). Cả ba dương. Để ý $4=4$, $36=4\cdot9$, $144=4\cdot9\cdot4$: định thức con thứ $k$ đúng bằng tích $k$ trụ đầu --- đó là lý do (c) và (d) tương đương.
+
+\textbf{Cách (b) --- trị riêng (bằng máy):}
+\begin{lstlisting}
+A = [4 2 -2; 2 10 2; -2 2 6];
+[LL, UU] = lu(A);  diag(UU)'                     % các trụ
+[det(A(1,1)), det(A(1:2,1:2)), det(A)]           % định thức con chính
+eig(A)'                                          % trị riêng
+\end{lstlisting}
+\begin{ketqua}
+ans =
+   4   9   4
+ans =
+     4    36   144
+ans =
+    1.8277    7.1440   11.0283
+\end{ketqua}
+\end{vidu}
+
+\begin{luuy}[title={Trên máy, cách nào tốt?}]
+\begin{itemize}
+  \item Tiêu chuẩn Sylvester rất tiện khi làm tay với $2\times2$, $3\times3$, nhưng \textbf{không dùng trên máy}: tính $n$ định thức vừa tốn vừa dễ tràn số/mất chính xác (bài 04 đã giải thích vì sao không dùng định thức để kiểm tra suy biến).
+  \item \code{eig} đúng nhưng đắt (vài lần chi phí Cholesky).
+  \item Cách rẻ và chuẩn nhất là \textbf{thử phân rã Cholesky}: thành công $\Leftrightarrow$ xđd (mục 3.5).
+\end{itemize}
+\end{luuy}
+
+\subsection{Ma trận Gram $X^\top X$ và Ridge $X^\top X+\alpha I$}
+\sach{HJ 7.2.10}{460}
+
+Đây là kết quả quan trọng nhất của mục 2 đối với khoa học dữ liệu.
+
+\begin{dinhly}[title={Gram và Ridge}]
+Cho $X\in\R^{m\times n}$ (ma trận dữ liệu: $m$ quan sát, $n$ đặc trưng) và $\alpha>0$.
+\begin{enumerate}
+  \item $X^\top X$ luôn đối xứng nửa xác định dương.
+  \item $X^\top X$ xác định dương $\iff$ các cột của $X$ độc lập tuyến tính (không có đa cộng tuyến hoàn hảo).
+  \item $X^\top X+\alpha I$ \textbf{luôn} xác định dương, dù $X$ có đa cộng tuyến hay không.
+\end{enumerate}
+\end{dinhly}
+
+\noindent\textbf{Vì sao đúng.} Đối xứng: $(X^\top X)^\top=X^\top(X^\top)^\top=X^\top X$. Với mọi $\bx$:
+\[
+\bx^\top(X^\top X)\bx=(X\bx)^\top(X\bx)=\|X\bx\|^2\ \ge 0,
+\]
+nên nửa xđd (ý 1). Dấu bằng xảy ra $\iff X\bx=\bzero$. Nếu cột độc lập thì $X\bx=\bzero$ chỉ khi $\bx=\bzero$, nên $\|X\bx\|^2>0$ với mọi $\bx\ne\bzero$ (ý 2; chiều ngược lại: nếu cột phụ thuộc thì có $\bx\ne\bzero$ với $X\bx=\bzero$, khi đó $\bx^\top X^\top X\bx=0$). Cuối cùng
+\[
+\bx^\top(X^\top X+\alpha I)\bx=\|X\bx\|^2+\alpha\|\bx\|^2\ \ge\ \alpha\|\bx\|^2>0\quad(\bx\ne\bzero),
+\]
+nên ý 3 đúng. \hfill$\square$
+
+\begin{vidu}[title={Đặc trưng trùng lặp: diện tích theo m$^2$ và theo feet$^2$}]
+Một bảng giá nhà vô tình có hai cột: diện tích (m$^2$) và diện tích (feet$^2$) $=10.764\times$ m$^2$. Hai cột tỉ lệ $\Rightarrow$ phụ thuộc tuyến tính (đa cộng tuyến hoàn hảo, bài 02).
+\begin{lstlisting}
+dt = [50; 70; 80; 100; 120];
+X = [dt, 10.764*dt];
+G = X'*X
+[R, p] = chol(G)          % p > 0 nghĩa là chol thất bại
+eig(G)'
+[R, p] = chol(G + 0.1*eye(2));  p
+\end{lstlisting}
+\begin{ketqua}
+G =
+   3.8200e+04   4.1118e+05
+   4.1118e+05   4.4260e+06
+R = 195.45
+p = 2
+ans =
+            0   4.4642e+06
+p = 0
+\end{ketqua}
+$X^\top X$ có trị riêng $0$ (chỉ nửa xđd) và \code{chol} báo thất bại ở cột 2. Thêm $0.1I$ (Ridge với $\alpha=0.1$) là đủ để \code{chol} thành công ($p=0$).
+\end{vidu}
+
+\begin{ungdung}[title={Vì sao Ridge ``luôn chạy được''}]
+\code{LinearRegression} trên dữ liệu đa cộng tuyến cho hệ số vô lý (bài 01, bài 03). \code{Ridge} thì không bao giờ ``vỡ'': định lý trên bảo đảm hệ $(X^\top X+\alpha I)\bw=X^\top\by$ luôn có nghiệm duy nhất, ma trận luôn xđd --- nên scikit-learn dùng được thuật toán nhanh nhất cho loại ma trận này, \textbf{Cholesky}. Đó là \code{Ridge(solver='cholesky')}, và cũng là lựa chọn mặc định khi dữ liệu đặc, vừa bộ nhớ.
+\end{ungdung}
+
+% =====================================================================
+\section{Phân rã Cholesky $A=LL^\top$}
+\sach{GVL 4.2.3--4.2.6}{187--189} \sach{HJ Cor.\ 7.2.9}{460} \sachmuc{Wendland ch.3}
+
+\subsection{Ý tưởng: ``căn bậc hai'' của ma trận}
+
+Số dương $a$ có căn bậc hai: $a=\ell\cdot\ell$. Ma trận xđd cũng có một kiểu căn bậc hai:
+\[
+A=LL^\top,\qquad L \text{ tam giác dưới, đường chéo dương.}
+\]
+So với LU ở bài 04 ($A=LU$, phải tìm cả $L$ lẫn $U$), ở đây $U$ chính là $L^\top$: \textbf{chỉ cần tìm một nửa}. Vì $A$ đối xứng nên ta cũng chỉ cần \emph{đọc} một nửa của $A$.
+
+\subsection{Làm tay $2\times2$ rồi $3\times3$}
+
+\paragraph{$2\times2$.} Tìm $L$ cho $A=\begin{bmatrix}4&2\\2&10\end{bmatrix}$. Viết $L=\begin{bmatrix}\ell_{11}&0\\\ell_{21}&\ell_{22}\end{bmatrix}$ và nhân ra:
+\[
+LL^\top=\begin{bmatrix}\ell_{11}^2&\ell_{11}\ell_{21}\\ \ell_{21}\ell_{11}&\ell_{21}^2+\ell_{22}^2\end{bmatrix}
+=\begin{bmatrix}4&2\\2&10\end{bmatrix}.
+\]
+So từng phần tử, theo thứ tự mỗi phương trình chỉ có \emph{một} ẩn mới:
+\[
+\ell_{11}^2=4\Rightarrow\ell_{11}=2;\qquad
+\ell_{21}\cdot2=2\Rightarrow\ell_{21}=1;\qquad
+1+\ell_{22}^2=10\Rightarrow\ell_{22}=3.
+\]
+
+\paragraph{$3\times3$.} Bây giờ $A=\begin{bmatrix}4&2&-2\\2&10&2\\-2&2&6\end{bmatrix}$ (ma trận ở mục 2.3). Nhân $LL^\top$ với $L$ tam giác dưới $3\times3$; phần tử $(i,j)$ của $LL^\top$ là tích vô hướng \emph{hàng $i$} với \emph{hàng $j$} của $L$. Đi theo từng cột của $L$:
+
+\begin{center}
+\begin{tabular}{@{}p{0.12\linewidth}p{0.42\linewidth}p{0.36\linewidth}@{}}
+\toprule
+Phần tử & Phương trình & Kết quả\\
+\midrule
+$(1,1)$ & $\ell_{11}^2=4$ & $\ell_{11}=2$\\
+$(2,1)$ & $\ell_{21}\ell_{11}=2$ & $\ell_{21}=2/2=1$\\
+$(3,1)$ & $\ell_{31}\ell_{11}=-2$ & $\ell_{31}=-2/2=-1$\\
+\midrule
+$(2,2)$ & $\ell_{21}^2+\ell_{22}^2=10$ & $\ell_{22}=\sqrt{10-1}=3$\\
+$(3,2)$ & $\ell_{31}\ell_{21}+\ell_{32}\ell_{22}=2$ & $\ell_{32}=(2-(-1)(1))/3=1$\\
+\midrule
+$(3,3)$ & $\ell_{31}^2+\ell_{32}^2+\ell_{33}^2=6$ & $\ell_{33}=\sqrt{6-1-1}=2$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Vậy
+\[
+L=\begin{bmatrix}2&0&0\\1&3&0\\-1&1&2\end{bmatrix},\qquad
+LL^\top=\begin{bmatrix}2&0&0\\1&3&0\\-1&1&2\end{bmatrix}\begin{bmatrix}2&1&-1\\0&3&1\\0&0&2\end{bmatrix}=\begin{bmatrix}4&2&-2\\2&10&2\\-2&2&6\end{bmatrix}.\ \checkmark
+\]
+
+\begin{ynghia}[title={Đường chéo của $L$ = căn của các trụ}]
+Mục 2.3 cho các trụ của khử Gauss là $4,9,4$; đường chéo của $L$ là $2,3,2=\sqrt4,\sqrt9,\sqrt4$. Không phải trùng hợp: Cholesky chính là khử Gauss (không chọn trụ) được ``chia đều'' sang hai phía. Nếu $A=L_0U$ là LU của bài 04 ($L_0$ có đường chéo 1) và $D=\diag(\text{các trụ})$ thì $U=DL_0^\top$ và
+\[
+A=L_0DL_0^\top=(L_0D^{1/2})(L_0D^{1/2})^\top,\qquad L=L_0D^{1/2}.
+\]
+Vì thế: \textbf{trụ dương $\Leftrightarrow$ lấy được căn $\Leftrightarrow$ Cholesky chạy được}.
+\end{ynghia}
+
+\paragraph{Giải hệ.} Giải $A\bx=\bb$ với $\bb=(4,14,6)^\top$. Thay $A=LL^\top$: $L(L^\top\bx)=\bb$. Đặt $\by=L^\top\bx$.
+
+\emph{Thế xuôi} $L\by=\bb$: $2y_1=4\Rightarrow y_1=2$; $y_1+3y_2=14\Rightarrow y_2=4$; $-y_1+y_2+2y_3=6\Rightarrow y_3=(6+2-4)/2=2$.
+
+\emph{Thế ngược} $L^\top\bx=\by$, tức $\begin{bmatrix}2&1&-1\\0&3&1\\0&0&2\end{bmatrix}\bx=\begin{bmatrix}2\\4\\2\end{bmatrix}$: $x_3=1$; $3x_2+1=4\Rightarrow x_2=1$; $2x_1+1-1=2\Rightarrow x_1=1$. Vậy $\bx=(1,1,1)^\top$.
+
+\subsection{Công thức tổng quát và thuật toán}
+
+Nhìn bảng ở trên, phần tử $(i,j)$ với $i\ge j$ cho phương trình $\sum_{k=1}^{j}\ell_{ik}\ell_{jk}=a_{ij}$. Tách số hạng $k=j$ ra:
+
+\begin{congthuc}[title={Cholesky theo cột, $j=1,2,\dots,n$}]
+\[
+\ell_{jj}=\sqrt{\,a_{jj}-\sum_{k=1}^{j-1}\ell_{jk}^2\,},\qquad
+\ell_{ij}=\frac{1}{\ell_{jj}}\Big(a_{ij}-\sum_{k=1}^{j-1}\ell_{ik}\ell_{jk}\Big),\quad i=j+1,\dots,n.
+\]
+Mọi đại lượng bên phải đã được tính ở các cột trước. Nếu số dưới dấu căn $\le0$ thì $A$ \textbf{không} xác định dương: dừng.
+\end{congthuc}
+
+\begin{phuongphap}[title={Giải $A\bx=\bb$ với $A$ xđd}]
+\begin{enumerate}
+  \item Phân rã $A=LL^\top$ \hfill($\approx n^3/3$ flop, làm một lần)
+  \item Thế xuôi $L\by=\bb$ \hfill($\approx n^2$ flop)
+  \item Thế ngược $L^\top\bx=\by$ \hfill($\approx n^2$ flop)
+\end{enumerate}
+Có nhiều vế phải $\bb_1,\bb_2,\dots$? Chỉ lặp lại bước 2--3 (giống LU, bài 04).
+\end{phuongphap}
+
+Hàm Octave (file \code{code/cholesky\_tay.m}):
+\lstinputlisting{code/cholesky_tay.m}
+
+và hàm giải hệ (file \code{code/giai\_cholesky.m}):
+\lstinputlisting{code/giai_cholesky.m}
+
+\begin{vidu}[title={Chạy thử và so với \code{chol} của Octave}]
+\begin{lstlisting}
+addpath('code');
+A = [4 2 -2; 2 10 2; -2 2 6];
+L = cholesky_tay(A)
+L*L' - A
+R = chol(A)              % Octave trả về R = L' (tam giác TRÊN), A = R'*R
+x = giai_cholesky(A, [4; 14; 6])
+\end{lstlisting}
+\begin{ketqua}
+L =
+   2   0   0
+   1   3   0
+  -1   1   2
+ans =
+   0   0   0
+   0   0   0
+   0   0   0
+R =
+   2   1  -1
+   0   3   1
+   0   0   2
+x =
+   1
+   1
+   1
+\end{ketqua}
+\end{vidu}
+
+\begin{luuy}[title={Octave trả về tam giác \emph{trên}, NumPy trả về tam giác \emph{dưới}}]
+\code{R = chol(A)} trong Octave/MATLAB cho $R$ tam giác trên với $A=R^\top R$ (tức $R=L^\top$). Muốn $L$: \code{chol(A,'lower')} hoặc \code{chol(A)'}. Trong NumPy, \code{np.linalg.cholesky(A)} trả về $L$ tam giác \emph{dưới}. Hai quy ước khác nhau --- nhầm là giải sai hệ mà không có thông báo lỗi nào.
+\end{luuy}
+
+\subsection{Chi phí: vì sao chỉ $n^3/3$}
+
+Ở cột $j$: tính $\ell_{jj}$ cần một tích vô hướng độ dài $j-1$ ($\approx 2j$ flop), mỗi $\ell_{ij}$ ($i>j$) cũng vậy; có $n-j$ phần tử như thế. Tổng cộng
+\[
+\sum_{j=1}^{n}2j(n-j)\;\approx\;2\Big(n\cdot\frac{n^2}{2}-\frac{n^3}{3}\Big)=\frac{n^3}{3}\ \text{flop},
+\]
+(dùng $\sum j\approx n^2/2$, $\sum j^2\approx n^3/3$) cộng thêm $n$ phép khai căn. So với LU: $\tfrac23n^3$. \textbf{Cholesky rẻ bằng một nửa LU} và chỉ cần lưu một nửa ma trận. Thí nghiệm 1 ở mục 1 cho thấy trong thực tế còn nhanh hơn thế (khoảng 3 lần), vì Cholesky không phải tìm và đổi chỗ hàng trụ.
+
+\begin{luuy}[title={Đếm flop $\ne$ đo thời gian}]
+Trên máy soạn tài liệu, Octave chạy với thư viện BLAS tham chiếu (chậm, không song song), và \code{chol} với \code{lu} cho $n=2000$ mất xấp xỉ nhau (khoảng 1.3 giây). Thời gian thật phụ thuộc thư viện BLAS, số nhân CPU, cách truy cập bộ nhớ. Số flop là thước đo \emph{lý tưởng} giúp so sánh thuật toán; muốn biết thời gian thì phải đo trên máy của bạn.
+\end{luuy}
+
+\subsection{Tồn tại, ổn định, và vì sao không cần chọn trụ}
+
+\begin{dinhly}[title={Cholesky \sachtd{GVL Thm 4.2.7}{187}}]
+$A\in\R^{n\times n}$ đối xứng xác định dương $\iff$ tồn tại \textbf{duy nhất} $L$ tam giác dưới với đường chéo dương sao cho $A=LL^\top$.
+\end{dinhly}
+
+\begin{ynghia}[title={Đọc thêm: chứng minh (quy nạp theo $n$)}]
+\textbf{Chiều $\Leftarrow$.} Nếu $A=LL^\top$ với $L$ khả nghịch thì $\bx^\top A\bx=\|L^\top\bx\|^2>0$ khi $\bx\ne\bzero$.
+
+\textbf{Chiều $\Rightarrow$.} Viết $A=\begin{bmatrix}a_{11}&\bv^\top\\\bv&B\end{bmatrix}$ với $\bv\in\R^{n-1}$, $B\in\R^{(n-1)\times(n-1)}$. Vì $A$ xđd nên $a_{11}=\be_1^\top A\be_1>0$. Đặt $\ell_{11}=\sqrt{a_{11}}$ và
+\[
+A=\begin{bmatrix}\ell_{11}&\bzero^\top\\ \bv/\ell_{11}&I\end{bmatrix}
+\begin{bmatrix}1&\bzero^\top\\ \bzero&S\end{bmatrix}
+\begin{bmatrix}\ell_{11}&\bv^\top/\ell_{11}\\ \bzero&I\end{bmatrix},\qquad
+S=B-\frac{\bv\bv^\top}{a_{11}}.
+\]
+($S$ là phần còn lại sau một bước khử Gauss --- trong ví dụ là $\begin{bmatrix}9&3\\3&5\end{bmatrix}$.) $S$ đối xứng. $S$ cũng xđd: với $\bz\ne\bzero$ bất kỳ, chọn $\bx=\begin{bmatrix}-\bv^\top\bz/a_{11}\\\bz\end{bmatrix}\ne\bzero$, nhân ra được $\bx^\top A\bx=\bz^\top S\bz$, mà vế trái $>0$. Theo giả thiết quy nạp $S=L_SL_S^\top$, ghép lại được $L$. Duy nhất: ở mỗi bước, công thức ở mục 3.3 xác định $\ell_{ij}$ một cách duy nhất khi yêu cầu $\ell_{jj}>0$.
+\end{ynghia}
+
+\begin{tinhchat}[title={Vì sao Cholesky không cần chọn trụ}]
+Từ $a_{ii}=\ell_{i1}^2+\ell_{i2}^2+\dots+\ell_{ii}^2$ suy ra
+\[
+|\ell_{ij}|\le\sqrt{a_{ii}}\qquad\text{với mọi } j\le i.
+\]
+Các phần tử của $L$ \textbf{không bao giờ lớn hơn căn của phần tử đường chéo của $A$}. Ở bài 04, chọn trụ có mục đích ngăn các số trung gian ``phình to'' (tăng trưởng phần tử). Với ma trận xđd, sự phình to đó \emph{tự động không xảy ra}, nên Cholesky không chọn trụ vẫn ổn định lùi \sach{GVL 4.2.6}{188}.
+\end{tinhchat}
+
+\subsection{\code{chol} báo lỗi = phép thử xác định dương}
+
+Vì Cholesky thành công $\iff$ xđd, cách rẻ nhất để \emph{kiểm tra} một ma trận đối xứng có xđd hay không là \textbf{thử phân rã}:
+
+\begin{lstlisting}
+B = [1 2; 2 1];
+[R, p] = chol(B)           % dạng hai đầu ra: không báo lỗi, trả về p
+try
+  cholesky_tay(B)
+catch e
+  disp(e.message)
+end
+\end{lstlisting}
+\begin{ketqua}
+R = 1
+p = 2
+cholesky_tay: A khong xac dinh duong (buoc 2, so duoi can = -3)
+\end{ketqua}
+\code{p = 0} nghĩa là thành công; \code{p = k > 0} nghĩa là thất bại ở cột $k$ (ở đây: $1-2^2=-3<0$ dưới dấu căn). Trong Python:
+\begin{pycode}
+import numpy as np
+def la_xdd(A):
+    try:
+        np.linalg.cholesky(A); return True
+    except np.linalg.LinAlgError:
+        return False
+\end{pycode}
+
+\begin{luuy}[title={Xác định dương ``về lý thuyết'' nhưng \code{chol} vẫn báo lỗi}]
+Ma trận Hilbert $H_{ij}=1/(i+j-1)$ xđd với mọi $n$, nhưng trị riêng nhỏ nhất của nó với $n=13$ cỡ $10^{-18}$, nhỏ hơn sai số làm tròn (bài 03). Trên máy, nó không còn phân biệt được với ma trận suy biến, và \code{chol(hilb(13))} thất bại (bài tập C2). Tương tự $X^\top X$ với đa cộng tuyến \emph{gần} hoàn hảo. Cách chữa trong thực hành: thêm một chút $\alpha I$ (Ridge, ``jitter'' trong Gaussian process).
+\end{luuy}
+
+\subsection{Ứng dụng KHDL: tự viết \code{Ridge(solver='cholesky')}}
+
+Ridge cực tiểu $\|\by-w_0-X\bw\|^2+\alpha\|\bw\|^2$. Hệ số chặn $w_0$ \emph{không} bị phạt, nên scikit-learn làm ba bước: trung tâm hoá $X,\by$ (trừ trung bình cột), giải $(X_c^\top X_c+\alpha I)\bw=X_c^\top\by_c$ bằng Cholesky, rồi $w_0=\bar y-\bar\bx^\top\bw$. (Vì sao trung tâm hoá lại tách được $w_0$: bài 06, mục ``Vì sao trung tâm hoá tách được hệ số chặn''.) Hàm \code{code/ridge\_cholesky.m}:
+\lstinputlisting{code/ridge_cholesky.m}
+
+Chạy trên dữ liệu \code{load\_diabetes} (442 bệnh nhân, 10 đặc trưng), đồng thời xuất ra file \code{code/diabetes.csv} để dùng trong Octave (bài 06 dùng lại đúng file này). Python, chạy trong thư mục bài:
+\begin{pycode}
+import numpy as np
+import scipy.linalg as sl
+from sklearn.datasets import load_diabetes
+from sklearn.linear_model import Ridge
+
+X, y = load_diabetes(return_X_y=True)          # 442 bệnh nhân, 10 đặc trưng
+np.savetxt("code/diabetes.csv", np.column_stack([X, y]), delimiter=",")
+alpha = 1.0
+# --- tự làm: trung tâm hoá, rồi Cholesky
+mx, my = X.mean(axis=0), y.mean()
+Xc, yc = X - mx, y - my
+A = Xc.T @ Xc + alpha * np.eye(X.shape[1])     # 10 x 10, xác định dương
+L = np.linalg.cholesky(A)                      # A = L L^T, L tam giác dưới
+z = sl.solve_triangular(L, Xc.T @ yc, lower=True)      # thế xuôi
+w = sl.solve_triangular(L.T, z, lower=False)           # thế ngược
+w0 = my - mx @ w
+# --- sklearn
+m = Ridge(alpha=alpha, solver="cholesky").fit(X, y)
+print("w tự làm  :", np.round(w[:4], 4))
+print("w sklearn :", np.round(m.coef_[:4], 4))
+print(f"chênh lệch lớn nhất: {np.abs(w - m.coef_).max():.1e},  "
+      f"hệ số chặn: {w0:.4f} vs {m.intercept_:.4f}")
+\end{pycode}
+\begin{ketqua}
+w tự làm  : [ 29.4661 -83.1543 306.3527 201.6277]
+w sklearn : [ 29.4661 -83.1543 306.3527 201.6277]
+chênh lệch lớn nhất: 1.1e-13,  hệ số chặn: 152.1335 vs 152.1335
+\end{ketqua}
+Và trong Octave, với hàm vừa viết:
+\begin{lstlisting}
+D = csvread('code/diabetes.csv');  X = D(:,1:10);  y = D(:,11);
+[w, w0] = ridge_cholesky(X, y, 1.0);  w(1:4)', w0
+Xc = X - mean(X);
+printf('cond(XtX)=%.1f  cond(XtX+I)=%.1f\n', cond(Xc'*Xc), cond(Xc'*Xc+eye(10)))
+\end{lstlisting}
+\begin{ketqua}
+ans =
+    29.466   -83.154   306.353   201.628
+w0 = 152.13
+cond(XtX)=470.1  cond(XtX+I)=5.0
+\end{ketqua}
+Trùng với scikit-learn. Dòng cuối nhắc lại bài 03: thêm $\alpha I$ kéo số điều kiện từ 470 xuống 5.
+
+\begin{ungdung}[title={Cholesky ở khắp nơi trong KHDL}]
+\begin{itemize}
+  \item \textbf{Ridge, kernel ridge, Gaussian process (GP).} GP/kernel ridge giải $(K+\sigma^2I)\mathbf a=\by$ với $K$ là ma trận nhân (kernel) --- xđd. \code{GaussianProcessRegressor} của scikit-learn gọi \code{cholesky} ngay trong \code{fit}; còn $\log\det(K+\sigma^2I)$ trong hàm hợp lý được tính rẻ bằng $2\sum_i\log\ell_{ii}$ (bài tập C6).
+  \item \textbf{Lấy mẫu phân phối chuẩn nhiều chiều.} Muốn sinh vector ngẫu nhiên có ma trận hiệp phương sai $\Sigma$ (xđd): lấy $\bz$ gồm các số chuẩn độc lập, đặt $\bx=L\bz$ với $\Sigma=LL^\top$. Khi đó $\mathrm{Cov}(\bx)=L\,\mathrm{Cov}(\bz)\,L^\top=LIL^\top=\Sigma$.
+  \item \textbf{Lọc Kalman} (theo dõi vị trí GPS, dự báo chuỗi thời gian): mỗi bước cập nhật giải một hệ với ma trận hiệp phương sai xđd; các bản cài đặt ổn định (``square-root Kalman filter'') lưu và cập nhật trực tiếp thừa số Cholesky.
+  \item \textbf{Phương pháp Newton / tối ưu bậc hai}: ma trận Hessian xđd tại đáy; thử Cholesky để biết đã ở ``vùng bát'' chưa.
+\end{itemize}
+\end{ungdung}
+
+\begin{vidu}[title={Lấy mẫu chuẩn nhiều chiều bằng Cholesky}]
+\begin{pycode}
+rng = np.random.default_rng(0)
+Sigma = np.array([[4.0, 2.0], [2.0, 3.0]])     # ma trận hiệp phương sai
+L = np.linalg.cholesky(Sigma)
+print("L =\n", L)
+Z = rng.standard_normal((2, 100_000))          # mẫu chuẩn độc lập
+Xs = L @ Z                                     # mẫu có hiệp phương sai Sigma
+print("hiệp phương sai mẫu =\n", np.round(np.cov(Xs), 3))
+\end{pycode}
+\begin{ketqua}
+L =
+ [[2.         0.        ]
+ [1.         1.41421356]]
+hiệp phương sai mẫu =
+ [[4.001 2.006]
+ [2.006 3.014]]
+\end{ketqua}
+\end{vidu}
+
+\begin{thuchanh}
+Kiểm tra bằng tay: với $L=\begin{bmatrix}2&0\\1&\sqrt2\end{bmatrix}$, tính $LL^\top$ và thấy bằng $\Sigma$. Sau đó trong Octave thử \code{chol([4 2; 2 1])} --- vì sao thất bại? (Gợi ý: định thức.)
+\end{thuchanh}
+
+% =====================================================================
+\section{Ma trận ba đường chéo và ma trận băng}
+\sach{GVL 4.3}{200} \sach{GVL 4.3.6}{204}
+
+\subsection{Tình huống 1: truyền nhiệt trên thanh kim loại}
+
+Một thanh kim loại dài 1, hai đầu giữ ở nhiệt độ $0$, được đốt nóng đều với cường độ $f(x)$. Nhiệt độ ổn định $u(x)$ thoả
+\[
+-u''(x)=f(x),\quad 0<x<1,\qquad u(0)=u(1)=0 .
+\]
+Máy tính không giải ``hàm'' được; ta chia đoạn $[0,1]$ thành $n+1$ khoảng bằng nhau, bước $h=\tfrac{1}{n+1}$, điểm lưới $x_i=ih$, và chỉ tìm $u_i\approx u(x_i)$. Đạo hàm cấp hai được xấp xỉ bằng sai phân (khai triển Taylor):
+\[
+u''(x_i)\approx\frac{u_{i-1}-2u_i+u_{i+1}}{h^2}.
+\]
+Thay vào phương trình tại mỗi điểm trong $x_1,\dots,x_n$:
+\[
+-u_{i-1}+2u_i-u_{i+1}=h^2f_i,\qquad i=1,\dots,n,\quad u_0=u_{n+1}=0 .
+\]
+Mỗi phương trình chỉ chứa \textbf{ba ẩn liền nhau}. Với $n=4$:
+\[
+\underbrace{\begin{bmatrix}2&-1&0&0\\-1&2&-1&0\\0&-1&2&-1\\0&0&-1&2\end{bmatrix}}_{T}
+\begin{bmatrix}u_1\\u_2\\u_3\\u_4\end{bmatrix}=h^2\begin{bmatrix}f_1\\f_2\\f_3\\f_4\end{bmatrix}.
+\]
+Ma trận $T=\mathrm{tridiag}(-1,2,-1)$ là \textbf{ba đường chéo} (tridiagonal): chỉ đường chéo chính và hai đường chéo sát bên khác 0. Nó còn đối xứng xác định dương (bài tập A4 của phụ lục buổi 1 đã chứng minh $\bx^\top T\bx=x_1^2+\sum(x_{i+1}-x_i)^2+x_n^2>0$). Đây là ví dụ thầy dùng ở buổi 1; muốn chính xác cần $n$ lớn --- hàng trăm nghìn, hàng triệu.
+
+\subsection{Tình huống 2 (KHDL): làm trơn chuỗi thời gian}
+
+Bạn có chuỗi đo $y_1,\dots,y_n$ (doanh số theo ngày, nhiệt độ cảm biến, chỉ số chứng khoán) bị nhiễu, và muốn một đường \emph{xu hướng} trơn $z_1,\dots,z_n$. Hai mong muốn mâu thuẫn: $z$ gần $y$, và $z$ ít ``giật''. Phương pháp \textbf{Whittaker} (khi dùng sai phân bậc hai, trong kinh tế lượng gọi là \textbf{bộ lọc Hodrick--Prescott}) cân bằng hai điều đó:
+\[
+\min_{\bz}\ \underbrace{\sum_{t}(y_t-z_t)^2}_{\text{bám dữ liệu}}+\lambda\underbrace{\sum_t(z_{t+1}-z_t)^2}_{\text{phạt độ giật}}
+\;=\;\|\by-\bz\|^2+\lambda\|D\bz\|^2,
+\]
+trong đó $D\in\R^{(n-1)\times n}$ là ma trận sai phân, $(D\bz)_t=z_{t+1}-z_t$, và $\lambda>0$ điều chỉnh độ trơn. Đạo hàm theo $\bz$ bằng 0 cho
+\[
+(I+\lambda D^\top D)\,\bz=\by .
+\]
+(Đây là dạng ``Ridge'' với ma trận phạt $D^\top D$ thay cho $I$; mục 2.4 cho thấy ma trận $I+\lambda D^\top D$ xđd.) Tính $D^\top D$ với $n=4$:
+\[
+D=\begin{bmatrix}-1&1&0&0\\0&-1&1&0\\0&0&-1&1\end{bmatrix},\qquad
+D^\top D=\begin{bmatrix}1&-1&0&0\\-1&2&-1&0\\0&-1&2&-1\\0&0&-1&1\end{bmatrix}
+\]
+--- lại ba đường chéo! Nếu phạt \emph{độ cong} $z_{t+1}-2z_t+z_{t-1}$ (sai phân bậc 2) thì $D^\top D$ có \textbf{năm} đường chéo:
+\begin{lstlisting}
+D = diff(speye(6), 2);  A6 = full(speye(6) + D'*D)
+\end{lstlisting}
+\begin{ketqua}
+A6 =
+   2  -2   1   0   0   0
+  -2   6  -4   1   0   0
+   1  -4   7  -4   1   0
+   0   1  -4   7  -4   1
+   0   0   1  -4   6  -2
+   0   0   0   1  -2   2
+\end{ketqua}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.32]
+  \foreach \k/\p/\name in {0/1/{Ba đường chéo ($p=1$)}, 14/2/{Năm đường chéo ($p=2$)}, 28/10/{Đầy (để so sánh)}} {
+    \begin{scope}[xshift=\k cm]
+      \foreach \i in {1,...,10} { \foreach \j in {1,...,10} {
+        \pgfmathtruncatemacro{\ok}{abs(\i-\j)<=\p ? 1 : 0}
+        \ifnum\ok=1 \fill[blue!55] (\j-1,-\i) rectangle (\j,-\i+1); \fi
+      } }
+      \draw[step=1, gray!40] (0,-10) grid (10,0);
+      \draw (0,-10) rectangle (10,0);
+      \node[below] at (5,-10.3) {\small \name};
+    \end{scope}
+  }
+\end{tikzpicture}
+\end{center}
+
+\begin{dinhnghia}[title={Ma trận băng}]
+$A$ có \textbf{độ rộng băng} $p$ nếu $a_{ij}=0$ khi $|i-j|>p$ (chỉ $p$ đường chéo trên và $p$ đường chéo dưới đường chéo chính được khác 0). $p=0$: đường chéo; $p=1$: ba đường chéo; $p=2$: năm đường chéo. Ma trận băng $n\times n$ chỉ có khoảng $(2p+1)n$ phần tử khác 0, thay vì $n^2$.
+\end{dinhnghia}
+
+\subsection{Thuật toán Thomas: khử Gauss cho ba đường chéo}
+
+\paragraph{Làm tay.} Giải $T\bu=\mathbf d$ với $T=\mathrm{tridiag}(-1,2,-1)$ cỡ $4$ và $\mathbf d=(1,0,0,1)^\top$ (về vật lý: hai đầu thanh giữ nhiệt độ $1$, không đốt nóng ở giữa --- nghiệm phải là $u\equiv1$).
+
+Khử Gauss bình thường, nhưng để ý: ở mỗi bước \textbf{chỉ có một hàng phía dưới cần khử} (các hàng khác đã có số 0 ở cột đó), và hàng đó chỉ thay đổi \textbf{một phần tử} trên đường chéo. Ta chuẩn hoá mỗi hàng về dạng $u_i+c'_iu_{i+1}=d'_i$:
+
+\begin{center}
+\begin{tabular}{@{}p{0.08\linewidth}p{0.48\linewidth}p{0.36\linewidth}@{}}
+\toprule
+Hàng & Thao tác & Kết quả\\
+\midrule
+1 & $2u_1-u_2=1$, chia 2 & $u_1-\tfrac12u_2=\tfrac12$\\
+2 & $-u_1+2u_2-u_3=0$; cộng hàng 1 mới: $\tfrac32u_2-u_3=\tfrac12$; chia $\tfrac32$ & $u_2-\tfrac23u_3=\tfrac13$\\
+3 & $-u_2+2u_3-u_4=0$; cộng hàng 2 mới: $\tfrac43u_3-u_4=\tfrac13$; chia $\tfrac43$ & $u_3-\tfrac34u_4=\tfrac14$\\
+4 & $-u_3+2u_4=1$; cộng hàng 3 mới: $\tfrac54u_4=\tfrac54$ & $u_4=1$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Thế ngược: $u_3=\tfrac14+\tfrac34\cdot1=1$, $u_2=\tfrac13+\tfrac23\cdot1=1$, $u_1=\tfrac12+\tfrac12\cdot1=1$. \checkmark
+
+\begin{phuongphap}[title={Thuật toán Thomas \sachtd{GVL Alg.\ 4.3.6}{205}}]
+Hệ $a_iu_{i-1}+b_iu_i+c_iu_{i+1}=d_i$ ($a_1=c_n=0$).
+
+\textbf{Khử xuôi:} $c'_1=c_1/b_1$, $d'_1=d_1/b_1$; với $i=2,\dots,n$:
+\[
+m_i=b_i-a_ic'_{i-1},\qquad c'_i=c_i/m_i,\qquad d'_i=(d_i-a_id'_{i-1})/m_i .
+\]
+\textbf{Thế ngược:} $u_n=d'_n$; với $i=n-1,\dots,1$: $u_i=d'_i-c'_iu_{i+1}$.
+
+\textbf{Chi phí:} khoảng $8n$ flop và 4 vector độ dài $n$ --- \textbf{tuyến tính theo $n$}. Không bao giờ tạo ma trận $n\times n$.
+\end{phuongphap}
+
+\lstinputlisting{code/thomas.m}
+
+\begin{luuy}[title={Khi nào Thomas an toàn mà không cần chọn trụ?}]
+Thomas là khử Gauss \emph{không chọn trụ}, nên có thể chia cho $m_i\approx0$. Nó an toàn khi ma trận \textbf{chéo trội ngặt} ($|b_i|>|a_i|+|c_i|$) hoặc \textbf{đối xứng xác định dương} (theo mục 3: trụ của ma trận xđd luôn dương). Cả hai ví dụ truyền nhiệt và Whittaker đều xđd. Với ma trận ba đường chéo tuỳ ý, dùng \code{\textbackslash} của Octave hoặc \code{scipy.linalg.solve\_banded} (có chọn trụ, vẫn $O(n)$).
+\end{luuy}
+
+\begin{vidu}[title={Truyền nhiệt với $f\equiv1$: nghiệm đúng $u(x)=x(1-x)/2$}]
+\begin{lstlisting}
+for n = [1e3, 1e4, 1e5]
+  h  = 1/(n+1);  xs = (1:n)' * h;          % các điểm lưới bên trong
+  e  = ones(n,1);
+  tic;
+  u  = thomas(-e, 2*e, -e, h^2 * e);       % -u'' = 1  =>  T u = h^2 * f
+  t  = toc;
+  printf("n = %6d   thomas: %.3f s   sai so max = %.1e\n", ...
+         n, t, max(abs(u - xs.*(1-xs)/2)));
+end
+\end{lstlisting}
+\begin{ketqua}
+n =   1000   thomas: 0.030 s   sai so max = 4.6e-14
+n =  10000   thomas: 0.260 s   sai so max = 1.5e-12
+n = 100000   thomas: 2.693 s   sai so max = 5.3e-11
+\end{ketqua}
+Hai quan sát:
+\begin{itemize}
+  \item \textbf{Thời gian tăng đúng 10 lần khi $n$ tăng 10 lần} --- dấu hiệu của $O(n)$. (LU đầy đủ sẽ tăng $1000$ lần.) Thời gian tuyệt đối lớn vì vòng \code{for} trong Octave được thông dịch từng lệnh; \code{T\textbackslash b} với ma trận thưa ở thí nghiệm 2 (mục 1) làm cùng việc bằng mã biên dịch, $n=10^6$ chỉ mất $0.036$ giây.
+  \item Với $f\equiv1$, sai phân cho nghiệm \emph{đúng} tại các điểm lưới (vì $u$ là đa thức bậc 2), nên sai số ở đây chỉ là sai số làm tròn. Nó tăng theo $n$ vì $\kappa(T)$ tăng như $n^2$ (bài 03: ``mất $\log_{10}\kappa$ chữ số'').
+\end{itemize}
+\end{vidu}
+
+Trong Python, dùng \code{scipy.linalg.solve\_banded}, chỉ lưu các đường chéo trong một mảng $3\times n$:
+\begin{pycode}
+n = 1_000_000
+h = 1 / (n + 1)
+ab = np.zeros((3, n))                 # lưu 3 đường chéo theo dạng "băng"
+ab[0, 1:] = -1; ab[1, :] = 2; ab[2, :-1] = -1
+t0 = time.perf_counter()
+u = sl.solve_banded((1, 1), ab, h**2 * np.ones(n))
+t = time.perf_counter() - t0
+xs = np.arange(1, n + 1) * h
+print(f"n = {n:,}: {t:.3f} s, sai số max = {np.abs(u - xs*(1-xs)/2).max():.1e}")
+\end{pycode}
+\begin{ketqua}
+n = 1,000,000: 0.029 s, sai số max = 8.2e-08
+\end{ketqua}
+
+\subsection{Làm trơn chuỗi thời gian trên máy}
+
+Hàm \code{code/lam\_tron\_whittaker.m} dựng $D$ thưa bằng \code{diff(speye(n), bac)} và để Octave tự giải:
+\lstinputlisting{code/lam_tron_whittaker.m}
+
+\begin{vidu}[title={Chuỗi 200 điểm: xu hướng + mùa vụ + nhiễu}]
+\begin{lstlisting}
+randn("seed", 1);
+n = 200;  t = (1:n)';
+xu_huong = 20 + 0.05*t + 3*sin(2*pi*t/80);   % "xu hướng thật" (không biết trước)
+y = xu_huong + 1.5*randn(n,1);              % dữ liệu đo có nhiễu
+% bậc 1: ma trận I + lambda*D'*D là ba đường chéo -> dùng thomas
+lam = 50;  e = ones(n,1);
+dchinh = 1 + 2*lam*e;  dchinh([1 n]) = 1 + lam;
+z1 = thomas(-lam*e, dchinh, -lam*e, y);
+z1b = lam_tron_whittaker(y, lam, 1);
+printf("bac 1: chenh lech thomas va A\\y = %.1e\n", norm(z1 - z1b, inf));
+for lam = [10, 1000, 100000]
+  z2 = lam_tron_whittaker(y, lam, 2);
+  printf("bac 2, lambda = %6d: sai lech TB so voi xu huong that = %.3f\n", ...
+         lam, sqrt(mean((z2 - xu_huong).^2)));
+end
+printf("du lieu tho: sai lech TB = %.3f\n", sqrt(mean((y - xu_huong).^2)));
+\end{lstlisting}
+\begin{ketqua}
+bac 1: chenh lech thomas va A\y = 1.8e-14
+bac 2, lambda =     10: sai lech TB so voi xu huong that = 0.790
+bac 2, lambda =   1000: sai lech TB so voi xu huong that = 0.528
+bac 2, lambda = 100000: sai lech TB so voi xu huong that = 1.507
+du lieu tho: sai lech TB = 1.541
+\end{ketqua}
+\begin{center}
+\includegraphics[width=\linewidth]{hinh/whittaker.png}
+\end{center}
+$\lambda$ nhỏ: đường trơn bám theo cả nhiễu. $\lambda$ quá lớn: đường trơn gần như thẳng, mất cả mùa vụ. $\lambda=1000$ cho sai lệch nhỏ nhất so với xu hướng thật. Chọn $\lambda$ chính là chọn siêu tham số --- trong thực tế làm bằng kiểm định chéo (cross-validation), giống chọn $\alpha$ của Ridge.
+\end{vidu}
+
+\begin{tinhchat}[title={Phân rã ma trận băng giữ nguyên băng \sachtd{GVL Thm 4.3.1}{200}}]
+Nếu $A$ có độ rộng băng $p$ và LU/Cholesky chạy được không cần đổi hàng, thì $L$ và $U$ (hoặc $L$ của Cholesky) cũng có độ rộng băng $p$. Chi phí Cholesky băng $\approx np^2$ flop \sach{GVL Alg.\ 4.3.5}{204}; với $p$ cố định là $O(n)$. Lý do: khử phần tử $(i,j)$ chỉ dùng hàng $j$, mà hàng $j$ có số 0 ngoài băng, nên không tạo số khác 0 mới ngoài băng.
+\end{tinhchat}
+
+% =====================================================================
+\section{Ma trận thưa}
+\sach{GVL 11.1}{622} \sachmuc{Wendland ch.6}
+
+\subsection{Câu hỏi thực tế: ma trận người dùng $\times$ sản phẩm}
+
+Một sàn thương mại điện tử có $100\,000$ người dùng và $20\,000$ sản phẩm. Mỗi người chỉ đánh giá trung bình 20 sản phẩm. Ma trận đánh giá $R\in\R^{100000\times20000}$ có $2$ triệu ô có số, $1.998$ tỉ ô trống (bằng 0). Ma trận như vậy gọi là \textbf{thưa} (sparse): phần lớn phần tử bằng 0. Ký hiệu $\nnz(A)$ (number of nonzeros) là số phần tử khác 0.
+
+\begin{pycode}
+import scipy.sparse as sp
+rng = np.random.default_rng(0)
+m, n = 100_000, 20_000                  # 100 nghìn người dùng, 20 nghìn sản phẩm
+R = sp.random_array((m, n), density=0.001, format="csr", rng=rng)
+bo_nho = R.data.nbytes + R.indices.nbytes + R.indptr.nbytes
+print(f"nnz = {R.nnz:,}")
+print(f"CSR: {bo_nho/1e6:.0f} MB    dạng đầy: {m*n*8/1e9:.0f} GB")
+\end{pycode}
+\begin{ketqua}
+nnz = 2,000,000
+CSR: 24 MB    dạng đầy: 16 GB
+\end{ketqua}
+Một máy tính xách tay không chứa nổi 16 GB, nhưng 24 MB thì không là gì. Ma trận thưa xuất hiện khắp nơi trong KHDL: \textbf{TF-IDF / bag-of-words} (mỗi văn bản chỉ chứa vài trăm trong hàng trăm nghìn từ), \textbf{one-hot encoding} của biến phân loại, \textbf{ma trận kề của đồ thị} (mạng xã hội, liên kết web --- bài 07), ma trận sai phân của mục 4.
+
+\subsection{Lưu trữ: COO và CSR}
+
+Xét ma trận đánh giá nhỏ: 4 người dùng, 5 sản phẩm, 6 lượt đánh giá.
+\[
+S=\begin{bmatrix}5&0&0&1&0\\0&0&3&0&0\\4&0&0&0&2\\0&1&0&0&0\end{bmatrix}.
+\]
+
+\paragraph{COO (coordinate --- toạ độ).} Lưu ba mảng cùng độ dài $\nnz$: chỉ số hàng, chỉ số cột, giá trị. Đơn giản, dễ \emph{tạo} (mỗi lượt đánh giá là một bộ ba), nhưng tìm ``hàng 3 có gì'' phải quét cả mảng.
+
+\paragraph{CSR (compressed sparse row --- nén theo hàng).} Sắp các phần tử theo hàng, rồi thay mảng chỉ số hàng bằng mảng \code{indptr} độ dài $m+1$: các phần tử của hàng $i$ nằm ở vị trí \code{indptr[i]} đến \code{indptr[i+1]-1} (đếm từ 0 như Python).
+
+\begin{center}
+\begin{tikzpicture}[cell/.style={draw, minimum width=0.75cm, minimum height=0.6cm, font=\small}, lab/.style={font=\small\ttfamily, anchor=east}]
+  % hàng 0..3 tô màu
+  \def\cols{{"red!15","blue!15","green!20","orange!25"}}
+  \node[lab] at (-0.2,0) {data};
+  \node[lab] at (-0.2,-0.9) {indices};
+  \node[lab] at (-0.2,-2.4) {indptr};
+  \foreach \v/\c/\r [count=\k from 0] in {5/0/0, 1/3/0, 3/2/1, 4/0/2, 2/4/2, 1/1/3} {
+    \pgfmathsetmacro{\col}{\cols[\r]}
+    \node[cell, fill=\col] at (0.4+0.8*\k,0) {\v};
+    \node[cell, fill=\col] at (0.4+0.8*\k,-0.9) {\c};
+    \node[font=\tiny, gray] at (0.4+0.8*\k,0.5) {\k};
+  }
+  \foreach \v [count=\k from 0] in {0,2,3,5,6} {
+    \node[cell] (p\k) at (0.4+0.8*\k,-2.4) {\v};
+  }
+  \draw[->, thick, red!60!black] (p0.north) to[bend left=10] (0.4,-1.25);
+  \draw[->, thick, blue!60!black] (p1.north) to[bend left=10] (2.0,-1.25);
+  \draw[->, thick, green!50!black] (p2.north) to[bend left=10] (2.8,-1.25);
+  \draw[->, thick, orange!70!black] (p3.north) to[bend left=10] (4.4,-1.25);
+  \node[font=\small, align=left, anchor=west] at (5.4,-1.3) {hàng 0: vị trí 0--1 (giá trị 5, 1 ở cột 0, 3)\\ hàng 1: vị trí 2 (giá trị 3 ở cột 2)\\ hàng 2: vị trí 3--4 (giá trị 4, 2 ở cột 0, 4)\\ hàng 3: vị trí 5 (giá trị 1 ở cột 1)};
+\end{tikzpicture}
+\end{center}
+
+\begin{pycode}
+hang = np.array([0, 0, 1, 2, 2, 3])     # Python đếm từ 0
+cot  = np.array([0, 3, 2, 0, 4, 1])
+gt   = np.array([5, 1, 3, 4, 2, 1.0])
+S = sp.csr_array(sp.coo_array((gt, (hang, cot)), shape=(4, 5)))
+print("data   :", S.data)
+print("indices:", S.indices)
+print("indptr :", S.indptr)
+print("S @ 1  :", S @ np.ones(5))
+\end{pycode}
+\begin{ketqua}
+data   : [5. 1. 3. 4. 2. 1.]
+indices: [0 3 2 0 4 1]
+indptr : [0 2 3 5 6]
+S @ 1  : [6. 3. 6. 1.]
+\end{ketqua}
+
+\begin{ynghia}[title={Vì sao CSR nhân ma trận--vector nhanh}]
+Tính $\by=S\bx$: với mỗi hàng $i$, chạy qua các vị trí $k$ từ \code{indptr[i]} đến \code{indptr[i+1]-1} và cộng \code{data[k]*x[indices[k]]}. Mỗi phần tử khác 0 được dùng đúng một lần: chi phí $2\,\nnz$ flop thay vì $2mn$. Với ma trận người dùng $\times$ sản phẩm ở trên, đó là $4\cdot10^6$ thay vì $4\cdot10^9$ --- nhanh gấp 1000 lần. Phép nhân ma trận--vector rẻ này là nền móng của các phương pháp lặp ở bài 09--10.
+
+\textbf{Bộ nhớ CSR}: $\nnz$ số thực (8 byte) $+\ \nnz$ chỉ số cột (4 byte) $+\ (m+1)$ con trỏ hàng $\approx 12\,\nnz$ byte. Với $\nnz=2\cdot10^6$: 24 MB, khớp kết quả trên.
+\end{ynghia}
+
+\paragraph{Octave lưu theo cột (CSC).} Octave/MATLAB dùng dạng ``nén theo cột'' (compressed sparse column) --- giống CSR nhưng vai trò hàng và cột đổi cho nhau. Ta không cần biết chi tiết, chỉ cần các lệnh:
+
+\begin{lstlisting}
+i = [1 1 2 3 3 4];          % chỉ số hàng (người dùng)
+j = [1 4 3 1 5 2];          % chỉ số cột (sản phẩm)
+v = [5 1 3 4 2 1];          % điểm đánh giá
+S = sparse(i, j, v, 4, 5)
+nnz(S)
+S * ones(5,1)
+\end{lstlisting}
+\begin{ketqua}
+S =
+Compressed Column Sparse (rows = 4, cols = 5, nnz = 6 [30%])
+  (1, 1) -> 5
+  (3, 1) -> 4
+  (4, 2) -> 1
+  (2, 3) -> 3
+  (1, 4) -> 1
+  (3, 5) -> 2
+ans = 6
+ans =
+   6
+   3
+   6
+   1
+\end{ketqua}
+Để ý Octave in các phần tử \emph{theo cột} (cột 1 trước: $(1,1)$, $(3,1)$; rồi cột 2\dots). Các lệnh hay dùng: \code{sparse(i,j,v,m,n)} (tạo từ dạng COO), \code{spdiags} (tạo ma trận băng từ các đường chéo), \code{speye(n)}, \code{nnz}, \code{full} (đổi sang đầy --- cẩn thận bộ nhớ), \code{spy(A)} (vẽ vị trí các số khác 0).
+
+\begin{vidu}[title={TF-IDF trong scikit-learn trả về ma trận thưa}]
+\begin{pycode}
+from sklearn.feature_extraction.text import TfidfVectorizer
+van_ban = ["giá nhà tăng mạnh ở trung tâm",
+           "nhà phố trung tâm giá cao",
+           "học máy dự đoán giá nhà",
+           "mô hình học máy cần dữ liệu sạch"]
+X = TfidfVectorizer().fit_transform(van_ban)
+print(type(X).__name__, X.shape, "nnz =", X.nnz,
+      f"-> tỉ lệ khác 0 = {X.nnz/(X.shape[0]*X.shape[1]):.0%}")
+\end{pycode}
+\begin{ketqua}
+csr_matrix (4, 18) nnz = 26 -> tỉ lệ khác 0 = 36%
+\end{ketqua}
+Chỉ 4 câu ngắn mà đã 64\% là số 0. Với một triệu văn bản và từ điển $10^5$ từ, tỉ lệ khác 0 thường dưới $0.1\%$. Đó là lý do \code{TfidfVectorizer} trả về \code{csr\_matrix} chứ không phải mảng NumPy, và vì sao \code{Ridge} có các solver riêng cho dữ liệu thưa (\code{'sparse\_cg'}, \code{'sag'}, \code{'lsqr'} --- bài 10).
+\end{vidu}
+
+\subsection{Điền đầy (fill-in): kẻ thù của phân rã thưa}
+
+Ma trận thưa thì nhân với vector rẻ. Nhưng \emph{phân rã} nó (LU, Cholesky) có giữ được thưa không? Không nhất thiết.
+
+\begin{vidu}[title={Ma trận ``mũi tên''}]
+Xét $A$ cỡ $6\times6$ với đường chéo bằng 6, hàng 1 và cột 1 toàn số 1 (trừ $a_{11}=6$). $A$ chỉ có 16 số khác 0. Ở bước Cholesky đầu tiên, phần còn lại là $S=B-\bv\bv^\top/a_{11}$ (mục 3.5), mà $\bv=(1,1,1,1,1)^\top$ nên $\bv\bv^\top$ là ma trận \emph{toàn số 1}: mọi số 0 trong $B$ bị ``điền đầy''. Đảo ngược thứ tự đánh số (đưa ``mũi tên'' xuống góc dưới phải) thì không có điền đầy nào.
+
+\begin{center}
+\begin{tikzpicture}[scale=0.33]
+  \foreach \k/\typ/\name in {0/1/{$A$ (mũi tên\\ lên trái)}, 9.5/2/{$L$:\\ điền đầy hết}, 21/3/{$A$\\ đánh số ngược}, 30.5/4/{$L$:\\ không điền đầy}} {
+    \begin{scope}[xshift=\k cm]
+      \foreach \i in {1,...,6} { \foreach \j in {1,...,6} {
+        \pgfmathtruncatemacro{\ok}{
+          (\typ==1 && (\i==1 || \j==1 || \i==\j)) ? 1 :
+          ((\typ==2 && \j<=\i && (\i==\j || \j==1)) ? 1 :
+          ((\typ==2 && \j<=\i) ? 2 :
+          ((\typ==3 && (\i==6 || \j==6 || \i==\j)) ? 1 :
+          ((\typ==4 && \j<=\i && (\i==\j || \i==6)) ? 1 : 0))))}
+        \ifnum\ok=1 \fill[blue!55] (\j-1,-\i) rectangle (\j,-\i+1); \fi
+        \ifnum\ok=2 \fill[red!55] (\j-1,-\i) rectangle (\j,-\i+1); \fi
+      } }
+      \draw[step=1, gray!40] (0,-6) grid (6,0);
+      \draw (0,-6) rectangle (6,0);
+      \node[below, align=center, text width=2.9cm] at (3,-6.2) {\small \name};
+    \end{scope}
+  }
+\end{tikzpicture}
+
+{\small Xanh: khác 0 có sẵn; đỏ: số khác 0 \emph{mới} sinh ra khi phân rã (fill-in).}
+\end{center}
+\begin{lstlisting}
+n = 6;
+A = n*eye(n);  A(1,:) = 1;  A(:,1) = 1;  A(1,1) = n;   % mũi tên chĩa lên trái
+B = A(n:-1:1, n:-1:1);                                  % đánh số ngược
+L1 = chol(A)';   L2 = chol(B)';
+printf("nnz(A) = %d,  nnz(L) mui ten len trai = %d,  nnz(L) danh so nguoc = %d\n", ...
+       nnz(A), nnz(abs(L1) > 1e-14), nnz(abs(L2) > 1e-14));
+\end{lstlisting}
+\begin{ketqua}
+nnz(A) = 16,  nnz(L) mui ten len trai = 21,  nnz(L) danh so nguoc = 11
+\end{ketqua}
+21 là \emph{toàn bộ} tam giác dưới $6\times6$. Cùng một hệ phương trình (chỉ đổi tên ẩn), nhưng một cách đánh số làm phân rã đầy, cách kia giữ thưa.
+\end{vidu}
+
+\begin{dinhnghia}[title={Điền đầy}]
+\textbf{Điền đầy} (fill-in) là các vị trí $A$ có số 0 nhưng thừa số $L$ (hoặc $U$) lại có số khác 0. Điền đầy làm tốn bộ nhớ và phép tính. Lượng điền đầy phụ thuộc mạnh vào \textbf{thứ tự} hàng/cột; với $A$ đối xứng ta hoán vị đối xứng $PAP^\top$ (đổi tên ẩn, giữ đối xứng xđd) rồi mới Cholesky.
+\end{dinhnghia}
+
+Tìm thứ tự tối ưu là bài toán rất khó (NP-khó), nhưng có các heuristic tốt: \textbf{RCM} (reverse Cuthill--McKee, gom số khác 0 về gần đường chéo $\Rightarrow$ băng hẹp) và \textbf{AMD} (approximate minimum degree, ở mỗi bước khử ẩn ``ít hàng xóm'' nhất) \sach{GVL 11.1.3--11.1.7}{624--629}. Ví dụ với ma trận lưới 2 chiều $30\times30$ (900 ẩn, mỗi ẩn nối với 4 hàng xóm; bài 09 sẽ gặp lại ma trận này):
+
+\begin{lstlisting}
+N = 30;  e = ones(N,1);
+T = spdiags([-e 2*e -e], -1:1, N, N);  I = speye(N);
+A = kron(I, T) + kron(T, I);           % ma trận lưới N x N, n = N^2 = 900
+printf("n = %d, nnz(A) = %d\n", size(A,1), nnz(A));
+R0 = chol(A);
+p1 = symrcm(A);  R1 = chol(A(p1,p1));
+p2 = symamd(A);  R2 = chol(A(p2,p2));
+printf("nnz(R): tu nhien = %d,  symrcm = %d,  symamd = %d\n", nnz(R0), nnz(R1), nnz(R2));
+\end{lstlisting}
+\begin{ketqua}
+n = 900, nnz(A) = 4380
+nnz(R): tu nhien = 27029,  symrcm = 19315,  symamd = 10042
+\end{ketqua}
+
+\begin{center}
+\includegraphics[width=\linewidth]{hinh/fill_in.png}
+\end{center}
+Đánh số tự nhiên: $L$ đầy kín cả dải băng rộng $N=30$ (27\,029 số). Đánh số AMD: chỉ 10\,042 số --- ít hơn gần 3 lần. (Tam giác đầy $900\times900$ có 405\,450 số.)
+
+\begin{ungdung}[title={Bạn không phải tự làm việc này}]
+Khi gọi \code{A\textbackslash b} với \code{A} thưa, Octave/MATLAB tự kiểm tra: ma trận băng? tam giác? đối xứng có đường chéo dương (thử Cholesky)? --- và tự chọn thứ tự đánh số giảm điền đầy (thư viện CHOLMOD/UMFPACK). Python: \code{scipy.sparse.linalg.spsolve}, \code{splu}; gói \code{scikit-sparse} có Cholesky thưa. Việc của bạn: \textbf{giữ ma trận ở dạng thưa} (đừng vô tình \code{full}/\code{.toarray()}), và biết rằng khi điền đầy quá lớn (lưới 3 chiều, đồ thị lớn) thì phân rã trực tiếp hết đường --- khi đó dùng \textbf{phương pháp lặp} chỉ cần nhân ma trận--vector (bài 09, 10).
+\end{ungdung}
+
+% =====================================================================
+\section{Tóm tắt: chọn thuật toán theo cấu trúc}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}p{0.27\linewidth}p{0.22\linewidth}p{0.17\linewidth}p{0.26\linewidth}@{}}
+\toprule
+\textbf{Ma trận} & \textbf{Thuật toán} & \textbf{Chi phí} & \textbf{Octave / Python}\\
+\midrule
+Vuông tuỳ ý & LU chọn trụ (bài 04) & $\tfrac23n^3$ & \code{A\textbackslash b}, \code{lu} / \code{solve}\\
+Đối xứng xác định dương & Cholesky & $\tfrac13n^3$ & \code{chol} / \code{cho\_factor}, \code{solve(assume\_a='pos')}\\
+Ba đường chéo & Thomas & $8n$ & \code{thomas.m}, \code{spdiags}+\code{\textbackslash} / \code{solve\_banded}\\
+Băng rộng $p$ & LU/Cholesky băng & $np^2$ & \code{\textbackslash} thưa / \code{solve\_banded}, \code{solveh\_banded}\\
+Thưa tổng quát & Phân rã thưa + sắp xếp lại & tuỳ điền đầy & \code{\textbackslash}, \code{symamd} / \code{spsolve}, \code{splu}\\
+Thưa, rất lớn & Phương pháp lặp & tuỳ $\kappa$ & bài 09, 10\\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+% =====================================================================
+\section*{Tổng kết}
+\addcontentsline{toc}{section}{Tổng kết}
+
+\begin{tongket}
+\begin{itemize}
+  \item $A$ đối xứng \textbf{xác định dương} $\iff\bx^\top A\bx>0$ với mọi $\bx\ne\bzero$: hàm bậc hai là một cái \textbf{bát} có đáy duy nhất. Nhận biết: trị riêng $>0$ (bài 07), trụ $>0$, định thức con chính $>0$, Cholesky chạy được.
+  \item $X^\top X$ nửa xđd; xđd $\iff$ cột độc lập; $X^\top X+\alpha I$ \textbf{luôn} xđd (lý do Ridge luôn giải được).
+  \item \textbf{Cholesky} $A=LL^\top$: tính theo cột, $\ell_{jj}=\sqrt{a_{jj}-\sum\ell_{jk}^2}$; chi phí $n^3/3$ (nửa LU); $|\ell_{ij}|\le\sqrt{a_{ii}}$ nên ổn định không cần chọn trụ. \code{chol} thất bại $\iff$ không xđd (trên máy: hoặc gần suy biến).
+  \item \textbf{Ba đường chéo}: thuật toán Thomas $O(n)$; ma trận băng độ rộng $p$: $O(np^2)$, thừa số giữ nguyên băng. Ví dụ: truyền nhiệt 1D, làm trơn Whittaker/Hodrick--Prescott $(I+\lambda D^\top D)\bz=\by$.
+  \item \textbf{Thưa}: lưu COO (dễ tạo), CSR/CSC (nhân nhanh, $\approx12\,\nnz$ byte); nhân ma trận--vector $O(\nnz)$. Phân rã có thể \textbf{điền đầy}; sắp xếp lại (RCM, AMD) giảm điền đầy; Octave \code{\textbackslash} tự lo.
+  \item KHDL: \code{Ridge(solver='cholesky')}, Gaussian process/kernel ridge, lấy mẫu chuẩn nhiều chiều, Kalman; TF-IDF, one-hot, người dùng$\times$sản phẩm đều thưa.
+\end{itemize}
+\end{tongket}
+
+\begin{tukiemtra}
+\begin{enumerate}
+  \item Viết dạng toàn phương của $\begin{bmatrix}3&1\\1&3\end{bmatrix}$ và viết nó thành tổng các bình phương. Ma trận có xđd không?
+  \item Vì sao ``mọi phần tử dương'' không suy ra ``xác định dương''? Cho phản ví dụ.
+  \item Chứng minh trong ba dòng: $X^\top X+\alpha I$ xđd với mọi $X$ và $\alpha>0$.
+  \item Đường chéo của $L$ trong Cholesky liên hệ thế nào với các trụ của khử Gauss?
+  \item Vì sao Cholesky không cần chọn trụ, còn LU thì cần?
+  \item Octave \code{chol(A)} và NumPy \code{cholesky(A)} khác nhau ở điểm nào? Hậu quả nếu nhầm?
+  \item Làm sao kiểm tra một ma trận đối xứng $1000\times1000$ có xđd không, rẻ nhất?
+  \item Chi phí thuật toán Thomas là bao nhiêu? Vì sao nó không tạo ra số khác 0 mới?
+  \item Trong làm trơn Whittaker, $\lambda\to0$ và $\lambda\to\infty$ cho kết quả gì?
+  \item Mảng \code{indptr} trong CSR dùng để làm gì? Hàng $i$ có bao nhiêu phần tử khác 0?
+  \item Điền đầy là gì? Vì sao ma trận mũi tên chĩa lên trái bị điền đầy hết?
+  \item \textbf{Giải thích cho bạn cùng lớp bằng lời} (không công thức): vì sao \code{Ridge(solver='cholesky')} nhanh hơn và an toàn hơn việc giải phương trình chuẩn của hồi quy thường bằng LU.
+\end{enumerate}
+\end{tukiemtra}
+
+\section*{Thuật ngữ Việt--Anh}
+\addcontentsline{toc}{section}{Thuật ngữ Việt--Anh}
+\begin{center}
+{\small
+\begin{tabular}{@{}p{0.44\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Tiếng Việt} & \textbf{Tiếng Anh}\\
+\midrule
+(đối xứng) xác định dương & (symmetric) positive definite, SPD\\
+nửa xác định dương & positive semidefinite\\
+dạng toàn phương & quadratic form\\
+định thức con chính (góc trên trái) & leading principal minor\\
+tiêu chuẩn Sylvester & Sylvester's criterion\\
+phân rã Cholesky & Cholesky factorization/decomposition\\
+ma trận Gram & Gram matrix\\
+ma trận ba đường chéo & tridiagonal matrix\\
+ma trận băng, độ rộng băng & band matrix, bandwidth\\
+thuật toán Thomas & Thomas algorithm (tridiagonal solver)\\
+sai phân hữu hạn & finite difference\\
+làm trơn Whittaker, bộ lọc Hodrick--Prescott & Whittaker smoother, HP filter\\
+ma trận thưa / đặc & sparse / dense matrix\\
+số phần tử khác 0 & number of nonzeros (nnz)\\
+dạng toạ độ; nén theo hàng/cột & coordinate format (COO); CSR / CSC\\
+điền đầy & fill-in\\
+sắp xếp lại (đánh số lại) & reordering, permutation\\
+bậc tối thiểu xấp xỉ & approximate minimum degree (AMD)\\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+\begin{doichieu}[title={Đọc thêm từ sách}]
+\begin{itemize}
+  \item \textbf{GVL} (Golub--Van Loan 4th ed., trang PDF): 4.2 Hệ xác định dương \sach{GVL 4.2}{183}; Định lý Cholesky 4.2.7 \sach{GVL}{187}; thuật toán Cholesky 4.2.5 (Alg.\ 4.2.1) \sach{GVL}{188}; ổn định 4.2.6 \sach{GVL}{188}; 4.3 Hệ băng \sach{GVL 4.3}{200}, Cholesky băng 4.3.5 \sach{GVL}{204}, hệ ba đường chéo 4.3.6 (Alg.\ 4.3.6) \sach{GVL}{204--205}; 11.1 Ma trận thưa: lưu trữ 11.1.1 \sach{GVL}{622}, điền đầy và Cholesky 11.1.3 \sach{GVL}{624}, đồ thị và thứ tự (Cuthill--McKee, minimum degree) 11.1.4--11.1.6 \sach{GVL}{625--629}.
+  \item \textbf{HJ} (Horn--Johnson 2nd ed.): 7.1 Định nghĩa và tính chất \sach{HJ}{448}; Thm 7.2.1 (trị riêng) \sach{HJ}{457}; Thm 7.2.5 tiêu chuẩn Sylvester \sach{HJ}{458}; Cor.\ 7.2.9 Cholesky và Thm 7.2.10 ma trận Gram \sach{HJ}{460}.
+  \item \textbf{Wendland}: \sachmuc{Wendland ch.3} (Cholesky, ma trận băng), \sachmuc{Wendland ch.6} (hệ thưa lớn).
+\end{itemize}
+\end{doichieu}
+
+\end{document}

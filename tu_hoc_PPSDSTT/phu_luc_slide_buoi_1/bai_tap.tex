@@ -1,0 +1,285 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- PHỤ LỤC: BÀI TẬP SLIDE BUỔI 1}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Phụ lục. Bài tập theo slide buổi 1}
+\def\coversubtitle{Bài tập bám slide lec1.pdf, có lời giải. Dùng để ôn trước khi kiểm tra trên lớp.}
+\input{../_template/preamble.tex}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+\section*{Hướng dẫn}
+\addcontentsline{toc}{section}{Hướng dẫn}
+\begin{itemize}
+  \item Slide buổi 1 không kèm bài tập, nên toàn bộ 16 bài dưới đây là \textbf{tự soạn}, mỗi bài gắn với một trang slide. Phần A làm bằng tay (giấy bút), phần B làm trên Octave.
+  \item Tự làm trước; chỉ đọc \textsf{Gợi ý} khi bí; \textsf{Lời giải} ở mục cuối. Các con số trong lời giải đã được kiểm tra bằng máy.
+\end{itemize}
+
+% =====================================================================
+\section{Phần A --- Làm bằng tay}
+
+\subsection{Bài toán dẫn đến hệ tuyến tính}
+
+\begin{baitap}[title={Bài A1 (nội suy, slide tr.~8--10)}]
+Tìm đa thức bậc $\le2$ đi qua ba điểm $(-1,2)$, $(0,1)$, $(1,2)$ bằng cách viết và giải hệ Vandermonde (3).
+\end{baitap}
+
+\begin{baitap}[title={Bài A2 (định thức Vandermonde)}]
+Chứng minh với $n=3$: $\det\begin{bmatrix}1&x_1&x_1^2\\1&x_2&x_2^2\\1&x_3&x_3^2\end{bmatrix}=(x_2-x_1)(x_3-x_1)(x_3-x_2)$. Suy ra điều kiện để nội suy bậc 2 qua 3 điểm có nghiệm duy nhất.
+\end{baitap}
+\begin{goiy}
+Lấy hàng 2 và hàng 3 trừ hàng 1, rồi đặt nhân tử chung.
+\end{goiy}
+
+\begin{baitap}[title={Bài A3 (giá trị biên, slide tr.~16--17)}]
+Xét (4) với $f\equiv1$ và $n=3$ ($h=\tfrac14$). (a) Viết hệ (8) dạng ma trận. (b) Giải hệ. (c) So sánh với nghiệm đúng $u(x)=\tfrac12x(1-x)$. Nhận xét?
+\end{baitap}
+
+\begin{baitap}[title={Bài A4 (ma trận (8) xác định dương)}]
+Đặt $T=\mathrm{tridiag}(-1,2,-1)\in\R^{n\times n}$. Chứng minh
+\[
+\bx^\top T\bx=x_1^2+\sum_{i=1}^{n-1}(x_{i+1}-x_i)^2+x_n^2,
+\]
+từ đó suy ra $T$ đối xứng xác định dương (nên hệ (8) luôn có nghiệm duy nhất).
+\end{baitap}
+
+\begin{baitap}[title={Bài A5 (Galerkin, slide tr.~20--23)}]
+Trong phương pháp Galerkin cho (9): (a) chứng minh ma trận $A=(a_{ij})$ đối xứng; (b) nếu dùng $n$ hàm thử và mỗi tích phân kép được tính bằng cầu phương $q\times q$ điểm, việc lập ma trận tốn bao nhiêu lần tính hàm $\log$ (theo big-O)? Tận dụng đối xứng tiết kiệm được bao nhiêu?
+\end{baitap}
+
+\subsection{Ký hiệu và độ phức tạp}
+
+\begin{baitap}[title={Bài A6 (ký hiệu, slide tr.~29--31)}]
+Cho $M=\begin{bmatrix}1&2&3\\4&5&6\end{bmatrix}$. Viết ra: $M(:,2)$, $M(2,:)$, $M([1\ 2],[1\ 3])$, $\be_2^\top M$, $M\be_3$, $\mathbf1^\top M(:,1)$, \texttt{size(M,1)}, \texttt{size(M,2)}. Tích $MM$ có xác định không? $M^\top M$ có cỡ bao nhiêu?
+\end{baitap}
+
+\begin{baitap}[title={Bài A7 (big-O, slide tr.~37--38)}]
+(a) Chứng minh $5n^3+100n^2\log n=O(n^3)$ và $n^3\ne O(n^2\log n)$.
+(b) Đếm chính xác số phép nhân và cộng để tính $U\bx$ với $U\in\R^{n\times n}$ \emph{tam giác trên}. So với ma trận đầy?
+(c) Tính $(AB)\bx$ hay $A(B\bx)$ rẻ hơn, với $A,B\in\R^{n\times n}$?
+\end{baitap}
+
+\begin{baitap}[title={Bài A8 (chia để trị, slide tr.~39)}]
+Áp dụng (11) cho: (a) $T(n)=7T(n/2)+cn^2$ (Strassen); (b) $T(n)=8T(n/2)+cn^2$; (c) $T(n)=2T(n/2)+cn$ (merge sort); (d) $T(n)=T(n/2)+c$ (tìm kiếm nhị phân).
+\end{baitap}
+
+\subsection{Cơ sở đại số tuyến tính}
+
+\begin{baitap}[title={Bài A9 (ảnh, hạch, hạng, slide tr.~43--44)}]
+Cho $A=\begin{bmatrix}1&2&3\\2&4&6\\1&0&1\end{bmatrix}$. Tìm $\rank A$, một cơ sở của $\Range A$, một cơ sở của $\ker A$; kiểm tra công thức chiều.
+\end{baitap}
+
+\begin{baitap}[title={Bài A10 (nghiệm tổng quát, bảng Xournal)}]
+Với $A$ ở bài A9, giải $A\bx=\bb$ với $\bb=(6,12,2)^\top$ và $\bb'=(1,0,0)^\top$. Hệ nào có nghiệm? Viết nghiệm tổng quát dạng $\bar\bx+\ker A$.
+\end{baitap}
+
+\begin{baitap}[title={Bài A11 (các lớp ma trận, slide tr.~45)}]
+Với mỗi ma trận, cho biết có đối xứng / trực giao / xác định dương / nửa xác định dương không:
+\[
+A_1=\begin{bmatrix}2&-1\\-1&2\end{bmatrix},\quad
+A_2=\begin{bmatrix}1&2\\2&1\end{bmatrix},\quad
+A_3=\begin{bmatrix}\cos\theta&-\sin\theta\\ \sin\theta&\cos\theta\end{bmatrix},\quad
+A_4=\begin{bmatrix}1&1\\1&1\end{bmatrix}.
+\]
+\end{baitap}
+
+\begin{baitap}[title={Bài A12 (định lý phổ, slide tr.~46)}]
+Chéo hoá trực giao $A=\begin{bmatrix}2&-1\\-1&2\end{bmatrix}$ (tìm $Q$, $\Lambda$). Dùng ``đổi toạ độ'' $\bx=Q\by$ để giải $A\bx=(1,0)^\top$.
+\end{baitap}
+
+\begin{baitap}[title={Bài A13 (chuẩn, slide tr.~48)}]
+(a) Tính $\|\bx\|_1,\|\bx\|_2,\|\bx\|_\infty$ với $\bx=(1,-2,2)^\top$. (b) Chứng minh $\|\cdot\|_\infty$ thoả ba tiên đề chuẩn. (c) Hàm $\phi(\bx)=|x_1|$ trên $\R^2$ có phải chuẩn không?
+\end{baitap}
+
+\begin{baitap}[title={Bài A14 (Gram--Schmidt, slide tr.~52)}]
+Trực chuẩn hoá $\bx^{(1)}=(1,1,1)^\top$, $\bx^{(2)}=(1,1,0)^\top$, $\bx^{(3)}=(1,0,0)^\top$ theo đúng thứ tự.
+\end{baitap}
+
+\begin{baitap}[title={Bài A15 (SVD và giả nghịch đảo, slide tr.~54--56)}]
+(a) Tìm các giá trị kỳ dị của $A=\begin{bmatrix}3&0\\4&5\end{bmatrix}$ qua giá trị riêng của $A^\top A$.
+(b) Tìm SVD và $B^\dagger$ của $B=\begin{bmatrix}1&2\\2&4\end{bmatrix}$; tính $B^\dagger(1,1)^\top$ và giải thích ý nghĩa.
+\end{baitap}
+\begin{goiy}
+(b) $B=\mathbf v\mathbf v^\top$ với $\mathbf v=(1,2)^\top$ nên $B=5\,\hat{\mathbf v}\hat{\mathbf v}^\top$, $\hat{\mathbf v}=\mathbf v/\sqrt5$.
+\end{goiy}
+
+% =====================================================================
+\section{Phần B --- Thực hành Octave}
+
+\begin{baitap}[title={Bài B1 (giá trị biên tổng quát hơn)}]
+Giải số $-u''=f$ trên $(0,1)$, $u(0)=u(1)=0$, với $f(x)=12x^2$ (nghiệm đúng $u=x-x^4$) cho $n=10,20,40,80$. Lập bảng $h$, sai số max, tỉ số sai số liên tiếp. Đồng thời so sánh thời gian giải bằng ma trận \textbf{thưa} (\texttt{spdiags}) và \textbf{đầy} (\texttt{full}) với $n=2000$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B2 (tái hiện demo trên lớp)}]
+Tạo \texttt{M = rand(3,4)}, tính \texttt{rank(M)}, \texttt{N = M'*M}, \texttt{[V,S] = eig(N)}, \texttt{svd(M)}. (a) Vì sao $N$ luôn có một giá trị riêng ``gần 0''? (b) Kiểm tra $\sigma_i(M)^2$ trùng với các giá trị riêng khác 0 của $N$. (c) Kiểm tra cột của $V$ ứng với giá trị riêng gần 0 nằm trong $\ker M$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B3 (nội suy đa thức và hiện tượng Runge)}]
+Nội suy $g(x)=\frac{1}{1+25x^2}$ trên $[-1,1]$ bằng đa thức qua $n=5,11,21$ điểm cách đều (giải hệ Vandermonde). Vẽ đa thức nội suy cùng $g$. Quan sát gì ở hai đầu đoạn? In \texttt{cond} của ma trận Vandermonde.
+\end{baitap}
+
+% =====================================================================
+\newpage
+\section{Lời giải}
+
+\begin{loigiai}[title={Lời giải A1}]
+Hệ $\begin{bmatrix}1&-1&1\\1&0&0\\1&1&1\end{bmatrix}\begin{bmatrix}\alpha_1\\\alpha_2\\\alpha_3\end{bmatrix}=\begin{bmatrix}2\\1\\2\end{bmatrix}$. Hàng 2: $\alpha_1=1$. Hàng 1, 3: $1-\alpha_2+\alpha_3=2$, $1+\alpha_2+\alpha_3=2$ $\Rightarrow\alpha_2=0,\alpha_3=1$. Vậy $s(x)=1+x^2$.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A2}]
+Trừ hàng 1 khỏi hàng 2, 3:
+$\det=\det\begin{bmatrix}x_2-x_1 & x_2^2-x_1^2\\ x_3-x_1 & x_3^2-x_1^2\end{bmatrix}=(x_2-x_1)(x_3-x_1)\det\begin{bmatrix}1&x_2+x_1\\1&x_3+x_1\end{bmatrix}=(x_2-x_1)(x_3-x_1)(x_3-x_2)$.
+Định thức $\ne0$ $\iff$ ba điểm $x_i$ đôi một phân biệt --- đúng điều kiện ghi trên slide.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A3}]
+(a) $\dfrac{1}{h^2}=16$: \quad $16\begin{bmatrix}2&-1&0\\-1&2&-1\\0&-1&2\end{bmatrix}\begin{bmatrix}u_1\\u_2\\u_3\end{bmatrix}=\begin{bmatrix}1\\1\\1\end{bmatrix}$.
+
+(b) Do đối xứng $u_1=u_3$. Phương trình 1: $32u_1-16u_2=1$; phương trình 2: $-32u_1+32u_2=1$. Cộng lại: $16u_2=2\Rightarrow u_2=\tfrac18=0.125$, $u_1=u_3=\tfrac{3}{32}=0.09375$.
+
+(c) Nghiệm đúng: $u(\tfrac14)=\tfrac12\cdot\tfrac14\cdot\tfrac34=\tfrac{3}{32}$, $u(\tfrac12)=\tfrac18$. \textbf{Trùng khớp hoàn toàn} tại các nút. Lý do: sai số của công thức sai phân là $\frac{h^2}{12}u^{(4)}$, mà $u$ bậc 2 nên $u^{(4)}=0$ --- công thức sai phân chính xác cho đa thức bậc $\le3$.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A4}]
+$(T\bx)_i=-x_{i-1}+2x_i-x_{i+1}$ (với quy ước $x_0=x_{n+1}=0$), nên
+$\bx^\top T\bx=\sum_i(2x_i^2-2x_ix_{i+1})$ (gộp hai số hạng chéo đối xứng) $=x_1^2+\sum_{i=1}^{n-1}(x_{i+1}-x_i)^2+x_n^2$ (khai triển $(x_{i+1}-x_i)^2=x_{i+1}^2-2x_ix_{i+1}+x_i^2$ rồi đếm: mỗi $x_i^2$ xuất hiện đúng 2 lần).
+Tổng các bình phương $\ge0$; bằng 0 $\Rightarrow x_1=0$, $x_{i+1}=x_i$ với mọi $i$ $\Rightarrow\bx=\bzero$. Vậy $T$ (đối xứng hiển nhiên) xác định dương; khi đó $\ker T=\{\bzero\}$ nên $T$ khả nghịch. (Thêm: giá trị riêng của $T$ là $4\sin^2\frac{k\pi}{2(n+1)}$, $k=1..n$, đều dương.)
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A5}]
+(a) Đổi tên biến $x\leftrightarrow y$ trong $a_{ij}$: $a_{ij}=\iint\log|y-x|\,\phi_i(y)\phi_j(x)\,dx\,dy=a_{ji}$ vì $|x-y|=|y-x|$.
+(b) Có $n^2$ phần tử, mỗi phần tử $q^2$ lần tính $\log$ $\Rightarrow O(n^2q^2)$. Nhờ đối xứng chỉ cần tính $\frac{n(n+1)}{2}$ phần tử --- tiết kiệm gần một nửa, nhưng vẫn là $O(n^2q^2)$. (Lưu ý: khi $i=j$ nhân có kỳ dị tại $x=y$, cầu phương phải xử lý riêng.)
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A6}]
+$M(:,2)=\begin{bmatrix}2\\5\end{bmatrix}$; $M(2,:)=[4\ 5\ 6]$; $M([1\,2],[1\,3])=\begin{bmatrix}1&3\\4&6\end{bmatrix}$; $\be_2^\top M=[4\ 5\ 6]$ (hàng 2); $M\be_3=\begin{bmatrix}3\\6\end{bmatrix}$ (cột 3); $\mathbf1^\top M(:,1)=1+4=5$; \texttt{size(M,1)=2}, \texttt{size(M,2)=3}. $MM$ không xác định vì \texttt{size(M,2)=3}$\,\ne\,$\texttt{size(M,1)=2}. $M^\top M$ có cỡ $3\times3$.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A7}]
+(a) Với $n\ge1$: $\log n\le n$ nên $100n^2\log n\le100n^3$, do đó vế trái $\le105n^3$. Nếu $n^3\le c\,n^2\log n$ thì $n/\log n\le c$ với mọi $n$, vô lý vì $n/\log n\to\infty$.
+
+(b) Hàng $i$ có $n-i+1$ phần tử khác 0: $n-i+1$ phép nhân, $n-i$ phép cộng. Tổng: $\frac{n(n+1)}2$ nhân, $\frac{n(n-1)}2$ cộng, tức $\approx n^2$ flop --- một nửa so với $2n^2$ của ma trận đầy.
+
+(c) $(AB)\bx$: $2n^3+2n^2$ flop; $A(B\bx)$: $2n^2+2n^2=4n^2$ flop. Luôn tính $A(B\bx)$ --- thứ tự ngoặc thay đổi cả bậc độ phức tạp.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A8}]
+(a) $a=7,b=2,\alpha=2$: $7>4$ $\Rightarrow O(n^{\log_27})\approx O(n^{2.807})$.
+(b) $a=8>4$ $\Rightarrow O(n^{\log_28})=O(n^3)$.
+(c) $a=2=2^1$ $\Rightarrow O(n\log n)$.
+(d) $a=1=2^0$ ($\alpha=0$) $\Rightarrow O(\log n)$.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A9}]
+Hàng 2 $=2\times$hàng 1; hàng 1 và hàng 3 không tỉ lệ $\Rightarrow\rank A=2$. Cơ sở $\Range A$: hai cột độc lập, ví dụ cột 1 $(1,2,1)^\top$ và cột 2 $(2,4,0)^\top$.
+$\ker A$: $x_1+2x_2+3x_3=0$, $x_1+x_3=0$ $\Rightarrow x_1=-x_3$, $x_2=-x_3$: $\ker A=\Span\{(-1,-1,1)^\top\}$. Công thức chiều: $2+1=3$ = số cột. (Octave: \texttt{null(A)} cho $(-0.5774,-0.5774,0.5774)^\top$, đúng là $(-1,-1,1)/\sqrt3$, có thể đổi dấu.)
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A10}]
+$\bb=(6,12,2)^\top$: thử $\bar\bx=(1,1,1)^\top$: $1+2+3=6$, $2+4+6=12$, $1+0+1=2$ --- đúng. Nghiệm tổng quát $\bx=(1,1,1)^\top+t(-1,-1,1)^\top$, $t\in\R$ (một biến tự do, $n-r=1$).
+$\bb'=(1,0,0)^\top$: phương trình 2 $=2\times$ phương trình 1 ở vế trái nhưng vế phải $0\ne2\cdot1$ $\Rightarrow$ vô nghiệm ($\bb'\notin\Range A$). Khi đó chỉ có nghiệm bình phương tối thiểu, ví dụ \texttt{pinv(A)*b}.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A11}]
+\begin{tabular}{@{}lllll@{}}
+\toprule
+& đối xứng & trực giao & xđ dương & nửa xđ dương\\
+\midrule
+$A_1$ (gtr 1, 3) & có & không & có & có\\
+$A_2$ (gtr $-1$, 3) & có & không & không & không\\
+$A_3$ (phép quay) & chỉ khi $\sin\theta=0$ & có & --- & ---\\
+$A_4$ (gtr 0, 2) & có & không & không & có\\
+\bottomrule
+\end{tabular}
+
+Với $A_2$: $\bx=(1,-1)^\top$ cho $\bx^\top A_2\bx=-2<0$. Với $A_4$: $\bx^\top A_4\bx=(x_1+x_2)^2\ge0$, bằng 0 khi $\bx=(1,-1)^\top$. $A_3^\top A_3=I$ do $\cos^2+\sin^2=1$.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A12}]
+$\det(A-\lambda I)=(2-\lambda)^2-1=0\Rightarrow\lambda_1=1,\lambda_2=3$. Vector riêng: $\lambda=1$: $(1,1)^\top$; $\lambda=3$: $(1,-1)^\top$. Chuẩn hoá: $Q=\frac1{\sqrt2}\begin{bmatrix}1&1\\1&-1\end{bmatrix}$, $\Lambda=\diag(1,3)$.
+$Q^\top\bb=\frac1{\sqrt2}(1,1)^\top$; $y_1=\frac{1}{\sqrt2}/1$, $y_2=\frac1{\sqrt2}/3$; $\bx=Q\by=\frac12(1,1)^\top+\frac16(1,-1)^\top=(\tfrac23,\tfrac13)^\top$. Kiểm tra: $2\cdot\frac23-\frac13=1$, $-\frac23+\frac23=0$.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A13}]
+(a) $\|\bx\|_1=5$, $\|\bx\|_2=\sqrt{1+4+4}=3$, $\|\bx\|_\infty=2$.
+(b) $\max_i|x_i|\ge0$, bằng 0 $\Rightarrow$ mọi $x_i=0$. $\max|\lambda x_i|=|\lambda|\max|x_i|$. $|x_i+y_i|\le|x_i|+|y_i|\le\|\bx\|_\infty+\|\by\|_\infty$ với mọi $i$, lấy max vế trái.
+(c) Không: $\phi((0,1))=0$ nhưng $(0,1)\ne\bzero$ --- vi phạm tiên đề xác định dương (nó chỉ là \emph{nửa chuẩn}).
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A14}]
+$\bu^{(1)}=\frac1{\sqrt3}(1,1,1)^\top$.
+$\mathbf w=\bx^{(2)}-\frac{2}{\sqrt3}\bu^{(1)}=(1,1,0)-\tfrac23(1,1,1)=(\tfrac13,\tfrac13,-\tfrac23)$, $\|\mathbf w\|=\frac{\sqrt6}{3}$ $\Rightarrow\bu^{(2)}=\frac1{\sqrt6}(1,1,-2)^\top$.
+$\mathbf w=\bx^{(3)}-\tfrac13(1,1,1)-\tfrac16(1,1,-2)=(\tfrac12,-\tfrac12,0)$ $\Rightarrow\bu^{(3)}=\frac1{\sqrt2}(1,-1,0)^\top$.
+Kiểm tra: các tích vô hướng đôi một bằng 0, mỗi vector có chuẩn 1.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A15}]
+(a) $A^\top A=\begin{bmatrix}25&20\\20&25\end{bmatrix}$, giá trị riêng $45$ và $5$ $\Rightarrow\sigma_1=\sqrt{45}=3\sqrt5\approx6.7082$, $\sigma_2=\sqrt5\approx2.2361$ (khớp \texttt{svd} trong bài lý thuyết).
+
+(b) $B=5\,\hat{\mathbf v}\hat{\mathbf v}^\top$ với $\hat{\mathbf v}=\frac1{\sqrt5}(1,2)^\top$. SVD: $U=V=\big[\hat{\mathbf v}\ \ \hat{\mathbf v}_\perp\big]$, $\hat{\mathbf v}_\perp=\frac1{\sqrt5}(-2,1)^\top$, $\Sigma=\diag(5,0)$; hạng 1. Giả nghịch đảo: $B^\dagger=\frac15\hat{\mathbf v}\hat{\mathbf v}^\top=\frac1{25}\begin{bmatrix}1&2\\2&4\end{bmatrix}=\begin{bmatrix}0.04&0.08\\0.08&0.16\end{bmatrix}$.
+$B^\dagger(1,1)^\top=(0.12,0.24)^\top$. Hệ $B\bx=(1,1)^\top$ vô nghiệm (vế trái luôn có dạng $t(1,2)$). Trong các $\bx$ làm $\|B\bx-\bb\|_2$ nhỏ nhất (tức $x_1+2x_2=\frac35$), $(0.12,0.24)$ là vector có chuẩn nhỏ nhất (nó song song với $(1,2)$, vuông góc với $\ker B$).
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B1}]
+\begin{lstlisting}
+f = @(x) 12*x.^2;  ue = @(x) x - x.^4;
+err_prev = NaN;
+for n = [10 20 40 80]
+  h = 1/(n+1);  x = h*(1:n)';  e = ones(n,1);
+  T = spdiags([-e 2*e -e], -1:1, n, n) / h^2;
+  err = max(abs(T\f(x) - ue(x)));
+  printf("n=%3d  h=%.4f  err=%.3e  ti so=%.2f\n", n, h, err, err_prev/err);
+  err_prev = err;
+end
+n = 2000; h = 1/(n+1); x = h*(1:n)'; e = ones(n,1);
+Ts = spdiags([-e 2*e -e], -1:1, n, n) / h^2;  Tf = full(Ts);
+tic; Ts\f(x); t_thua = toc
+tic; Tf\f(x); t_day  = toc
+\end{lstlisting}
+\begin{ketqua}
+n= 10  h=0.0909  err=2.049e-03  ti so=NaN
+n= 20  h=0.0476  err=5.656e-04  ti so=3.62
+n= 40  h=0.0244  err=1.486e-04  ti so=3.81
+n= 80  h=0.0123  err=3.810e-05  ti so=3.90
+\end{ketqua}
+Tỉ số sai số liên tiếp tiến tới $\approx 3.6$--$4$ (vì $h=\frac{1}{n+1}$ không giảm đúng một nửa khi $n$ gấp đôi, tỉ số chính xác là $\big(\frac{2n+1}{n+1}\big)^2$), xác nhận bậc $O(h^2)$. Bản thưa nhanh hơn bản đầy nhiều lần (bản đầy dùng LU $O(n^3)$, bản thưa nhận ra cấu trúc băng, $O(n)$); con số cụ thể tuỳ máy.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B2}]
+(a) $\rank(M^\top M)=\rank M\le3<4$ nên $N$ ($4\times4$) suy biến, có giá trị riêng bằng 0 \emph{chính xác}; máy in ra cỡ $10^{-16}$ (có thể âm) do làm tròn.
+(b) Bình phương các phần tử của \texttt{svd(M)} trùng ba giá trị riêng lớn nhất của $N$ (sai khác $\sim10^{-15}$).
+(c) \texttt{norm(M*V(:,1))} cỡ $10^{-16}$ (cột ứng với giá trị riêng nhỏ nhất, \texttt{eig} xếp tăng dần), nên \texttt{V(:,1)} là cơ sở của $\ker M$ --- trùng \texttt{null(M)} sai khác dấu.
+\begin{lstlisting}
+M = rand(3,4);  N = M'*M;  [V,S] = eig(N);
+diag(S)'            % giá trị nhỏ nhất ~ 1e-16
+svd(M)'.^2          % trùng 3 giá trị riêng còn lại
+norm(M*V(:,1))      % ~ 1e-16
+\end{lstlisting}
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B3}]
+\begin{lstlisting}
+g = @(x) 1 ./ (1 + 25*x.^2);
+t = linspace(-1, 1, 400)';
+for n = [5 11 21]
+  x = linspace(-1, 1, n)';
+  V = fliplr(vander(x));
+  a = V \ g(x);
+  p = polyval(flipud(a), t);             % polyval cần hệ số bậc cao trước
+  printf("n=%2d  cond=%.2e  max|p-g|=%.3f\n", n, cond(V), max(abs(p - g(t))));
+  plot(t, p); hold on;
+end
+plot(t, g(t), 'k', 'LineWidth', 2); legend('n=5','n=11','n=21','g'); grid on;
+\end{lstlisting}
+\begin{ketqua}
+n= 5  cond=2.35e+01  max|p-g|=0.438
+n=11  cond=1.40e+04  max|p-g|=1.916
+n=21  cond=8.31e+08  max|p-g|=59.822
+\end{ketqua}
+Đa thức nội suy dao động mạnh ở hai đầu đoạn và sai số \emph{tăng} khi $n$ tăng (hiện tượng Runge) --- cùng lúc \texttt{cond(V)} tăng theo cấp số mũ. Kết luận: tăng số điểm cách đều không làm nội suy đa thức tốt hơn; cần nút Chebyshev hoặc nội suy từng khúc/spline (như $u_h$ ở ví dụ 2).
+\end{loigiai}
+
+\end{document}

@@ -1,0 +1,858 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 6: QR VÀ BÌNH PHƯƠNG TỐI THIỂU}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 6. Trực giao, QR và hồi quy tuyến tính}
+\def\coversubtitle{LinearRegression.fit thực sự giải bài toán gì, và giải thế nào cho chuẩn? --- bình phương tối thiểu, phương trình chuẩn, Gram--Schmidt, Householder, Ridge}
+\input{../_template/preamble.tex}
+\providecommand{\sachtd}[2]{{\normalfont\small[#1, tr.~#2]}}
+\providecommand{\bv}{\mathbf{v}}
+\providecommand{\bw}{\mathbf{w}}
+\providecommand{\bz}{\mathbf{z}}
+\providecommand{\bp}{\mathbf{p}}
+\providecommand{\br}{\mathbf{r}}
+\providecommand{\bq}{\mathbf{q}}
+\providecommand{\ba}{\mathbf{a}}
+\providecommand{\bc}{\mathbf{c}}
+\providecommand{\bee}{\mathbf{e}}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+% =====================================================================
+\section*{Mở đầu}
+\addcontentsline{toc}{section}{Mở đầu}
+
+\begin{dongco}[title={Câu hỏi của bài này}]
+Bạn đã gõ hàng trăm lần:
+\begin{pycode}
+from sklearn.linear_model import LinearRegression
+model = LinearRegression().fit(X, y)
+\end{pycode}
+Nhưng \code{fit} thực sự \emph{giải bài toán gì}? Dữ liệu có 1000 dòng, mô hình chỉ có 10 hệ số: 1000 phương trình, 10 ẩn --- hệ đó gần như chắc chắn \textbf{vô nghiệm}. Vậy ``nghiệm'' mà \code{fit} trả về là gì, tính bằng cách nào, và vì sao công thức trong sách thống kê $\hat\bw=(X^\top X)^{-1}X^\top\by$ lại \textbf{không} được dùng trong phần mềm tử tế?
+\end{dongco}
+
+\noindent\textbf{Sau bài này bạn sẽ:}
+\begin{enumerate}
+  \item Phát biểu bài toán bình phương tối thiểu (BPTT) và giải thích bằng hình: nghiệm là \emph{hình chiếu} của $\by$ lên không gian cột; phần dư vuông góc với mọi cột.
+  \item Lập và giải tay phương trình chuẩn $A^\top A\bx=A^\top\bb$; biết vì sao nó nguy hiểm ($\kappa(A^\top A)=\kappa(A)^2$) qua thí nghiệm số.
+  \item Hiểu ma trận trực giao (bảo toàn độ dài, $Q^\top Q=I$) và vì sao ``có cơ sở trực chuẩn thì BPTT dễ''.
+  \item Tính tay phân rã $A=QR$ bằng Gram--Schmidt và bằng phản xạ Householder; biết bản nào mất trực giao, bản nào không.
+  \item Giải BPTT bằng QR ($R\bx=Q^\top\bb$), tái hiện đúng kết quả \code{LinearRegression} và \code{Ridge} của scikit-learn, tính $R^2$.
+\end{enumerate}
+
+\noindent\textbf{Cần nhớ từ bài trước:}
+\begin{itemize}
+  \item Bài 02: tích vô hướng, độ dài $\|\bx\|=\sqrt{\bx^\top\bx}$, vuông góc $\bx^\top\by=0$; ảnh (không gian cột) $\Range(A)=\{A\bx\}$; $A\bx$ là tổ hợp các cột của $A$ với trọng số $\bx$.
+  \item Bài 03: số điều kiện $\kappa(A)$, quy tắc ``mất khoảng $\log_{10}\kappa$ chữ số đúng''; $\|A\|_2$ là hệ số phóng đại lớn nhất.
+  \item Bài 04: thế ngược cho hệ tam giác trên ($\approx n^2$ flop). Bài 05: $X^\top X$ đối xứng nửa xác định dương, xác định dương $\iff$ cột độc lập; Cholesky; \code{Ridge(solver='cholesky')}.
+\end{itemize}
+
+% =====================================================================
+\section{Tình huống: ba căn nhà, một đường thẳng}
+
+Ba căn nhà có diện tích $1,2,3$ (trăm m$^2$) và giá $1,2,2$ (tỷ đồng). Ta muốn mô hình tuyến tính
+\[
+\text{giá}\approx w_0+w_1\cdot\text{diện tích}.
+\]
+Đòi hỏi mô hình khớp \emph{đúng} cả ba căn:
+\[
+\begin{cases}
+w_0+1\,w_1=1\\
+w_0+2\,w_1=2\\
+w_0+3\,w_1=2
+\end{cases}
+\qquad\Longleftrightarrow\qquad
+\underbrace{\begin{bmatrix}1&1\\1&2\\1&3\end{bmatrix}}_{A}\underbrace{\begin{bmatrix}w_0\\w_1\end{bmatrix}}_{\bx}=\underbrace{\begin{bmatrix}1\\2\\2\end{bmatrix}}_{\bb}.
+\]
+Hai phương trình đầu cho $w_1=1$, $w_0=0$; thay vào phương trình ba: $0+3=3\ne2$. \textbf{Vô nghiệm}: không đường thẳng nào đi qua cả ba điểm. Đây là tình trạng \emph{bình thường} của dữ liệu thật: nhiều quan sát hơn tham số, có nhiễu.
+
+\begin{center}
+\begin{tikzpicture}[scale=1.5]
+  \draw[->, gray] (0,0) -- (3.7,0) node[right, black] {\small diện tích};
+  \draw[->, gray] (0,0) -- (0,2.8) node[above, black] {\small giá};
+  \foreach \x in {1,2,3} \draw[gray] (\x,0.05) -- (\x,-0.05) node[below, black] {\small \x};
+  \foreach \y in {1,2} \draw[gray] (0.05,\y) -- (-0.05,\y) node[left, black] {\small \y};
+  \draw[blue!70!black, thick, domain=0.3:3.5] plot (\x, {2/3 + \x/2});
+  \node[blue!70!black, right] at (3.5,2.42) {\small $y=\tfrac23+\tfrac12x$};
+  \foreach \x/\y in {1/1, 2/2, 3/2} {
+    \draw[red!70!black, thick] (\x,\y) -- (\x,{2/3+\x/2});
+    \fill (\x,\y) circle (1.8pt);
+  }
+  \node[red!70!black, right, font=\small] at (1.05,1.08) {$e_1=-\tfrac16$};
+  \node[red!70!black, left, font=\small] at (1.95,1.83) {$e_2=\tfrac13$};
+  \node[red!70!black, right, font=\small] at (3.05,2.08) {$e_3=-\tfrac16$};
+\end{tikzpicture}
+\end{center}
+
+Khi không khớp đúng được, ta chọn đường thẳng làm \textbf{tổng bình phương sai lệch} (phần dư, màu đỏ) nhỏ nhất. Đường xanh $y=\tfrac23+\tfrac12x$ trong hình là đường tốt nhất; mục 2 sẽ tìm ra nó. Tổng bình phương phần dư chia cho số điểm chính là \textbf{MSE} (mean squared error) --- hàm mất mát mặc định của hồi quy tuyến tính. Vậy:
+
+\begin{ynghia}[title={\code{LinearRegression.fit} = giải bài toán bình phương tối thiểu}]
+\code{fit(X, y)} tìm $\bw$ làm $\|X\bw-\by\|^2$ nhỏ nhất (cộng thêm hệ số chặn). Không có ``học'' gì bí ẩn: đó là một bài toán đại số tuyến tính có lời giải chính xác, và bài này dạy cách giải nó \emph{đúng} trên máy tính.
+\end{ynghia}
+
+% =====================================================================
+\section{Bình phương tối thiểu: một bài toán hình chiếu}
+\sach{GVL 5.3}{284} \sachmuc{Wendland ch.3}
+
+\subsection{Phát biểu}
+
+\begin{dinhnghia}[title={Bài toán bình phương tối thiểu (BPTT)}]
+Cho $A\in\R^{m\times n}$ ($m$ hàng = quan sát, $n$ cột = tham số, thường $m>n$) và $\bb\in\R^m$. Tìm $\bx\in\R^n$ sao cho
+\[
+\|A\bx-\bb\|_2^2=\sum_{i=1}^m\big((A\bx)_i-b_i\big)^2\quad\text{nhỏ nhất.}
+\]
+Vector $\br=\bb-A\bx$ gọi là \textbf{phần dư} (residual). Tiếng Anh: \emph{least squares} (LS).
+\end{dinhnghia}
+\noindent\textbf{Về ký hiệu.} Khi nói về dữ liệu (như bài 01, 04, 05) ta viết $X\bw\approx\by$: $X$ là ma trận đặc trưng (thêm cột 1 nếu có hệ số chặn), $\bw$ là hệ số, $\by$ là nhãn. Khi nói về bài toán toán học tổng quát ta viết $A\bx\approx\bb$. Hai cách viết là một: $A=X$, $\bx=\bw$, $\bb=\by$.
+
+\subsection{Hình học: điểm gần nhất trên một mặt phẳng}
+
+Nhớ lại bài 02: khi $\bx$ thay đổi, $A\bx=x_1\ba_1+x_2\ba_2$ quét hết \textbf{không gian cột} $\Range(A)$. Với $A$ cỡ $3\times2$ có hai cột độc lập, $\Range(A)$ là một \emph{mặt phẳng} đi qua gốc trong $\R^3$. Hệ $A\bx=\bb$ vô nghiệm nghĩa là $\bb$ \textbf{nằm ngoài} mặt phẳng đó. BPTT hỏi: điểm $\bp=A\bx$ nào trên mặt phẳng gần $\bb$ nhất?
+
+\begin{center}
+\begin{tikzpicture}[scale=1.2]
+  % mặt phẳng Range(A)
+  \fill[blue!8] (-0.5,-0.6) -- (4.2,-0.6) -- (5.4,1.6) -- (0.7,1.6) -- cycle;
+  \draw[blue!50!black] (-0.5,-0.6) -- (4.2,-0.6) -- (5.4,1.6) -- (0.7,1.6) -- cycle;
+  \node[blue!50!black] at (4.6,-0.35) {$\Range(A)$};
+  \coordinate (O) at (0.6,0);
+  \coordinate (P) at (3.2,0.8);
+  \coordinate (B) at (3.2,3.0);
+  \draw[->, thick] (O) -- (B) node[above] {$\bb$};
+  \draw[->, thick, blue!70!black] (O) -- (P) node[below right] {$\bp=A\hat\bx$};
+  \draw[->, thick, red!70!black] (P) -- (B) node[midway, right] {$\br=\bb-A\hat\bx$};
+  \draw (3.2,1.05) -- (3.42,1.12) -- (3.42,0.87);
+  \coordinate (Q) at (1.9,1.2);
+  \draw[->, gray, dashed] (O) -- (Q);
+  \node[gray!60!black, font=\small, fill=blue!8, inner sep=1pt] at (1.45,0.55) {$A\bx$ khác};
+  \draw[gray, dashed] (Q) -- (B);
+  \fill (O) circle (1.3pt) node[below left] {$\bzero$};
+\end{tikzpicture}
+\end{center}
+
+Trực giác hình học (như thả dây dọi): điểm gần nhất là chân đường vuông góc hạ từ $\bb$ xuống mặt phẳng --- \textbf{hình chiếu vuông góc}. Khi đó phần dư $\br$ \emph{vuông góc với cả mặt phẳng}, tức vuông góc với mọi cột của $A$:
+\[
+\ba_j^\top(\bb-A\hat\bx)=0\quad(j=1,\dots,n)\qquad\Longleftrightarrow\qquad A^\top(\bb-A\hat\bx)=\bzero .
+\]
+
+\begin{dinhly}[title={Phương trình chuẩn \sachtd{GVL 5.3.2}{286}}]
+$\hat\bx$ là nghiệm BPTT $\iff$ $\hat\bx$ thoả \textbf{phương trình chuẩn}
+\[
+A^\top A\,\hat\bx=A^\top\bb .
+\]
+Nghiệm \textbf{duy nhất} $\iff$ các cột của $A$ độc lập tuyến tính (khi đó $A^\top A$ xác định dương, bài 05).
+\end{dinhly}
+
+\noindent\textbf{Vì sao đúng (Pythagoras).} Giả sử $A^\top(\bb-A\hat\bx)=\bzero$. Với $\bx$ bất kỳ, viết $\bb-A\bx=(\bb-A\hat\bx)+A(\hat\bx-\bx)$. Hai số hạng vuông góc, vì
+$\big(A(\hat\bx-\bx)\big)^\top(\bb-A\hat\bx)=(\hat\bx-\bx)^\top A^\top(\bb-A\hat\bx)=0$. Theo Pythagoras:
+\[
+\|\bb-A\bx\|^2=\|\bb-A\hat\bx\|^2+\|A(\hat\bx-\bx)\|^2\ \ge\ \|\bb-A\hat\bx\|^2 .
+\]
+Vậy $\hat\bx$ là tốt nhất. Dấu bằng khi $A(\hat\bx-\bx)=\bzero$; nếu cột độc lập thì chỉ khi $\bx=\hat\bx$ (duy nhất). Ngược lại, nếu $A^\top\br\ne\bzero$ thì dịch $\bx$ một chút theo hướng $A^\top\br$ làm phần dư nhỏ đi (xem cách giải tích dưới đây), nên $\hat\bx$ không tối ưu. \hfill$\square$
+
+\begin{ynghia}[title={Cách nhìn của người học máy: gradient bằng 0}]
+Hàm mất mát $J(\bx)=\|A\bx-\bb\|^2=\bx^\top A^\top A\bx-2\bb^\top A\bx+\bb^\top\bb$. Gradient $\nabla J=2A^\top A\bx-2A^\top\bb$. Cho gradient bằng 0 được đúng phương trình chuẩn. Phần bậc hai $\bx^\top(A^\top A)\bx$ là ``cái bát'' của bài 05: xác định dương $\Rightarrow$ đáy duy nhất. Hai cách nhìn (hình chiếu và gradient) cho cùng một phương trình.
+\end{ynghia}
+
+\subsection{Giải tay ví dụ ba căn nhà}
+
+\[
+A^\top A=\begin{bmatrix}1&1&1\\1&2&3\end{bmatrix}\begin{bmatrix}1&1\\1&2\\1&3\end{bmatrix}=\begin{bmatrix}3&6\\6&14\end{bmatrix},\qquad
+A^\top\bb=\begin{bmatrix}1+2+2\\1+4+6\end{bmatrix}=\begin{bmatrix}5\\11\end{bmatrix}.
+\]
+Giải $3w_0+6w_1=5$, $6w_0+14w_1=11$: nhân phương trình đầu với 2 rồi trừ: $2w_1=1\Rightarrow w_1=\tfrac12$, $w_0=\tfrac{5-3}{3}=\tfrac23$. Dự đoán và phần dư:
+\[
+\bp=A\hat\bx=\begin{bmatrix}7/6\\10/6\\13/6\end{bmatrix},\qquad \br=\bb-\bp=\begin{bmatrix}-1/6\\2/6\\-1/6\end{bmatrix}.
+\]
+Kiểm tra $\br\perp$ hai cột: $-\tfrac16+\tfrac26-\tfrac16=0$ và $-\tfrac16+\tfrac46-\tfrac36=0$. \checkmark
+\begin{lstlisting}
+A = [1 1; 1 2; 1 3];  b = [1; 2; 2];
+x = (A'*A) \ (A'*b)
+p = A*x;  e = b - p;
+[p e]
+A'*e
+\end{lstlisting}
+\begin{ketqua}
+x =
+   0.6667
+   0.5000
+ans =
+   1.1667  -0.1667
+   1.6667   0.3333
+   2.1667  -0.1667
+ans =
+   4.4409e-16
+   1.7764e-15
+\end{ketqua}
+
+\begin{tinhchat}[title={Hệ quả cho hồi quy có hệ số chặn}]
+Nếu $A$ có một cột toàn số 1 (hệ số chặn $w_0$) thì phần dư vuông góc với cột đó: $\mathbf1^\top\br=\sum_ir_i=0$. \textbf{Tổng phần dư của hồi quy có hệ số chặn luôn bằng 0} (ở trên: $-\tfrac16+\tfrac26-\tfrac16=0$). Phần dư cũng vuông góc với vector dự đoán $\bp=A\hat\bx$ (vì $\bp$ là tổ hợp các cột), nên $\|\bb\|^2=\|\bp\|^2+\|\br\|^2$.
+\end{tinhchat}
+
+\begin{dinhnghia}[title={Hệ số xác định $R^2$}]
+Với hồi quy có hệ số chặn, $\bar b$ là trung bình của $\bb$:
+\[
+R^2=1-\frac{\|\br\|^2}{\|\bb-\bar b\mathbf 1\|^2}=1-\frac{\text{tổng bình phương phần dư}}{\text{tổng bình phương độ lệch quanh trung bình}}.
+\]
+$R^2$ là tỉ lệ ``biến động'' của $\bb$ được mô hình giải thích; \code{model.score(X, y)} của scikit-learn trả về đúng số này. Ví dụ ba nhà: $\|\br\|^2=\tfrac{1+4+1}{36}=\tfrac16$, $\bar b=\tfrac53$, $\|\bb-\bar b\mathbf1\|^2=\tfrac{4+1+1}{9}=\tfrac23$, nên $R^2=1-\tfrac{1/6}{2/3}=0.75$.
+\end{dinhnghia}
+
+% =====================================================================
+\section{Vì sao phương trình chuẩn nguy hiểm}
+\sach{GVL 5.3.7}{292}
+
+Phương trình chuẩn đẹp, ngắn, rẻ ($A^\top A$ chỉ là $n\times n$; giải bằng Cholesky của bài 05). Sách thống kê viết $\hat\bw=(X^\top X)^{-1}X^\top\by$. Vậy vấn đề ở đâu?
+
+\begin{tinhchat}[title={Số điều kiện bị bình phương}]
+Với $A$ có cột độc lập, $\kappa_2(A^\top A)=\kappa_2(A)^2$. (Chứng minh gọn bằng SVD ở bài 08, mục ``$\|A\|_2=\sigma_1$ và $\kappa_2=\sigma_1/\sigma_n$'': $A^\top A$ có các ``hệ số co giãn'' bằng bình phương của $A$.)
+\end{tinhchat}
+
+Ví dụ nhỏ để thấy ngay: $A=\begin{bmatrix}1&0\\0&\varepsilon\\0&0\end{bmatrix}$ co giãn hướng 1 với hệ số $1$, hướng 2 với hệ số $\varepsilon$, nên $\kappa(A)=1/\varepsilon$. Còn $A^\top A=\diag(1,\varepsilon^2)$, $\kappa=1/\varepsilon^2$. Theo bài 03, giải hệ có số điều kiện $\kappa$ mất khoảng $\log_{10}\kappa$ chữ số: nếu $\kappa(A)=10^5$, phương pháp tốt mất 5 chữ số (còn 11), phương trình chuẩn mất 10 (còn 6). Nếu $\kappa(A)=10^8$, phương trình chuẩn mất \emph{hết} 16 chữ số.
+
+\begin{vidu}[title={Ví dụ Läuchli: thông tin biến mất ngay khi tạo $A^\top A$}]
+\[
+A=\begin{bmatrix}1&1\\\varepsilon&0\\0&\varepsilon\end{bmatrix},\qquad
+A^\top A=\begin{bmatrix}1+\varepsilon^2&1\\1&1+\varepsilon^2\end{bmatrix}.
+\]
+Với $\varepsilon=10^{-8}$: $\varepsilon^2=10^{-16}<\varepsilon_{\mathrm{mach}}\approx2.2\cdot10^{-16}$, nên máy làm tròn $1+\varepsilon^2$ thành đúng $1$. Ma trận $A^\top A$ \emph{lưu trên máy} là $\begin{bmatrix}1&1\\1&1\end{bmatrix}$ --- suy biến! Trong khi $A$ có hai cột rõ ràng độc lập.
+\begin{lstlisting}
+ep = 1e-8;
+A = [1 1; ep 0; 0 ep];  b = [2; ep; ep];      % nghiệm đúng x = (1, 1)
+G = A'*A
+[R, p] = chol(G)
+x_qr = bptt_qr(A, b)
+\end{lstlisting}
+\begin{ketqua}
+G =
+   1   1
+   1   1
+R = 1
+p = 2
+x_qr =
+   1
+   1
+\end{ketqua}
+Cholesky của $A^\top A$ thất bại; phương pháp QR (mục 7, hàm \code{bptt\_qr}) làm việc trực tiếp với $A$ và cho nghiệm đúng.
+\end{vidu}
+
+\begin{vidu}[title={Khớp đa thức: ba cách giải, cùng một bài toán}]
+Bài 04 (mục ``Kết nối KHDL: hồi quy bằng phương trình chuẩn + LU'') đã chạy thí nghiệm này với phương trình chuẩn giải bằng LU. Ở đây ta thay LU bằng Cholesky (hàm \code{bptt\_pt\_chuan}) và đặt cạnh QR và \code{\textbackslash}: khớp đa thức bậc $d$ qua 100 điểm trên $[0,1]$, hệ số thật toàn bằng 1.
+\begin{lstlisting}
+m = 100;  t = linspace(0, 1, m)';
+sai = @(x, xd) norm(x - xd) / norm(xd);
+for bac = [5 10 15]
+  A = t .^ (0:bac);                  % cột 1, t, t^2, ..., t^bac
+  x_dung = ones(bac+1, 1);           % hệ số "thật"
+  b = A * x_dung;                    % dữ liệu khớp đúng
+  try
+    s1 = sprintf("%.1e", sai(bptt_pt_chuan(A, b), x_dung));
+  catch
+    s1 = "LOI chol";
+  end
+  s2 = sai(bptt_qr(A, b), x_dung);
+  s3 = sai(A \ b, x_dung);
+  printf("bac %2d: cond(A)=%.1e cond(A'A)=%.1e | pt chuan %s | QR %.1e | \\ %.1e\n", ...
+         bac, cond(A), cond(A'*A), s1, s2, s3);
+end
+\end{lstlisting}
+\begin{ketqua}
+bac  5: cond(A)=3.7e+03 cond(A'A)=1.4e+07 | pt chuan 1.0e-10 | QR 8.7e-15 | \ 2.3e-13
+bac 10: cond(A)=2.1e+07 cond(A'A)=4.5e+14 | pt chuan 3.0e-03 | QR 5.9e-10 | \ 8.1e-10
+bac 15: cond(A)=1.3e+11 cond(A'A)=7.9e+17 | pt chuan LOI chol | QR 1.0e-05 | \ 1.1e-07
+\end{ketqua}
+Đọc bảng: $\kappa(A^\top A)\approx\kappa(A)^2$ đúng như dự đoán. Ở bậc 10, phương trình chuẩn chỉ còn 2--3 chữ số đúng, QR còn 9. Ở bậc 15, phương trình chuẩn không chạy nổi. Hàm \code{bptt\_pt\_chuan} và \code{bptt\_qr} nằm trong thư mục \code{code/} và được giải thích ở mục 7.
+\end{vidu}
+
+\begin{luuy}[title={Khi nào phương trình chuẩn vẫn ổn?}]
+Khi $\kappa(A)$ nhỏ (dữ liệu đã chuẩn hoá bằng \code{StandardScaler}, ít đa cộng tuyến) và $m\gg n$, phương trình chuẩn nhanh hơn QR khoảng 2 lần và đủ chính xác --- đó là lý do \code{Ridge(solver='cholesky')} tồn tại (bài 05), còn ở Ridge số điều kiện đã được $\alpha I$ kéo xuống. Quy tắc: \textbf{đừng tạo $A^\top A$ khi không cần}; mặc định dùng QR (hoặc SVD, bài 08).
+\end{luuy}
+
+% =====================================================================
+\section{Trực giao: thứ làm mọi thứ trở nên dễ}
+\sach{GVL 2.1.5}{89} \sach{GVL 2.3.5}{99} \sach{HJ Def.\ 2.1.3}{103}
+
+\subsection{Nếu các cột đã vuông góc với nhau thì sao?}
+
+Giả sử ma trận có hai cột vuông góc và có độ dài 1, chẳng hạn
+\[
+Q=\begin{bmatrix}\tfrac35&\tfrac{16}{25}\\[2pt]\tfrac45&-\tfrac{12}{25}\\[2pt]0&\tfrac35\end{bmatrix},\qquad
+\bq_1^\top\bq_1=\tfrac{9+16}{25}=1,\quad \bq_2^\top\bq_2=\tfrac{256+144+225}{625}=1,\quad \bq_1^\top\bq_2=\tfrac{48-48}{125}=0 .
+\]
+Khi đó $Q^\top Q=I$, và phương trình chuẩn $Q^\top Q\bx=Q^\top\bb$ trở thành
+\[
+\bx=Q^\top\bb,\qquad x_j=\bq_j^\top\bb .
+\]
+\textbf{Không phải giải hệ nào cả} --- mỗi hệ số chỉ là một tích vô hướng. Hình chiếu của $\bb$ là $\bp=QQ^\top\bb=\sum_j(\bq_j^\top\bb)\,\bq_j$: chiếu lên từng trục rồi cộng lại, như đọc toạ độ trên giấy kẻ ô vuông. Và $\kappa(Q^\top Q)=\kappa(I)=1$: không có gì bị khuếch đại.
+
+\begin{ynghia}[title={Ý tưởng của cả bài}]
+BPTT khó vì các cột của $A$ ``nghiêng'' vào nhau (đa cộng tuyến). BPTT dễ khi các cột vuông góc. Vậy: \textbf{thay các cột của $A$ bằng một bộ cột trực chuẩn sinh ra cùng không gian}, ghi lại cách đổi. Đó chính là phân rã $A=QR$.
+\end{ynghia}
+
+\subsection{Định nghĩa và tính chất}
+
+\begin{dinhnghia}[title={Trực giao, trực chuẩn, ma trận trực giao}]
+\begin{itemize}
+  \item Các vector $\bq_1,\dots,\bq_n$ \textbf{trực chuẩn} nếu đôi một vuông góc và có độ dài 1: $\bq_i^\top\bq_j=0$ ($i\ne j$), $\bq_i^\top\bq_i=1$. Gom lại: $Q=[\bq_1\ \cdots\ \bq_n]\in\R^{m\times n}$ thoả $Q^\top Q=I_n$ ($I_n$: ma trận đơn vị cỡ $n$).
+  \item Ma trận \emph{vuông} $Q\in\R^{n\times n}$ với $Q^\top Q=I$ gọi là \textbf{ma trận trực giao}. Khi đó $Q^{-1}=Q^\top$ và cũng có $QQ^\top=I$.
+\end{itemize}
+\end{dinhnghia}
+
+Ví dụ: phép quay góc $\theta$ trong mặt phẳng $\begin{bmatrix}\cos\theta&-\sin\theta\\\sin\theta&\cos\theta\end{bmatrix}$; ma trận hoán vị (đổi chỗ các toạ độ); phép phản xạ qua một đường thẳng (mục 6).
+
+\begin{tinhchat}[title={Ma trận trực giao bảo toàn độ dài và góc}]
+Nếu $Q^\top Q=I$ thì với mọi $\bx,\by$:
+\[
+(Q\bx)^\top(Q\by)=\bx^\top Q^\top Q\by=\bx^\top\by,\qquad \|Q\bx\|=\|\bx\| .
+\]
+Suy ra: $\|Q\|_2=1$; với $Q$ vuông, $\kappa_2(Q)=1$ (tốt nhất có thể). Nhân với $Q$ không phóng đại sai số làm tròn --- đây là lý do mọi thuật toán ổn định trong môn này (QR, SVD, thuật toán trị riêng) đều xây từ ma trận trực giao.
+\end{tinhchat}
+
+\begin{luuy}[title={$Q$ chữ nhật: $Q^\top Q=I$ nhưng $QQ^\top\ne I$}]
+Với $Q$ cỡ $m\times n$, $m>n$ (như ở trên, $3\times2$), $Q^\top Q=I_2$ nhưng $QQ^\top$ là ma trận $3\times3$ \emph{chiếu} lên mặt phẳng sinh bởi các cột, không phải $I_3$. Chỉ ma trận vuông mới có cả hai.
+\end{luuy}
+
+% =====================================================================
+\section{Gram--Schmidt và phân rã $A=QR$}
+\sach{GVL 5.2.7--5.2.8}{278--279} \sach{HJ 2.1.14}{108}
+
+\subsection{Làm tay: trực chuẩn hoá hai cột}
+
+Cho $A=\begin{bmatrix}3&5\\4&0\\0&3\end{bmatrix}$, cột $\ba_1=(3,4,0)^\top$, $\ba_2=(5,0,3)^\top$.
+
+\textbf{Bước 1.} Chuẩn hoá $\ba_1$: $r_{11}=\|\ba_1\|=5$, $\bq_1=\ba_1/5=(0.6,\ 0.8,\ 0)^\top$.
+
+\textbf{Bước 2.} Bỏ khỏi $\ba_2$ phần nằm theo hướng $\bq_1$:
+\[
+r_{12}=\bq_1^\top\ba_2=0.6\cdot5+0=3,\qquad
+\bv_2=\ba_2-r_{12}\bq_1=(5,0,3)-(1.8,2.4,0)=(3.2,\,-2.4,\,3).
+\]
+Kiểm tra $\bq_1^\top\bv_2=1.92-1.92=0$. Chuẩn hoá: $r_{22}=\|\bv_2\|=\sqrt{10.24+5.76+9}=5$, $\bq_2=(0.64,\,-0.48,\,0.6)^\top$.
+
+\textbf{Ghi lại cách đổi.} Từ hai bước: $\ba_1=5\bq_1$, $\ba_2=3\bq_1+5\bq_2$. Viết dạng ma trận:
+\[
+\underbrace{\begin{bmatrix}3&5\\4&0\\0&3\end{bmatrix}}_{A}=
+\underbrace{\begin{bmatrix}0.6&0.64\\0.8&-0.48\\0&0.6\end{bmatrix}}_{Q}
+\underbrace{\begin{bmatrix}5&3\\0&5\end{bmatrix}}_{R}.
+\]
+$R$ \textbf{tam giác trên} vì cột $k$ của $A$ chỉ dùng $\bq_1,\dots,\bq_k$.
+
+\begin{center}
+\begin{tikzpicture}[scale=1.3]
+  \draw[->, gray] (-1.2,0) -- (3.6,0);
+  \draw[->, gray] (0,-0.3) -- (0,2.4);
+  \draw[->, very thick] (0,0) -- (3,1) node[right] {$\ba_1$};
+  \draw[->, very thick] (0,0) -- (1,2) node[above] {$\ba_2$};
+  \draw[->, thick, blue!70!black] (0,0) -- ({3/sqrt(10)},{1/sqrt(10)}) node[below=2pt] {$\bq_1$};
+  \draw[dashed] (1,2) -- (1.5,0.5);
+  \draw[->, thick, orange!80!black] (0,0) -- (1.5,0.5) node[below right] {\small $r_{12}\bq_1$ (hình chiếu)};
+  \draw[->, thick, red!70!black] (0,0) -- (-0.5,1.5) node[left] {$\bv_2=\ba_2-r_{12}\bq_1$};
+  \draw[->, thick, blue!70!black] (0,0) -- ({-1/sqrt(10)},{3/sqrt(10)}) node[left] {$\bq_2$};
+  \draw (1.5,0.5) ++(-0.095,-0.032) -- ++(0.032,-0.095);
+\end{tikzpicture}
+
+{\small Gram--Schmidt trong mặt phẳng: trừ hình chiếu lên $\bq_1$, phần còn lại vuông góc với $\bq_1$, chuẩn hoá được $\bq_2$.}
+\end{center}
+
+\subsection{Tổng quát}
+
+\begin{dinhly}[title={Phân rã QR (dạng rút gọn)}]
+Mọi $A\in\R^{m\times n}$ ($m\ge n$) có cột độc lập viết được $A=QR$ với $Q\in\R^{m\times n}$ có cột trực chuẩn và $R\in\R^{n\times n}$ tam giác trên, đường chéo dương; phân rã này duy nhất. Các cột $\bq_1,\dots,\bq_k$ sinh ra cùng không gian với $\ba_1,\dots,\ba_k$ với mọi $k$; đặc biệt $\Range(Q)=\Range(A)$.
+
+\emph{Dạng đầy đủ}: thêm $m-n$ cột trực chuẩn nữa thành $\tilde Q\in\R^{m\times m}$ trực giao, và $\tilde R=\begin{bmatrix}R\\0\end{bmatrix}\in\R^{m\times n}$. Octave: \code{qr(A,0)} cho dạng rút gọn, \code{qr(A)} cho dạng đầy đủ.
+\end{dinhly}
+
+\begin{phuongphap}[title={Gram--Schmidt cổ điển (CGS)}]
+Với $k=1,\dots,n$:
+\[
+r_{jk}=\bq_j^\top\ba_k\ (j<k),\qquad \bv_k=\ba_k-\sum_{j<k}r_{jk}\bq_j,\qquad r_{kk}=\|\bv_k\|,\qquad \bq_k=\bv_k/r_{kk}.
+\]
+Chi phí $\approx2mn^2$ flop.
+\end{phuongphap}
+\lstinputlisting{code/gram_schmidt_cd.m}
+
+\subsection{Mất trực giao và Gram--Schmidt cải biên}
+
+Trên giấy, CGS hoàn hảo. Trên máy, khi các cột của $A$ gần phụ thuộc, $\bv_k$ là hiệu của hai vector gần bằng nhau --- \emph{triệt tiêu} (bài 03) --- và sai số làm tròn nhỏ trong $r_{jk}$ bị khuếch đại: các $\bq_k$ tính ra \textbf{không còn vuông góc}.
+
+\textbf{Gram--Schmidt cải biên (MGS)} làm cùng các phép trừ nhưng theo thứ tự khác: ngay khi có $\bq_k$, trừ thành phần theo $\bq_k$ khỏi \emph{mọi} cột còn lại; hệ số $r_{kj}$ được tính từ cột \emph{đã được làm sạch một phần}, nên sai số của các bước trước được ``sửa'' dần. Tính tay hai cách cho cùng kết quả.
+\lstinputlisting{code/gram_schmidt_cb.m}
+
+\begin{vidu}[title={Thí nghiệm: đo $\|Q^\top Q-I\|$ khi $\kappa(A)$ tăng}]
+Tạo $A$ cỡ $50\times10$ với số điều kiện chọn trước $10^k$ (dùng \code{logspace} cho các hệ số co giãn), rồi đo độ ``mất trực giao'' của $Q$ tính ra.
+\begin{lstlisting}
+randn("seed", 1);
+m = 50;  n = 10;
+[U, ~] = qr(randn(m, n), 0);         % U: m x n cột trực chuẩn
+[W, ~] = qr(randn(n));               % W: n x n trực giao
+printf("   cond(A)     CGS        MGS        Householder\n");
+for k = [2 4 6 8 10 12]
+  A = U * diag(logspace(0, -k, n)) * W';      % cond(A) = 10^k
+  [Q1, ~] = gram_schmidt_cd(A);
+  [Q2, ~] = gram_schmidt_cb(A);
+  [Q3, ~] = householder_qr(A);
+  d = @(Q) norm(Q'*Q - eye(n));
+  printf("   1e%-2d    %.1e    %.1e    %.1e\n", k, d(Q1), d(Q2), d(Q3));
+end
+\end{lstlisting}
+\begin{ketqua}
+   cond(A)     CGS        MGS        Householder
+   1e2     3.6e-14    1.3e-14    1.5e-15
+   1e4     8.6e-10    8.1e-13    1.7e-15
+   1e6     1.4e-05    2.8e-11    1.2e-15
+   1e8     7.1e-02    9.8e-09    9.4e-16
+   1e10    1.1e+00    1.9e-07    1.2e-15
+   1e12    3.1e+00    1.2e-04    1.7e-15
+\end{ketqua}
+\begin{center}
+\includegraphics[width=0.85\linewidth]{hinh/mat_truc_giao.png}
+\end{center}
+CGS mất trực giao cỡ $\kappa^2\varepsilon_{\mathrm{mach}}$ (ở $\kappa=10^8$, $Q$ đã ``méo'' tới $7\%$), MGS cỡ $\kappa\varepsilon_{\mathrm{mach}}$, còn Householder (mục 6) luôn trực giao tới sai số máy, bất kể $\kappa$ \sach{GVL 5.2.9}{279}.
+\end{vidu}
+
+\begin{luuy}
+\textbf{Gram--Schmidt cổ điển chỉ dùng khi chắc chắn các cột ``rất độc lập''.} Một mẹo phổ biến: chạy CGS \emph{hai lần} (trực giao hoá lại $Q$ vừa tính) --- bài tập C2 cho thấy cách này cũng đưa $Q$ về trực giao tới sai số máy. Thư viện chuẩn (LAPACK, \code{qr} của Octave, \code{np.linalg.qr}) dùng Householder.
+\end{luuy}
+
+% =====================================================================
+\section{Phản xạ Householder}
+\sach{GVL 5.1.1--5.1.4}{258--260} \sach{GVL 5.2.2}{272} \sach{HJ Thm 2.1.13}{106--107}
+
+\subsection{Ý tưởng: dùng gương thay vì trừ hình chiếu}
+
+Gram--Schmidt \emph{xây} $Q$ từng cột bằng phép trừ (dễ triệt tiêu). Householder làm ngược lại: nhân $A$ bên trái với các ma trận \emph{trực giao} $H_1,H_2,\dots$ để \textbf{tạo số 0} dưới đường chéo, giống khử Gauss nhưng mỗi phép biến đổi đều bảo toàn độ dài:
+\[
+H_n\cdots H_2H_1A=\begin{bmatrix}R\\0\end{bmatrix}\quad\Longrightarrow\quad A=\underbrace{H_1H_2\cdots H_n}_{\tilde Q}\begin{bmatrix}R\\0\end{bmatrix}.
+\]
+Câu hỏi then chốt: cho vector $\bx$, tìm phép biến đổi trực giao đưa $\bx$ về $(\pm\|\bx\|,0,\dots,0)^\top$ (cùng độ dài --- bắt buộc, vì trực giao bảo toàn độ dài). Câu trả lời: \textbf{phản xạ qua một ``tấm gương''} nằm giữa $\bx$ và trục $\be_1$.
+
+\begin{center}
+\begin{tikzpicture}[scale=0.75]
+  \draw[->, gray] (-6,0) -- (4.5,0) node[right, black] {$\be_1$};
+  \draw[->, gray] (0,-1) -- (0,4.8);
+  \draw[thick, dashed, green!50!black] (-2.2,4.4) -- (0.5,-1) node[below, font=\small] {gương ($\perp\bv$)};
+  \draw[->, very thick] (0,0) -- (3,4) node[above right] {$\bx=(3,4)$};
+  \draw[->, very thick, blue!70!black] (0,0) -- (-5,0) node[above left] {$H\bx=(-5,0)$};
+  \draw[->, thick, red!70!black] (0,0) -- (3.2,1.6) node[right] {$\bv=\bx+5\be_1=(8,4)$ (thu nhỏ)};
+  \draw[dotted, thick] (3,4) -- (-5,0);
+  \fill (-1,2) circle (1.5pt);
+\end{tikzpicture}
+\end{center}
+
+\subsection{Làm tay trong $\R^2$}
+
+$\bx=(3,4)^\top$, $\|\bx\|=5$. Ta đưa $\bx$ về $(-5,0)^\top$ (lý do chọn dấu trừ: xem lưu ý dưới). Vector pháp tuyến của gương là hướng nối hai điểm: $\bv=\bx-(-5,0)^\top=(8,4)^\top$. Phản xạ qua gương vuông góc với $\bv$:
+\[
+H=I-\frac{2\,\bv\bv^\top}{\bv^\top\bv}=I-\frac{2}{80}\begin{bmatrix}64&32\\32&16\end{bmatrix}=\begin{bmatrix}-0.6&-0.8\\-0.8&0.6\end{bmatrix}.
+\]
+Kiểm tra: $H\bx=(-1.8-3.2,\ -2.4+2.4)=(-5,0)$ \checkmark. $H$ đối xứng và $H^\top H=H^2=I$ (phản xạ hai lần thì về chỗ cũ).
+
+\begin{dinhnghia}[title={Ma trận Householder (phép phản xạ)}]
+Với $\bv\in\R^m$, $\bv\ne\bzero$: $H=I-\dfrac{2\bv\bv^\top}{\bv^\top\bv}$. Nó đối xứng, trực giao, $H\bv=-\bv$, và $H\bw=\bw$ với mọi $\bw\perp\bv$ (vector nằm trên gương không đổi). Để đưa $\bx$ về $-\mathrm{sign}(x_1)\|\bx\|\be_1$, chọn
+\[
+\bv=\bx+\mathrm{sign}(x_1)\,\|\bx\|\,\be_1 .
+\]
+\end{dinhnghia}
+
+\begin{luuy}[title={Vì sao cộng cùng dấu (chọn $-5$ chứ không phải $+5$)?}]
+Cũng có thể phản xạ $\bx$ về $(+5,0)$, với $\bv=\bx-5\be_1=(-2,4)$. Nhưng nếu $\bx$ gần trùng hướng $\be_1$, ví dụ $\bx=(5,10^{-9})$, thì $x_1-\|\bx\|$ là hiệu hai số gần bằng nhau --- \emph{triệt tiêu} (bài 03), $\bv$ mất hết chữ số đúng. Cộng cùng dấu, $x_1+\mathrm{sign}(x_1)\|\bx\|$ không bao giờ triệt tiêu \sach{GVL 5.1.3}{259}.
+\end{luuy}
+
+\begin{tinhchat}[title={Không bao giờ tạo ma trận $H$}]
+Nhân $H$ với một vector chỉ cần một tích vô hướng và một phép cộng vector:
+\[
+H\by=\by-\frac{2(\bv^\top\by)}{\bv^\top\bv}\,\bv\qquad(\approx4m\text{ flop thay vì }2m^2).
+\]
+Áp lên ma trận $B$ ($m\times k$): $HB=B-\bv\big(\tfrac{2}{\bv^\top\bv}\bv^\top B\big)$, $\approx4mk$ flop \sach{GVL 5.1.4}{260}.
+\end{tinhchat}
+
+\subsection{QR bằng Householder: làm tay $3\times2$}
+
+Lại lấy $A=\begin{bmatrix}3&5\\4&0\\0&3\end{bmatrix}$.
+
+\textbf{Bước 1} (cột 1): $\bx=(3,4,0)$, $\|\bx\|=5$, $\bv_1=(3+5,4,0)=(8,4,0)$, $\bv_1^\top\bv_1=80$. Áp $H_1$ lên cột 1: thành $(-5,0,0)$. Áp lên cột 2: $\bv_1^\top\ba_2=40$, $H_1\ba_2=\ba_2-\tfrac{2\cdot40}{80}\bv_1=(5,0,3)-(8,4,0)=(-3,-4,3)$.
+\[
+H_1A=\begin{bmatrix}-5&-3\\0&-4\\0&3\end{bmatrix}.
+\]
+\textbf{Bước 2} (cột 2, chỉ phần từ hàng 2 trở xuống): $\bx=(-4,3)$, $\|\bx\|=5$, $x_1<0$ nên $\bv_2=(-4-5,3)=(-9,3)$, đưa $\bx$ về $(+5,0)$. Hàng 1 không bị đụng tới.
+\[
+H_2H_1A=\begin{bmatrix}-5&-3\\0&5\\0&0\end{bmatrix}=\begin{bmatrix}R\\0\end{bmatrix},\qquad R=\begin{bmatrix}-5&-3\\0&5\end{bmatrix}.
+\]
+So với Gram--Schmidt ($R=\begin{bmatrix}5&3\\0&5\end{bmatrix}$): hàng 1 đổi dấu, kéo theo cột 1 của $Q$ đổi dấu. Cả hai đều đúng: QR chỉ duy nhất \emph{khi bắt buộc} đường chéo của $R$ dương.
+
+\begin{phuongphap}[title={Householder QR \sachtd{GVL Alg.\ 5.2.1}{273}}]
+Với $k=1,\dots,n$: lấy $\bx=A(k{:}m,k)$, tạo $\bv_k$ như trên, cập nhật $A(k{:}m,k{:}n)\leftarrow H_kA(k{:}m,k{:}n)$, lưu $\bv_k$.
+Chi phí tạo $R$: $\approx2mn^2-\tfrac23n^3$ flop (gấp khoảng 2 lần phương trình chuẩn khi $m\gg n$). Thư viện chỉ lưu các $\bv_k$ (đè lên phần dưới đường chéo của $A$), \textbf{không} tạo $Q$.
+\end{phuongphap}
+
+\lstinputlisting{code/householder_qr.m}
+
+\begin{vidu}[title={Chạy thử: so với Gram--Schmidt}]
+\begin{lstlisting}
+A = [3 5; 4 0; 0 3];
+[Q1, R1] = gram_schmidt_cd(A)
+[Q2, R2, V] = householder_qr(A)
+\end{lstlisting}
+\begin{ketqua}
+Q1 =
+   0.6000   0.6400
+   0.8000  -0.4800
+        0   0.6000
+R1 =
+   5   3
+   0   5
+Q2 =
+  -0.6000   0.6400
+  -0.8000  -0.4800
+        0   0.6000
+R2 =
+  -5  -3
+   0   5
+V =
+   0.8944        0
+   0.4472  -0.9487
+        0   0.3162
+\end{ketqua}
+Các cột của \code{V} là $\bv_1=(8,4,0)/\sqrt{80}$ và $\bv_2=(0,-9,3)/\sqrt{90}$ đã chuẩn hoá. \code{qr(A,0)} của Octave cũng dùng Householder và có thể cho dấu khác --- đều đúng.
+\end{vidu}
+
+\begin{ynghia}[title={Phép quay Givens (một đoạn ngắn)}]
+Thay vì một tấm gương xoá cả cột, có thể dùng \textbf{phép quay} trong mặt phẳng của hai toạ độ $i,k$ để xoá \emph{một} phần tử: với $c=a/\sqrt{a^2+b^2}$, $s=b/\sqrt{a^2+b^2}$, $\begin{bmatrix}c&s\\-s&c\end{bmatrix}\begin{bmatrix}a\\b\end{bmatrix}=\begin{bmatrix}\sqrt{a^2+b^2}\\0\end{bmatrix}$. Givens tốn gấp rưỡi Householder cho ma trận đặc, nhưng rất hợp với ma trận thưa hoặc có cấu trúc (chỉ xoá đúng những ô khác 0) và với việc \emph{cập nhật} QR khi thêm một dòng dữ liệu mới (hồi quy trực tuyến) \sach{GVL 5.1.8}{263}, \sach{GVL 5.2.5}{276}.
+\end{ynghia}
+
+% =====================================================================
+\section{Giải bình phương tối thiểu bằng QR}
+\sach{GVL 5.3.3}{287}
+
+\subsection{Công thức}
+
+Có $A=QR$ (rút gọn). Thay vào phương trình chuẩn và dùng $Q^\top Q=I$:
+\[
+A^\top A\bx=A^\top\bb\ \Longleftrightarrow\ R^\top\underbrace{Q^\top Q}_{I}R\bx=R^\top Q^\top\bb\ \Longleftrightarrow\ \boxed{R\bx=Q^\top\bb}
+\]
+(bỏ $R^\top$ khả nghịch ở hai vế). Ta \textbf{không bao giờ tạo $A^\top A$}: chỉ cần $Q^\top\bb$ (một lần áp các phản xạ lên $\bb$) và một lần thế ngược với $R$.
+
+\begin{ynghia}[title={Đọc thêm: vì sao QR không bình phương số điều kiện}]
+Với QR đầy đủ $A=\tilde Q\begin{bmatrix}R\\0\end{bmatrix}$, đặt $\tilde Q^\top\bb=\begin{bmatrix}\bc_1\\\bc_2\end{bmatrix}$ ($\bc_1\in\R^n$). Vì $\tilde Q^\top$ bảo toàn độ dài:
+\[
+\|A\bx-\bb\|^2=\Big\|\tilde Q^\top A\bx-\tilde Q^\top\bb\Big\|^2=\|R\bx-\bc_1\|^2+\|\bc_2\|^2 .
+\]
+Số hạng thứ hai không phụ thuộc $\bx$; số hạng thứ nhất bằng 0 khi $R\bx=\bc_1$. Vậy nghiệm là $R^{-1}\bc_1$ và \textbf{phần dư nhỏ nhất} là $\|\bc_2\|$ (hàm \code{bptt\_qr} trả về số này). Hệ phải giải là $R\bx=\bc_1$ với $\kappa(R)=\kappa(A)$ (vì $A=QR$ và $Q$ không co giãn gì) --- không bị bình phương. Ngoài ra Householder là ổn định lùi: nghiệm tính được là nghiệm đúng của bài toán với $A,\bb$ bị nhiễu ở cỡ sai số máy \sach{GVL 5.3.7}{292}.
+\end{ynghia}
+
+\subsection{Làm tay: ba căn nhà, lần này bằng QR}
+
+$A=\begin{bmatrix}1&1\\1&2\\1&3\end{bmatrix}$, $\bb=(1,2,2)^\top$. Gram--Schmidt:
+$r_{11}=\|\ba_1\|=\sqrt3$, $\bq_1=\tfrac1{\sqrt3}(1,1,1)$;
+$r_{12}=\bq_1^\top\ba_2=\tfrac{6}{\sqrt3}=2\sqrt3$, $\bv_2=\ba_2-2(1,1,1)=(-1,0,1)$, $r_{22}=\sqrt2$, $\bq_2=\tfrac1{\sqrt2}(-1,0,1)$.
+
+$Q^\top\bb=\big(\tfrac{5}{\sqrt3},\ \tfrac{-1+2}{\sqrt2}\big)=\big(\tfrac5{\sqrt3},\tfrac1{\sqrt2}\big)$. Thế ngược $R\bx=Q^\top\bb$:
+\[
+\sqrt2\,w_1=\tfrac1{\sqrt2}\Rightarrow w_1=\tfrac12;\qquad \sqrt3\,w_0+2\sqrt3\cdot\tfrac12=\tfrac5{\sqrt3}\Rightarrow w_0=\tfrac53-1=\tfrac23 .
+\]
+Đúng như mục 2.3.
+\begin{lstlisting}
+[Q, R] = gram_schmidt_cb(A)
+c = Q'*b
+x = R \ c
+[x2, rn] = bptt_qr(A, b)          % Householder, kèm ||phần dư||
+\end{lstlisting}
+\begin{ketqua}
+Q =
+   5.7735e-01  -7.0711e-01
+   5.7735e-01  -3.1402e-16
+   5.7735e-01   7.0711e-01
+R =
+   1.7321   3.4641
+        0   1.4142
+c =
+   2.8868
+   0.7071
+x =
+   0.6667
+   0.5000
+x2 =
+   0.6667
+   0.5000
+rn = 0.4082
+\end{ketqua}
+$\|\br\|=\sqrt{1/6}\approx0.4082$, khớp mục 2. (Phần tử $-3.1\cdot10^{-16}$ là ``số 0'' của máy.)
+
+\subsection{Hàm Octave và so sánh ba cách}
+
+\lstinputlisting{code/bptt_qr.m}
+\lstinputlisting{code/bptt_pt_chuan.m}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}p{0.2\linewidth}p{0.2\linewidth}p{0.2\linewidth}p{0.3\linewidth}@{}}
+\toprule
+\textbf{Cách} & \textbf{Chi phí ($m\gg n$)} & \textbf{Sai số} & \textbf{Ghi chú}\\
+\midrule
+Phương trình chuẩn + Cholesky & $mn^2+\tfrac13n^3$ & $\sim\kappa(A)^2\varepsilon$ & nhanh nhất; vỡ khi $\kappa(A)\gtrsim10^8$\\
+QR Householder & $2mn^2-\tfrac23n^3$ & $\sim\kappa(A)\varepsilon$ (+ số hạng phụ thuộc phần dư) & chuẩn mực cho cột độc lập\\
+SVD (bài 08) & đắt hơn QR vài lần & như QR & xử lý cả khi thiếu hạng; \code{lstsq}, \code{LinearRegression}\\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+\begin{luuy}[title={\code{A\textbackslash b} với $A$ không vuông}]
+Octave trả về nghiệm BPTT khi $A$ có nhiều hàng hơn cột (và nghiệm có chuẩn nhỏ nhất nếu $A$ thiếu hạng), tính bằng thủ tục LAPACK dựa trên phân rã trực giao; MATLAB dùng QR có hoán vị cột. Bạn \emph{không bao giờ} cần viết \code{inv(A'*A)*A'*b}.
+\end{luuy}
+
+% =====================================================================
+\section{\code{LinearRegression.fit} thực sự làm gì}
+
+\subsection{Hồi quy giá nhà}
+
+Bảng giá nhà nhỏ dùng xuyên suốt (8 căn):
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+Căn & 1&2&3&4&5&6&7&8\\
+\midrule
+Diện tích (m$^2$) & 50&65&80&95&110&70&120&60\\
+Số phòng & 2&2&3&3&4&3&4&1\\
+Tuổi nhà (năm) & 10&5&15&2&8&20&1&12\\
+Giá (tỷ đồng) & 2.2&2.8&3.1&4.2&4.5&2.8&5.2&2.3\\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+Mô hình: giá $\approx w_0+w_1\cdot$diện tích$+w_2\cdot$phòng$+w_3\cdot$tuổi. Ma trận $X$ có 8 hàng, 4 cột (cột đầu toàn số 1).
+\begin{lstlisting}
+dt    = [50; 65; 80; 95; 110; 70; 120; 60];    % diện tích (m2)
+phong = [ 2;  2;  3;  3;   4;  3;   4;  1];    % số phòng
+tuoi  = [10;  5; 15;  2;   8; 20;   1; 12];    % tuổi nhà (năm)
+gia   = [2.2; 2.8; 3.1; 4.2; 4.5; 2.8; 5.2; 2.3];   % giá (tỷ đồng)
+X = [ones(8,1), dt, phong, tuoi];               % cột 1: hệ số chặn
+w = bptt_qr(X, gia)
+e = gia - X*w;                                  % phần dư
+printf("X' * e = %s\n", mat2str((X'*e)', 2));
+R2 = 1 - sum(e.^2) / sum((gia - mean(gia)).^2);
+printf("R^2 = %.4f\n", R2);
+printf("du doan nha 100 m2, 3 phong, 5 nam: %.3f ty\n", [1 100 3 5]*w);
+\end{lstlisting}
+\begin{ketqua}
+w =
+   0.531563
+   0.033184
+   0.167937
+  -0.033106
+X' * e = [-4.4e-15 -2.6e-13 -8.9e-15 -5.4e-14]
+R^2 = 0.9954
+du doan nha 100 m2, 3 phong, 5 nam: 4.188 ty
+\end{ketqua}
+Đọc mô hình: mỗi m$^2$ thêm $\approx33$ triệu, mỗi phòng thêm $\approx168$ triệu, mỗi năm tuổi bớt $\approx33$ triệu (với 8 điểm dữ liệu tự tạo, đừng tin quá!). $X^\top\be\approx\bzero$: phần dư vuông góc với mọi cột, đúng như lý thuyết.
+
+\subsection{Mở hộp đen}
+
+Đối chiếu với scikit-learn, rồi tự làm lại từng bước bên trong \code{fit}:
+\begin{pycode}
+import numpy as np
+import scipy.linalg as sl
+from sklearn.linear_model import LinearRegression
+
+dt    = [50, 65, 80, 95, 110, 70, 120, 60]
+phong = [ 2,  2,  3,  3,   4,  3,   4,  1]
+tuoi  = [10,  5, 15,  2,   8, 20,   1, 12]
+gia   = np.array([2.2, 2.8, 3.1, 4.2, 4.5, 2.8, 5.2, 2.3])
+F = np.column_stack([dt, phong, tuoi]).astype(float)   # 3 đặc trưng
+X = np.column_stack([np.ones(8), F])                   # thêm cột 1
+Q, R = np.linalg.qr(X)                 # QR rút gọn: Q 8x4, R 4x4
+w = sl.solve_triangular(R, Q.T @ gia)  # R w = Q^T y
+m = LinearRegression().fit(F, gia)
+print("QR      :", np.round(w, 6))
+print("sklearn :", np.round(np.r_[m.intercept_, m.coef_], 6))
+print(f"R^2 sklearn = {m.score(F, gia):.4f}")
+
+Xm, ym = F.mean(axis=0), gia.mean()
+Fc, yc = F - Xm, gia - ym                         # 1. trung tâm hoá
+coef, _, rank, sv = sl.lstsq(Fc, yc)              # 2. lstsq (LAPACK gelsd)
+intercept = ym - Xm @ coef                        # 3. hệ số chặn
+print("coef     :", np.round(coef, 6), " intercept:", round(intercept, 6))
+print("rank_    :", rank, m.rank_, "  singular_:", np.round(sv, 3))
+\end{pycode}
+\begin{ketqua}
+QR      : [ 0.531563  0.033184  0.167937 -0.033106]
+sklearn : [ 0.531563  0.033184  0.167937 -0.033106]
+R^2 sklearn = 0.9954
+coef     : [ 0.033184  0.167937 -0.033106]  intercept: 0.531563
+rank_    : 3 3   singular_: [66.553 14.536  1.149]
+\end{ketqua}
+
+\begin{phuongphap}[title={\code{LinearRegression.fit(X, y)} với dữ liệu đặc (scikit-learn 1.10)}]
+\begin{enumerate}
+  \item \textbf{Trung tâm hoá} (khi \code{fit\_intercept=True}): $X_c=X-\bar\bx^\top$, $\by_c=\by-\bar y$. (Vì sao điều này tách được hệ số chặn: mục 9.)
+  \item \textbf{Giải BPTT} $\min\|X_c\bw-\by_c\|$ bằng \code{scipy.linalg.lstsq}, mặc định gọi thủ tục LAPACK \code{gelsd} --- dựa trên \textbf{SVD} (bài 08), không phải phương trình chuẩn. Thuộc tính \code{rank\_} và \code{singular\_} chính là hạng và các giá trị kỳ dị mà thủ tục này tính ra.
+  \item \textbf{Hệ số chặn} $w_0=\bar y-\bar\bx^\top\bw$.
+\end{enumerate}
+Các nhánh khác: \code{positive=True} dùng \code{scipy.optimize.nnls}; $X$ thưa dùng phương pháp lặp \code{lsqr} (bài 10).
+\end{phuongphap}
+
+\begin{ynghia}[title={Vậy QR để làm gì nếu scikit-learn dùng SVD?}]
+QR và SVD đều là ``phân rã trực giao'': cả hai tránh tạo $X^\top X$, nên cùng độ chính xác $\sim\kappa(X)\varepsilon$ khi cột độc lập. SVD đắt hơn nhưng xử lý được trường hợp \emph{thiếu hạng} (đa cộng tuyến hoàn hảo): khi đó BPTT có vô số nghiệm, SVD chọn nghiệm có chuẩn nhỏ nhất (bài 08; bài tập C5 cho thấy hiện tượng này). QR là bước đệm tự nhiên để hiểu SVD, và là thứ \code{statsmodels.OLS(method='qr')}, \code{numpy.polynomial}, R \code{lm()} dùng.
+\end{ynghia}
+
+\begin{vidu}[title={\code{load\_diabetes}: ba cách so với scikit-learn}]
+\begin{pycode}
+from sklearn.datasets import load_diabetes
+Xd, yd = load_diabetes(return_X_y=True)
+A = np.column_stack([np.ones(len(yd)), Xd])        # 442 x 11
+w_pt = np.linalg.solve(A.T @ A, A.T @ yd)          # phương trình chuẩn
+Q, R = np.linalg.qr(A)
+w_qr = sl.solve_triangular(R, Q.T @ yd)            # QR
+w_ls = np.linalg.lstsq(A, yd, rcond=None)[0]       # SVD (bài 08)
+lr = LinearRegression().fit(Xd, yd)
+w_sk = np.r_[lr.intercept_, lr.coef_]
+for ten, w in [("pt chuẩn", w_pt), ("QR", w_qr), ("lstsq", w_ls)]:
+    print(f"{ten:9s}: chênh lệch với sklearn = {np.abs(w - w_sk).max():.1e}")
+print(f"cond(A) = {np.linalg.cond(A):.1f}, cond(A^T A) = {np.linalg.cond(A.T @ A):.1f}")
+\end{pycode}
+\begin{ketqua}
+pt chuẩn : chênh lệch với sklearn = 2.2e-11
+QR       : chênh lệch với sklearn = 6.8e-13
+lstsq    : chênh lệch với sklearn = 1.3e-12
+cond(A) = 227.2, cond(A^T A) = 51631.1
+\end{ketqua}
+Với $\kappa(A)\approx227$ (nhỏ), cả ba cách đều tốt; phương trình chuẩn kém hơn khoảng 30 lần --- đúng tỉ lệ $\kappa(A)^2/\kappa(A)$ nếu tính thô. Với dữ liệu đa cộng tuyến hoặc đặc trưng đa thức, khoảng cách đó thành hàng triệu lần (mục 3).
+\end{vidu}
+
+% =====================================================================
+\section{Ridge là bình phương tối thiểu mở rộng}
+\sach{GVL 6.1.4}{331}
+
+\subsection{Dữ liệu ảo}
+
+Ridge cực tiểu $\|A\bx-\bb\|^2+\alpha\|\bx\|^2$. Viết $\alpha\|\bx\|^2=\|\sqrt\alpha\,I\bx-\bzero\|^2$ rồi ghép hai tổng bình phương thành một:
+\[
+\|A\bx-\bb\|^2+\alpha\|\bx\|^2=\left\|\begin{bmatrix}A\\\sqrt\alpha\,I\end{bmatrix}\bx-\begin{bmatrix}\bb\\\bzero\end{bmatrix}\right\|^2 .
+\]
+Ridge \textbf{chính là} BPTT thông thường với ma trận $\tilde A=\begin{bmatrix}A\\\sqrt\alpha I\end{bmatrix}$ cao hơn $n$ hàng: như thêm $n$ ``quan sát ảo'', quan sát thứ $j$ nói ``$\sqrt\alpha\,x_j\approx0$''. Phương trình chuẩn của nó: $\tilde A^\top\tilde A\bx=\tilde A^\top\tilde\bb$, tức $(A^\top A+\alpha I)\bx=A^\top\bb$ --- đúng hệ của bài 05. Các cột của $\tilde A$ luôn độc lập (khối $\sqrt\alpha I$ bảo đảm), nên nghiệm luôn duy nhất. Giải bằng QR của $\tilde A$ thì không cần tạo $A^\top A+\alpha I$.
+
+\subsection{Vì sao trung tâm hoá tách được hệ số chặn}
+
+Với mô hình $w_0\mathbf1+X\bw$, đạo hàm của $\|\by-w_0\mathbf1-X\bw\|^2+\alpha\|\bw\|^2$ theo $w_0$ (không bị phạt) bằng 0 cho $\sum_i(y_i-w_0-\bx_i^\top\bw)=0$, tức
+\[
+w_0=\bar y-\bar\bx^\top\bw .
+\]
+Thay lại: $\by-w_0\mathbf1-X\bw=(\by-\bar y\mathbf1)-(X-\mathbf1\bar\bx^\top)\bw=\by_c-X_c\bw$. Bài toán còn lại chỉ theo $\bw$, với dữ liệu đã trung tâm hoá. Đúng cho cả hồi quy thường ($\alpha=0$) --- đó là bước 1 của \code{fit} ở mục 8.
+
+\lstinputlisting{code/ridge_bptt.m}
+
+\begin{vidu}[title={Cùng kết quả với \code{Ridge} và với Cholesky ở bài 05}]
+\begin{pycode}
+alpha = 1.0
+Xc, yc = Xd - Xd.mean(axis=0), yd - yd.mean()
+p = Xd.shape[1]
+A_mr = np.vstack([Xc, np.sqrt(alpha) * np.eye(p)])     # (442+10) x 10
+b_mr = np.r_[yc, np.zeros(p)]
+Q, R = np.linalg.qr(A_mr)
+w = sl.solve_triangular(R, Q.T @ b_mr)
+rg = Ridge(alpha=alpha).fit(Xd, yd)
+print("QR mở rộng:", np.round(w[:4], 4))
+print("sklearn   :", np.round(rg.coef_[:4], 4))
+print(f"chênh lệch lớn nhất: {np.abs(w - rg.coef_).max():.1e}")
+\end{pycode}
+\begin{ketqua}
+QR mở rộng: [ 29.4661 -83.1543 306.3527 201.6277]
+sklearn   : [ 29.4661 -83.1543 306.3527 201.6277]
+chênh lệch lớn nhất: 5.7e-13
+\end{ketqua}
+(\code{Ridge} được nhập bằng \code{from sklearn.linear\_model import Ridge}.) Octave, với file \code{code/diabetes.csv} của bài 05 (xuất ở mục ``Ứng dụng KHDL: tự viết \code{Ridge(solver='cholesky')}'' của bài đó):
+\begin{lstlisting}
+D = csvread('../05_cholesky_thua/code/diabetes.csv');  X = D(:,1:10);  y = D(:,11);
+[w, w0] = ridge_bptt(X, y, 1.0);  w(1:4)', w0
+\end{lstlisting}
+\begin{ketqua}
+ans =
+    29.466   -83.154   306.353   201.628
+w0 = 152.13
+\end{ketqua}
+Trùng từng chữ số với \code{ridge\_cholesky} của bài 05: hai đường (phương trình chuẩn + Cholesky, và QR của ma trận mở rộng) dẫn đến cùng nghiệm, khác nhau ở độ an toàn số học.
+\end{vidu}
+
+\begin{ungdung}[title={Bình phương tối thiểu trong KHDL}]
+\begin{itemize}
+  \item \code{LinearRegression}, \code{Ridge}, \code{PolynomialFeatures}+hồi quy, hồi quy spline: đều là BPTT (có thể mở rộng).
+  \item \textbf{Hồi quy có trọng số} (\code{sample\_weight}): nhân hàng $i$ của $A,\bb$ với $\sqrt{s_i}$ rồi giải BPTT thường \sach{GVL 6.1.1}{328}.
+  \item Bước cập nhật của \textbf{Gauss--Newton/Levenberg--Marquardt} (khớp mô hình phi tuyến, \code{scipy.optimize.least\_squares}): mỗi vòng giải một BPTT tuyến tính; LM chính là ``Ridge'' cho bước cập nhật.
+  \item Hiệu chỉnh camera, định vị GPS, khớp đường cong trong thí nghiệm: BPTT với vài chục đến vài triệu dòng.
+\end{itemize}
+\end{ungdung}
+
+% =====================================================================
+\section*{Tổng kết}
+\addcontentsline{toc}{section}{Tổng kết}
+
+\begin{tongket}
+\begin{itemize}
+  \item Hệ nhiều phương trình hơn ẩn thường vô nghiệm; \textbf{BPTT} tìm $\bx$ làm $\|A\bx-\bb\|$ nhỏ nhất. \code{LinearRegression.fit} giải đúng bài toán này (sau khi trung tâm hoá).
+  \item Hình học: $A\hat\bx$ là \textbf{hình chiếu} của $\bb$ lên $\Range(A)$; phần dư $\perp$ mọi cột $\Rightarrow$ \textbf{phương trình chuẩn} $A^\top A\hat\bx=A^\top\bb$; nghiệm duy nhất $\iff$ cột độc lập. Có hệ số chặn $\Rightarrow$ tổng phần dư bằng 0. $R^2=1-\|\br\|^2/\|\bb-\bar b\|^2$.
+  \item Phương trình chuẩn bình phương số điều kiện: $\kappa(A^\top A)=\kappa(A)^2$ --- mất gấp đôi số chữ số; ví dụ Läuchli, đa thức bậc cao.
+  \item Ma trận trực giao: $Q^\top Q=I$, bảo toàn độ dài, $\kappa=1$. Có cơ sở trực chuẩn thì hệ số chỉ là tích vô hướng.
+  \item $A=QR$: Gram--Schmidt (cổ điển mất trực giao $\sim\kappa^2\varepsilon$, cải biên $\sim\kappa\varepsilon$), \textbf{Householder} (phản xạ, $\bv=\bx+\mathrm{sign}(x_1)\|\bx\|\be_1$, trực giao tới sai số máy, $2mn^2-\tfrac23n^3$ flop). Givens cho cấu trúc thưa/cập nhật.
+  \item BPTT bằng QR: $R\bx=Q^\top\bb$, phần dư nhỏ nhất $=\|\bc_2\|$. scikit-learn dùng SVD (\code{gelsd}) --- cùng họ phân rã trực giao, bài 08.
+  \item Ridge = BPTT với $\begin{bmatrix}A\\\sqrt\alpha I\end{bmatrix}$, $\begin{bmatrix}\bb\\\bzero\end{bmatrix}$; trung tâm hoá tách hệ số chặn.
+\end{itemize}
+\end{tongket}
+
+\begin{tukiemtra}
+\begin{enumerate}
+  \item Vì sao hệ $A\bx=\bb$ với $A$ cỡ $1000\times10$ hầu như luôn vô nghiệm? ``Nghiệm'' của \code{LinearRegression} là gì?
+  \item Vẽ hình và giải thích bằng hình: vì sao phần dư của nghiệm BPTT vuông góc với mọi cột của $A$?
+  \item Từ điều kiện vuông góc, suy ra phương trình chuẩn. Khi nào nghiệm duy nhất?
+  \item Vì sao tổng phần dư bằng 0 khi mô hình có hệ số chặn? Nếu bỏ hệ số chặn (\code{fit\_intercept=False}) thì sao?
+  \item $\kappa(A)=10^6$. Giải bằng phương trình chuẩn còn khoảng mấy chữ số đúng? Bằng QR?
+  \item Trong ví dụ Läuchli, thông tin bị mất ở bước nào --- trước khi giải hay trong khi giải?
+  \item Nếu $Q$ có cột trực chuẩn, nghiệm BPTT $\min\|Q\bx-\bb\|$ là gì? Tại sao không cần giải hệ?
+  \item Gram--Schmidt cổ điển và cải biên khác nhau ở đâu? Bản nào mất trực giao nhanh hơn?
+  \item Viết vector Householder đưa $\bx=(3,4)$ về trục $\be_1$. Vì sao chọn dấu cộng cùng dấu $x_1$?
+  \item Vì sao thư viện không tạo ma trận $H_k$ hay $Q$ khi giải BPTT?
+  \item Viết Ridge thành một bài toán BPTT. Vì sao nó luôn có nghiệm duy nhất?
+  \item \textbf{Giải thích cho bạn cùng lớp bằng lời} (không công thức): \code{LinearRegression.fit} làm gì từ lúc nhận \code{X, y} đến lúc có \code{coef\_} và \code{intercept\_}, và vì sao nó không tính $(X^\top X)^{-1}$.
+\end{enumerate}
+\end{tukiemtra}
+
+\section*{Thuật ngữ Việt--Anh}
+\addcontentsline{toc}{section}{Thuật ngữ Việt--Anh}
+\begin{center}
+{\small
+\begin{tabular}{@{}p{0.44\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Tiếng Việt} & \textbf{Tiếng Anh}\\
+\midrule
+bình phương tối thiểu (BPTT) & least squares (LS)\\
+phần dư & residual\\
+phương trình chuẩn & normal equations\\
+hình chiếu vuông góc & orthogonal projection\\
+không gian cột, ảnh & column space, range\\
+hệ số xác định & coefficient of determination, $R^2$\\
+trực giao, trực chuẩn & orthogonal, orthonormal\\
+ma trận trực giao & orthogonal matrix\\
+phân rã QR (rút gọn / đầy đủ) & QR factorization (thin/reduced / full)\\
+Gram--Schmidt cổ điển / cải biên & classical / modified Gram--Schmidt (CGS/MGS)\\
+mất trực giao & loss of orthogonality\\
+phép phản xạ Householder & Householder reflection/transformation\\
+phép quay Givens & Givens rotation\\
+trung tâm hoá & centering\\
+hệ số chặn & intercept\\
+thiếu hạng & rank deficient\\
+hồi quy Ridge, chính quy hoá Tikhonov & ridge regression, Tikhonov regularization\\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+\begin{doichieu}[title={Đọc thêm từ sách}]
+\begin{itemize}
+  \item \textbf{GVL} (trang PDF): 5.1 Householder và Givens --- 5.1.1--5.1.3 \sach{GVL}{258--259}, áp dụng 5.1.4 \sach{GVL}{260}, Givens 5.1.8 \sach{GVL}{263}; 5.2 QR --- tồn tại 5.2.1 \sach{GVL}{270}, Householder QR 5.2.2 (Alg.\ 5.2.1) \sach{GVL}{272--273}, Givens QR 5.2.5 \sach{GVL}{276}, Gram--Schmidt cổ điển và cải biên 5.2.7--5.2.8 \sach{GVL}{278--279}, công và độ chính xác 5.2.9 \sach{GVL}{279}; 5.3 BPTT đủ hạng --- 5.3.1 \sach{GVL}{284}, phương trình chuẩn 5.3.2 \sach{GVL}{286}, BPTT qua QR 5.3.3 \sach{GVL}{287}, độ nhạy 5.3.6 \sach{GVL}{289}, phương trình chuẩn và QR 5.3.7 \sach{GVL}{292}; 6.1 Trọng số và chính quy hoá: hàng có trọng số 6.1.1 \sach{GVL}{328}, Ridge 6.1.4 \sach{GVL}{331}.
+  \item \textbf{HJ}: 2.1 Ma trận unita (trực giao), Householder \sach{HJ}{106--107}, Định lý QR 2.1.14 \sach{HJ}{108}.
+  \item \textbf{Wendland}: \sachmuc{Wendland ch.3} (QR, bình phương tối thiểu).
+\end{itemize}
+\end{doichieu}
+
+\end{document}

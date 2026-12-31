@@ -1,0 +1,1151 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 7: TRỊ RIÊNG VÀ VECTOR RIÊNG}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 7. Trị riêng và vector riêng}
+\def\coversubtitle{Hướng nào ma trận không xoay? Chuỗi Markov, phương pháp luỹ thừa, PageRank, thuật toán QR, phân cụm phổ}
+\input{../_template/preamble.tex}
+\newcommand{\sacht}[2]{{\normalfont\small[#1, tr.~#2]}}
+\providecommand{\bv}{\mathbf{v}}
+\providecommand{\bq}{\mathbf{q}}
+\providecommand{\bw}{\mathbf{w}}
+\providecommand{\br}{\mathbf{r}}
+\providecommand{\bone}{\mathbf{1}}
+\providecommand{\Null}{\operatorname{Null}}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+% =====================================================================
+\section*{Mở đầu}
+\addcontentsline{toc}{section}{Mở đầu}
+
+\begin{dongco}[title={Câu hỏi của bài này}]
+\textbf{Hướng nào ma trận không xoay? Vì sao Google, PCA, chuỗi Markov đều cần nó?}
+
+Ở bài 02 bạn đã thấy: nhân $A\bx$ là \emph{biến đổi} vector $\bx$ --- vừa xoay, vừa co giãn. Nhưng với hầu hết ma trận, có vài hướng đặc biệt mà $A$ \emph{không xoay}, chỉ kéo dài hoặc co lại. Biết các hướng đó (vector riêng) và hệ số co giãn (trị riêng) là biết ``bộ xương'' của ma trận: nó cho ta trạng thái dài hạn của một chuỗi Markov, thứ hạng các trang web của Google, hướng dữ liệu trải rộng nhất (PCA, bài 08), và cách chia đồ thị thành cụm.
+\end{dongco}
+
+\noindent\textbf{Sau bài này bạn sẽ:}
+\begin{enumerate}
+  \item Giải thích bằng hình $A\bv=\lambda\bv$ nghĩa là gì, và tự tính trị riêng, vector riêng của ma trận $2\times2$ bằng tay.
+  \item Chéo hoá $A=V\Lambda V^{-1}$ và dùng nó để dự đoán $A^k\bx$ khi $k$ lớn (thị phần dài hạn, thời tiết dài hạn).
+  \item Phát biểu định lý phổ cho ma trận đối xứng và dùng nó để kiểm tra xác định dương, đọc ma trận hiệp phương sai.
+  \item Cài đặt phương pháp luỹ thừa, luỹ thừa nghịch đảo có dịch chuyển, giải thích vì sao tốc độ phụ thuộc $|\lambda_2/\lambda_1|$.
+  \item Tự tính PageRank cho một website nhỏ và đối chiếu với \code{eig}; hiểu thuật toán QR mà \code{eig} dùng ở mức ý tưởng.
+  \item Ước lượng nhanh trị riêng bằng đĩa Gershgorin; dùng vector riêng của Laplacian để phân cụm đồ thị.
+\end{enumerate}
+
+\noindent\textbf{Cần nhớ từ bài trước:}
+\begin{itemize}
+  \item $A\bx$ là tổ hợp các cột của $A$; ma trận là một phép biến đổi (bài 02, mục ``Ma trận là một phép biến đổi''). $A\bx=\bzero$ có nghiệm $\bx\neq\bzero$ $\iff$ $A$ suy biến (bài 02, mục ``Ma trận nghịch đảo'') $\iff$ $\det A=0$ (bài 04, mục ``Định thức qua LU'').
+  \item Phân rã LU giải nhiều hệ cùng ma trận với chi phí $2n^3/3$ một lần, sau đó mỗi vế phải chỉ $2n^2$ (bài 04).
+  \item Ma trận xác định dương: $\bx^\top A\bx>0$ với mọi $\bx\ne\bzero$; bài 05 đã hứa ``$\iff$ mọi trị riêng $>0$'' --- bài này chứng minh.
+  \item Ma trận trực giao $Q^\top Q=I$ và phân rã $A=QR$, hàm \code{qr} (bài 06).
+\end{itemize}
+
+% =====================================================================
+\section{Một câu chuyện: khách hàng chuyển nhà mạng}
+
+\begin{dongco}
+Bạn làm phân tích dữ liệu cho một công ty viễn thông. Có hai nhà mạng A và B. Từ dữ liệu lịch sử bạn ước lượng được: mỗi tháng, $90\%$ khách của A ở lại A, $10\%$ chuyển sang B; $80\%$ khách của B ở lại B, $20\%$ chuyển sang A. Hiện mỗi mạng có $50\%$ thị phần. \emph{Về lâu dài thị phần sẽ ra sao?} Có ổn định không, hay dao động mãi?
+\end{dongco}
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth, node distance=4cm, every node/.style={font=\small}]
+  \node[circle, draw=teal!60!black, fill=teal!8, minimum size=1.3cm] (A) {Mạng A};
+  \node[circle, draw=orange!70!black, fill=orange!8, minimum size=1.3cm, right=of A] (B) {Mạng B};
+  \draw[->, thick] (A) to[bend left=20] node[above] {$0{,}1$} (B);
+  \draw[->, thick] (B) to[bend left=20] node[below] {$0{,}2$} (A);
+  \draw[->, thick] (A) to[loop left] node[left] {$0{,}9$} (A);
+  \draw[->, thick] (B) to[loop right] node[right] {$0{,}8$} (B);
+\end{tikzpicture}
+\end{center}
+
+\paragraph{Viết thành ma trận.} Gọi $\bx_k=(a_k,b_k)^\top$ là thị phần tháng $k$. Thị phần tháng sau:
+\[
+a_{k+1}=0{,}9\,a_k+0{,}2\,b_k,\qquad b_{k+1}=0{,}1\,a_k+0{,}8\,b_k
+\quad\Longleftrightarrow\quad
+\bx_{k+1}=P\bx_k,\quad P=\begin{bmatrix}0{,}9&0{,}2\\0{,}1&0{,}8\end{bmatrix}.
+\]
+Cột $j$ của $P$ là ``khách của mạng $j$ đi đâu'': các số không âm, \emph{tổng mỗi cột bằng 1}. Ma trận như vậy gọi là \textbf{ma trận chuyển trạng thái} (ngẫu nhiên theo cột) của một \textbf{chuỗi Markov}.
+
+\paragraph{Tính tay hai tháng đầu.} $\bx_0=(0{,}5;\,0{,}5)$.
+\begin{itemize}
+  \item Tháng 1: $a_1=0{,}9\cdot0{,}5+0{,}2\cdot0{,}5=0{,}55$, \ $b_1=0{,}1\cdot0{,}5+0{,}8\cdot0{,}5=0{,}45$.
+  \item Tháng 2: $a_2=0{,}9\cdot0{,}55+0{,}2\cdot0{,}45=0{,}495+0{,}09=0{,}585$, \ $b_2=0{,}055+0{,}36=0{,}415$.
+\end{itemize}
+Để máy làm tiếp:
+\begin{lstlisting}
+P = [0.9 0.2; 0.1 0.8];   % cột j: xác suất rời mạng j sang mạng i
+x = [0.5; 0.5];           % tháng 0: mỗi mạng 50% khách
+for k = 1:30
+  x = P * x;
+  if any(k == [1 2 3 5 10 20 30])
+    printf("thang %2d:  A = %.4f   B = %.4f\n", k, x(1), x(2));
+  end
+end
+\end{lstlisting}
+\begin{ketqua}
+thang  1:  A = 0.5500   B = 0.4500
+thang  2:  A = 0.5850   B = 0.4150
+thang  3:  A = 0.6095   B = 0.3905
+thang  5:  A = 0.6387   B = 0.3613
+thang 10:  A = 0.6620   B = 0.3380
+thang 20:  A = 0.6665   B = 0.3335
+thang 30:  A = 0.6667   B = 0.3333
+\end{ketqua}
+
+Thị phần tiến về $(2/3,\ 1/3)$ và đứng yên ở đó. Thử kiểm tra:
+\[
+P\begin{bmatrix}2/3\\1/3\end{bmatrix}=\begin{bmatrix}0{,}9\cdot\frac23+0{,}2\cdot\frac13\\[2pt]0{,}1\cdot\frac23+0{,}8\cdot\frac13\end{bmatrix}=\begin{bmatrix}\frac{1{,}8+0{,}2}{3}\\[2pt]\frac{0{,}2+0{,}8}{3}\end{bmatrix}=\begin{bmatrix}2/3\\1/3\end{bmatrix}.
+\]
+Nhân với $P$ mà vector \emph{không đổi}. Đây là ví dụ đầu tiên của một \textbf{vector riêng}: $P\bv=1\cdot\bv$. Ba câu hỏi tự nhiên nảy ra, và cả bài này trả lời chúng:
+\begin{enumerate}
+  \item Làm sao tìm $\bv$ mà không phải lặp 30 lần? (mục 3: đa thức đặc trưng; mục 6: phương pháp luỹ thừa)
+  \item Vì sao lặp lại hội tụ, và nhanh cỡ nào? (mục 4: chéo hoá)
+  \item Với ma trận cỡ hàng tỷ (mạng web), làm thế nào? (mục 7: PageRank)
+\end{enumerate}
+
+% =====================================================================
+\section{Trị riêng và vector riêng: hình học trước, định nghĩa sau}
+
+\subsection{Thí nghiệm: nhân một ma trận với vài vector}
+Lấy $A=\begin{bmatrix}2&1\\1&2\end{bmatrix}$ và nhân với ba vector:
+\begin{lstlisting}
+A = [2 1; 1 2];
+A*[1; 1]
+A*[1; -1]
+A*[1; 0]
+\end{lstlisting}
+\begin{ketqua}
+ans =
+   3
+   3
+
+ans =
+   1
+  -1
+
+ans =
+   2
+   1
+\end{ketqua}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.95, >=Stealth]
+  \draw[->, gray] (-2.2,0) -- (3.6,0) node[right] {$x_1$};
+  \draw[->, gray] (0,-1.6) -- (0,3.6) node[above] {$x_2$};
+  \draw[dashed, teal!50] (-1.2,-1.2) -- (3.5,3.5);
+  \draw[dashed, purple!50] (-1.4,1.4) -- (1.5,-1.5);
+  % (1,1) -> (3,3)
+  \draw[->, very thick, teal!70!black] (0,0) -- (1,1) node[left=2pt] {$\bv_1=(1,1)$};
+  \draw[->, thick, teal!70!black, opacity=0.5] (0,0) -- (3,3) node[right] {$A\bv_1=(3,3)=3\bv_1$};
+  % (1,-1) -> (1,-1)
+  \draw[->, very thick, purple!70!black] (0,0) -- (1,-1) node[below right] {$\bv_2=(1,-1)=A\bv_2$};
+  % (1,0) -> (2,1)
+  \draw[->, very thick, orange!80!black] (0,0) -- (1,0) node[below] {$\be_1$};
+  \draw[->, thick, orange!80!black, opacity=0.6] (0,0) -- (2,1) node[right] {$A\be_1=(2,1)$ \ (bị xoay)};
+\end{tikzpicture}
+\end{center}
+
+Quan sát:
+\begin{itemize}
+  \item $(1,1)$ được kéo dài gấp 3 lần, \emph{vẫn nằm trên đường thẳng cũ}.
+  \item $(1,-1)$ giữ nguyên (kéo dài gấp 1 lần).
+  \item $(1,0)$ biến thành $(2,1)$: \emph{đổi hướng}. Hầu hết các vector đều bị đổi hướng như vậy.
+\end{itemize}
+Hai đường thẳng nét đứt là hai ``hướng không xoay'' của $A$. Trên mỗi hướng đó, $A$ chỉ hành xử như một con số: nhân 3, hoặc nhân 1.
+
+\begin{dinhnghia}[title={Trị riêng, vector riêng}]
+Cho $A\in\R^{n\times n}$ (ma trận vuông $n$ hàng, $n$ cột, phần tử thực). Số $\lambda$ (đọc ``lam-đa'') là một \textbf{trị riêng} của $A$ nếu có vector $\bv\ne\bzero$ sao cho
+\[
+A\bv=\lambda\bv .
+\]
+Khi đó $\bv$ là một \textbf{vector riêng} ứng với $\lambda$. Cặp $(\lambda,\bv)$ gọi là \textbf{cặp riêng}. Tập mọi trị riêng của $A$ gọi là \textbf{phổ} của $A$, ký hiệu $\lambda(A)$. Số $\rho(A)=\max|\lambda_i|$ là \textbf{bán kính phổ}.
+\end{dinhnghia}
+
+\begin{ynghia}
+\begin{itemize}
+  \item \textbf{$\bv\neq\bzero$ là bắt buộc}: vì $A\bzero=\lambda\bzero$ với mọi $\lambda$, vector không chẳng nói lên điều gì.
+  \item \textbf{Vector riêng chỉ xác định một hướng}: nếu $A\bv=\lambda\bv$ thì $A(c\bv)=\lambda(c\bv)$ với mọi $c\ne0$. Vì vậy \code{eig} trả về vector đã chuẩn hoá $\|\bv\|_2=1$, và có thể khác dấu giữa Octave và NumPy --- cả hai đều đúng.
+  \item \textbf{$\lambda$ có thể âm} (lật ngược hướng), bằng 0 (ép dẹt hướng đó --- $A$ suy biến), hoặc \textbf{phức} (ma trận thật sự xoay, không có hướng thực nào giữ nguyên).
+\end{itemize}
+\end{ynghia}
+
+\begin{vidu}[title={Phép chiếu: trị riêng 1 và 0}]
+Ma trận chiếu vuông góc lên đường thẳng $x_1=x_2$ là $\Pi=\frac12\begin{bmatrix}1&1\\1&1\end{bmatrix}$. Không cần tính gì, hình học cho ngay:
+\begin{itemize}
+  \item vector nằm \emph{trên} đường thẳng, như $(1,1)$, chiếu xong vẫn là chính nó: $\Pi(1,1)^\top=(1,1)^\top$, trị riêng $1$;
+  \item vector \emph{vuông góc} với đường thẳng, như $(1,-1)$, chiếu xong thành $\bzero$: trị riêng $0$.
+\end{itemize}
+Kiểm tra: $\Pi(1,-1)^\top=\frac12(1-1,\,1-1)^\top=(0,0)^\top$. Đúng.
+\end{vidu}
+
+\begin{phanvidu}[title={Phép quay $90^\circ$: không có hướng thực nào giữ nguyên}]
+$R=\begin{bmatrix}0&-1\\1&0\end{bmatrix}$ quay mọi vector $90^\circ$ ngược chiều kim đồng hồ. Không vector thực khác 0 nào nằm yên trên đường thẳng của nó, nên $R$ \emph{không có trị riêng thực}. Mục 3 sẽ cho thấy trị riêng của $R$ là $\pm i$ (số phức).
+\end{phanvidu}
+
+% =====================================================================
+\section{Tính tay trị riêng $2\times2$: đa thức đặc trưng}
+
+\subsection{Từ định nghĩa tới một phương trình bậc hai}
+Viết lại $A\bv=\lambda\bv$ thành $A\bv-\lambda I\bv=\bzero$, tức
+\[
+(A-\lambda I)\bv=\bzero,\qquad \bv\ne\bzero .
+\]
+Ở bài 02 bạn đã biết: hệ thuần nhất có nghiệm khác $\bzero$ khi và chỉ khi ma trận hệ số \emph{suy biến} (không khả nghịch); bài 04 (mục ``Định thức qua LU'') cho thêm: suy biến tức định thức bằng 0. Vậy:
+\begin{congthuc}[title={Phương trình đặc trưng}]
+\[
+\lambda \text{ là trị riêng của } A \iff \det(A-\lambda I)=0 .
+\]
+$p(\lambda)=\det(A-\lambda I)$ là một đa thức bậc $n$ theo $\lambda$, gọi là \textbf{đa thức đặc trưng}. Vector riêng ứng với $\lambda$ là các nghiệm khác $\bzero$ của $(A-\lambda I)\bv=\bzero$, tức các vector trong hạch $\Null(A-\lambda I)$.
+\end{congthuc}
+
+\begin{phuongphap}[title={Quy trình làm tay cho ma trận $2\times2$}]
+\begin{enumerate}
+  \item Lập $A-\lambda I$ (trừ $\lambda$ trên đường chéo).
+  \item Tính $\det(A-\lambda I)=0$, giải phương trình bậc hai ra $\lambda_1,\lambda_2$.
+  \item Với mỗi $\lambda_i$: giải $(A-\lambda_iI)\bv=\bzero$. Hai hàng của ma trận này luôn tỉ lệ (vì định thức bằng 0), nên chỉ cần dùng \emph{một hàng}.
+  \item Kiểm tra: $\lambda_1+\lambda_2=a_{11}+a_{22}$ (vết) và $\lambda_1\lambda_2=\det A$.
+\end{enumerate}
+\end{phuongphap}
+
+\begin{vidu}[title={$A=\begin{bmatrix}2&1\\1&2\end{bmatrix}$ làm đủ từng bước}]
+\textbf{Bước 1.} $A-\lambda I=\begin{bmatrix}2-\lambda&1\\1&2-\lambda\end{bmatrix}$.
+
+\textbf{Bước 2.} $\det(A-\lambda I)=(2-\lambda)^2-1\cdot1=\lambda^2-4\lambda+3=(\lambda-1)(\lambda-3)$. Vậy $\lambda_1=3$, $\lambda_2=1$.
+
+\textbf{Bước 3.} Với $\lambda_1=3$: $A-3I=\begin{bmatrix}-1&1\\1&-1\end{bmatrix}$. Hàng 1 cho $-v_1+v_2=0$, tức $v_2=v_1$. Chọn $\bv_1=(1,1)^\top$.\\
+Với $\lambda_2=1$: $A-I=\begin{bmatrix}1&1\\1&1\end{bmatrix}$. Hàng 1 cho $v_1+v_2=0$. Chọn $\bv_2=(1,-1)^\top$.
+
+\textbf{Bước 4.} $3+1=4=2+2$ (vết), $3\cdot1=3=2\cdot2-1\cdot1$ (định thức). Khớp với thí nghiệm ở mục 2.
+\end{vidu}
+
+\begin{vidu}[title={Ma trận nhà mạng $P$}]
+$\det(P-\lambda I)=(0{,}9-\lambda)(0{,}8-\lambda)-0{,}2\cdot0{,}1=\lambda^2-1{,}7\lambda+0{,}72-0{,}02=\lambda^2-1{,}7\lambda+0{,}7$.\\
+Nghiệm: $\lambda=\dfrac{1{,}7\pm\sqrt{2{,}89-2{,}8}}{2}=\dfrac{1{,}7\pm0{,}3}{2}$, tức $\lambda_1=1$, $\lambda_2=0{,}7$.
+
+Với $\lambda_1=1$: $P-I=\begin{bmatrix}-0{,}1&0{,}2\\0{,}1&-0{,}2\end{bmatrix}$, hàng 1: $-0{,}1v_1+0{,}2v_2=0\Rightarrow v_1=2v_2$. Chọn $\bv_1=(2,1)^\top$; chia cho tổng $3$ để thành phân phối xác suất: $(2/3,\,1/3)$ --- đúng thị phần dài hạn ở mục 1.
+
+Với $\lambda_2=0{,}7$: $P-0{,}7I=\begin{bmatrix}0{,}2&0{,}2\\0{,}1&0{,}1\end{bmatrix}$, hàng 1: $v_1+v_2=0$. Chọn $\bv_2=(1,-1)^\top$.
+\end{vidu}
+
+\begin{vidu}[title={Hai trường hợp ``khó chịu''}]
+\textbf{Phép quay} $R=\begin{bmatrix}0&-1\\1&0\end{bmatrix}$: $\det(R-\lambda I)=\lambda^2+1=0\Rightarrow\lambda=\pm i$. Trị riêng phức, đúng như hình học dự đoán.
+
+\textbf{Phép trượt} $S=\begin{bmatrix}1&1\\0&1\end{bmatrix}$: $\det(S-\lambda I)=(1-\lambda)^2=0\Rightarrow\lambda=1$ (nghiệm kép). Nhưng $S-I=\begin{bmatrix}0&1\\0&0\end{bmatrix}$ chỉ cho $v_2=0$: mọi vector riêng đều cùng phương $(1,0)$. Ma trận $2\times 2$ mà chỉ có \emph{một} hướng riêng --- ta gọi nó là \textbf{khuyết} (defective). Mục 4 sẽ thấy: ma trận khuyết không chéo hoá được.
+\end{vidu}
+
+\begin{tinhchat}[title={Vết và định thức}]
+Với $A\in\R^{n\times n}$ có các trị riêng (kể cả phức, kể cả bội) $\lambda_1,\dots,\lambda_n$:
+\[
+\lambda_1+\dots+\lambda_n=\operatorname{tr}A=a_{11}+\dots+a_{nn},\qquad \lambda_1\cdots\lambda_n=\det A .
+\]
+Hệ quả: $A$ suy biến $\iff$ $0$ là một trị riêng. Ma trận tam giác có trị riêng chính là các phần tử đường chéo (vì $\det(T-\lambda I)=\prod(t_{ii}-\lambda)$).
+\end{tinhchat}
+
+\subsection{Vì sao máy tính KHÔNG giải đa thức đặc trưng}
+Với $n=2$, đa thức đặc trưng rất tiện. Với $n=1000$ thì không. Có ba lý do:
+\begin{enumerate}
+  \item \textbf{Không có công thức nghiệm}: với bậc $\ge5$ không có công thức căn thức (định lý Abel--Ruffini). Đằng nào cũng phải lặp.
+  \item \textbf{Tính hệ số tốn kém}: khai triển $\det(A-\lambda I)$ dạng ký hiệu rất đắt.
+  \item \textbf{Bài toán ``từ hệ số ra nghiệm'' có số điều kiện khủng khiếp} (bài 03): làm tròn hệ số ở chữ số thứ 16 có thể đẩy nghiệm đi ở chữ số thứ 2.
+\end{enumerate}
+Lý do 3 là đáng sợ nhất. Thí nghiệm kinh điển của Wilkinson: đa thức $(x-1)(x-2)\cdots(x-20)$ có nghiệm $1,2,\dots,20$. Các hệ số của nó lớn tới $20!\approx2{,}4\cdot10^{18}$, vượt $2^{53}$, nên khi lưu bằng số thực máy chúng bị làm tròn một chút. So sánh với việc đưa thẳng ma trận cho \code{eig}:
+\begin{lstlisting}
+c = poly(1:20);              % hệ số của (x-1)(x-2)...(x-20)
+r = sort(roots(c));          % nghiệm tính từ hệ số
+disp(r(14:17))
+printf("sai so lon nhat qua roots: %.2e\n", max(abs(r - (1:20)')));
+rand("seed", 1); randn("seed", 1);
+[Q, ~] = qr(randn(20));
+B = Q * diag(1:20) * Q';     % ma trận đối xứng có trị riêng 1,...,20
+lam = sort(eig(B));
+printf("sai so lon nhat qua eig  : %.2e\n", max(abs(lam - (1:20)')));
+\end{lstlisting}
+\begin{ketqua}
+   13.907
+   15.082
+   15.942
+   17.027
+sai so lon nhat qua roots: 9.33e-02
+sai so lon nhat qua eig  : 4.26e-14
+\end{ketqua}
+Qua hệ số, nghiệm ``14, 15, 16, 17'' chỉ còn đúng 1--2 chữ số. Qua \code{eig} trên ma trận, sai số cỡ $10^{-14}$. Bài học: \textbf{đa thức đặc trưng là công cụ lý thuyết và tính tay; máy tính dùng thuật toán lặp trực tiếp trên ma trận} (mục 6, 8). Thực ra \code{roots} trong Octave còn làm ngược lại: nó dựng một ma trận (ma trận đồng hành) có đa thức đặc trưng là $c$, rồi gọi \code{eig}.
+
+\subsection{Trong Octave và NumPy}
+\begin{lstlisting}
+[V, D] = eig(P)
+v1 = V(:,1) / sum(V(:,1))     % chuẩn hoá cho tổng = 1
+\end{lstlisting}
+\begin{ketqua}
+V =
+   0.8944  -0.7071
+   0.4472   0.7071
+
+D =
+Diagonal Matrix
+   1.0000        0
+        0   0.7000
+
+v1 =
+     0.6667
+     0.3333
+\end{ketqua}
+Cột $j$ của \code{V} là vector riêng (chuẩn hoá độ dài 1) ứng với \code{D(j,j)}. Cột 1 là $(2,1)/\sqrt5=(0{,}8944;\,0{,}4472)$, cột 2 là $(-1,1)/\sqrt2$ --- trái dấu với $(1,-1)$ của ta, vẫn đúng.
+
+\begin{pycode}
+import numpy as np
+np.set_printoptions(precision=4, suppress=True)
+P = np.array([[0.9, 0.2], [0.1, 0.8]])
+lam, V = np.linalg.eig(P)          # ma trận tổng quát
+print(lam)
+print(V[:, 0] / V[:, 0].sum())
+A = np.array([[2., 1.], [1., 2.]])
+lam, Q = np.linalg.eigh(A)         # ma trận đối xứng: dùng eigh
+print(lam)
+print(Q)
+\end{pycode}
+\begin{ketqua}
+[1. +0.j 0.7+0.j]
+[0.6667+0.j 0.3333+0.j]
+[1. 3.]
+[[-0.7071  0.7071]
+ [ 0.7071  0.7071]]
+\end{ketqua}
+
+\begin{luuy}[title={Bẫy thường gặp với \code{eig}}]
+\begin{itemize}
+  \item \textbf{Thứ tự không được bảo đảm} với \code{eig} tổng quát. Muốn trị riêng lớn nhất, hãy tự sắp xếp (\code{sort}) hoặc tìm \code{max(abs(...))}. Với ma trận đối xứng, \code{eigh} của NumPy và \code{eig} của Octave trả về thứ tự \emph{tăng dần}.
+  \item \code{np.linalg.eig} có thể trả về kiểu số phức (đuôi \code{+0.j}) ngay cả khi trị riêng thực. Dùng \code{.real} khi bạn biết chắc chúng thực, hoặc dùng \code{eigh} cho ma trận đối xứng (nhanh hơn, chính xác hơn, luôn trả về số thực).
+  \item Dấu và độ dài của vector riêng là tuỳ ý. Đừng so sánh hai vector riêng từ hai phần mềm bằng phép trừ trực tiếp.
+\end{itemize}
+\end{luuy}
+
+% =====================================================================
+\section{Chéo hoá và luỹ thừa: dáng điệu dài hạn}
+
+\subsection{Đổi sang ``hệ toạ độ riêng''}
+Giả sử $A\in\R^{n\times n}$ có $n$ vector riêng độc lập tuyến tính $\bv_1,\dots,\bv_n$ với trị riêng $\lambda_1,\dots,\lambda_n$. Xếp chúng thành cột:
+\[
+V=\begin{bmatrix}\bv_1&\cdots&\bv_n\end{bmatrix},\qquad \Lambda=\diag(\lambda_1,\dots,\lambda_n).
+\]
+Theo cách nhìn ``theo cột'' của tích ma trận (bài 02):
+\[
+AV=\begin{bmatrix}A\bv_1&\cdots&A\bv_n\end{bmatrix}=\begin{bmatrix}\lambda_1\bv_1&\cdots&\lambda_n\bv_n\end{bmatrix}=V\Lambda .
+\]
+Vì các cột độc lập nên $V$ khả nghịch, nhân phải $V^{-1}$:
+\begin{congthuc}[title={Chéo hoá}]
+\[
+A=V\Lambda V^{-1},\qquad A^k=V\Lambda^kV^{-1}=V\diag(\lambda_1^k,\dots,\lambda_n^k)V^{-1}.
+\]
+\end{congthuc}
+Công thức luỹ thừa đến từ việc các cặp $V^{-1}V$ ở giữa triệt tiêu: $A^2=V\Lambda V^{-1}V\Lambda V^{-1}=V\Lambda^2V^{-1}$, tương tự cho $k$ bất kỳ.
+
+\begin{ynghia}[title={Đọc $A\bx=V\Lambda V^{-1}\bx$ từ phải sang trái}]
+\begin{enumerate}
+  \item $\mathbf c=V^{-1}\bx$: viết $\bx$ trong cơ sở vector riêng, $\bx=c_1\bv_1+\dots+c_n\bv_n$.
+  \item $\Lambda\mathbf c$: mỗi toạ độ bị nhân với trị riêng của nó --- \emph{không còn trộn lẫn giữa các hướng}.
+  \item $V(\Lambda\mathbf c)$: đổi về toạ độ thường.
+\end{enumerate}
+Trong hệ toạ độ riêng, ma trận phức tạp trở thành $n$ phép nhân số độc lập. Đó là lý do trị riêng ``giải mã'' được ma trận.
+\end{ynghia}
+
+\begin{vidu}[title={Kiểm tra bằng tay với $A=\begin{bmatrix}2&1\\1&2\end{bmatrix}$}]
+$V=\begin{bmatrix}1&-1\\1&1\end{bmatrix}$ (cột 1 ứng $\lambda=3$, cột 2 ứng $\lambda=1$), $V^{-1}=\frac12\begin{bmatrix}1&1\\-1&1\end{bmatrix}$.
+\[
+V\Lambda=\begin{bmatrix}3&-1\\3&1\end{bmatrix},\quad
+V\Lambda V^{-1}=\tfrac12\begin{bmatrix}3+1&3-1\\3-1&3+1\end{bmatrix}=\begin{bmatrix}2&1\\1&2\end{bmatrix}=A.
+\]
+Và $A^5=V\diag(3^5,1)V^{-1}=\frac12\begin{bmatrix}243+1&243-1\\243-1&243+1\end{bmatrix}=\begin{bmatrix}122&121\\121&122\end{bmatrix}$ --- không cần nhân 5 lần.
+\begin{lstlisting}
+A = [2 1; 1 2];
+V = [1 -1; 1 1];  Lam = diag([3 1]);
+V * Lam / V                        % phải ra lại A
+A^5
+V * Lam^5 / V
+\end{lstlisting}
+\begin{ketqua}
+ans =
+   2   1
+   1   2
+
+ans =
+   122   121
+   121   122
+
+ans =
+   122   121
+   121   122
+\end{ketqua}
+(\code{V * Lam / V} nghĩa là $V\Lambda V^{-1}$, tính bằng giải hệ thay vì nghịch đảo --- đúng tinh thần bài 04.)
+\end{vidu}
+
+\subsection{Vì sao thị phần hội tụ về $(2/3,1/3)$}
+Viết $\bx_0=(0{,}5;\,0{,}5)$ theo hai vector riêng của $P$: $\bx_0=c_1(2/3,1/3)^\top+c_2(1,-1)^\top$.
+\begin{itemize}
+  \item Phương trình 1: $0{,}5=\tfrac23c_1+c_2$; phương trình 2: $0{,}5=\tfrac13c_1-c_2$.
+  \item Cộng lại: $1=c_1$. Thế vào: $c_2=0{,}5-\tfrac23=-\tfrac16$.
+\end{itemize}
+Nhân $k$ lần với $P$, mỗi thành phần nhân với trị riêng của nó:
+\[
+\boxed{\ \bx_k=P^k\bx_0=1^k\begin{bmatrix}2/3\\1/3\end{bmatrix}-\frac16(0{,}7)^k\begin{bmatrix}1\\-1\end{bmatrix}\ }
+\]
+Kiểm tra $k=1$: $a_1=\frac23-\frac{0{,}7}{6}=0{,}6667-0{,}1167=0{,}55$. Khớp bảng ở mục 1. Khi $k\to\infty$, $(0{,}7)^k\to0$ nên $\bx_k\to(2/3,1/3)$. Công thức còn nói \emph{tốc độ}: sai lệch giảm theo $(0{,}7)^k$ --- sau 10 tháng còn $0{,}7^{10}/6\approx0{,}0047$, khớp $0{,}6667-0{,}6620$.
+
+\begin{tinhchat}[title={Dáng điệu dài hạn của $A^k\bx$}]
+Nếu $A=V\Lambda V^{-1}$ và $\bx=\sum c_i\bv_i$ thì $A^k\bx=\sum_i c_i\lambda_i^k\bv_i$. Do đó:
+\begin{itemize}
+  \item thành phần có $|\lambda_i|<1$ tắt dần, có $|\lambda_i|>1$ bùng nổ, có $\lambda_i=1$ đứng yên;
+  \item về lâu dài, thành phần có $|\lambda_i|$ \emph{lớn nhất} lấn át tất cả --- ý tưởng của phương pháp luỹ thừa (mục 6);
+  \item tốc độ tiến về trạng thái dài hạn được quyết định bởi tỉ số giữa $|\lambda|$ lớn thứ hai và lớn nhất.
+\end{itemize}
+Bài 09 sẽ dùng đúng ý này: phương pháp lặp $\bx_{k+1}=G\bx_k+\mathbf c$ hội tụ khi và chỉ khi bán kính phổ $\rho(G)<1$.
+\end{tinhchat}
+
+\subsection{Ví dụ Octave: thời tiết ba trạng thái}
+Một mô hình thời tiết đơn giản: ba trạng thái \emph{nắng, mây, mưa}; cột $j$ của $P$ là phân phối thời tiết ngày mai nếu hôm nay là $j$.
+\begin{lstlisting}
+% trạng thái: 1 = nắng, 2 = mây, 3 = mưa; cột j = phân phối ngày mai nếu hôm nay là j
+P = [0.7 0.3 0.2;
+     0.2 0.4 0.3;
+     0.1 0.3 0.5];
+[V, D] = eig(P);
+lam = diag(D)'
+pi_dung = V(:,1) / sum(V(:,1))      % vector riêng ứng với trị riêng 1
+P50 = P^50
+\end{lstlisting}
+\begin{ketqua}
+lam =
+   1.0000   0.4732   0.1268
+
+pi_dung =
+   0.4565
+   0.2826
+   0.2609
+
+P50 =
+   0.4565   0.4565   0.4565
+   0.2826   0.2826   0.2826
+   0.2609   0.2609   0.2609
+\end{ketqua}
+Về lâu dài: khoảng $45{,}7\%$ số ngày nắng, $28{,}3\%$ mây, $26{,}1\%$ mưa --- \emph{bất kể hôm nay trời thế nào}: mọi cột của $P^{50}$ như nhau. Trị riêng thứ hai $0{,}4732$ nhỏ nên hội tụ rất nhanh: $0{,}4732^{10}\approx5{,}7\cdot10^{-4}$, sau khoảng 10 ngày đã ``quên'' điều kiện ban đầu.
+
+\begin{tinhchat}[title={Vì sao ma trận chuyển trạng thái luôn có trị riêng 1}]
+Nếu mọi cột của $P$ có tổng 1 thì $\bone^\top P=\bone^\top$ ($\bone$ là vector toàn số 1). Chuyển vị: $P^\top\bone=\bone$, tức $1$ là trị riêng của $P^\top$, mà $P$ và $P^\top$ có cùng đa thức đặc trưng ($\det(P-\lambda I)=\det(P^\top-\lambda I)$), nên $1$ là trị riêng của $P$. Nếu thêm mọi phần tử của $P$ \emph{dương} thì định lý Perron (đọc thêm \sach{HJ Thm 8.2.8}{545}) bảo đảm: vector riêng ứng với $1$ có thể chọn dương, duy nhất (sau chuẩn hoá tổng 1), và mọi trị riêng khác có $|\lambda|<1$ --- nên chuỗi luôn hội tụ về nó.
+\end{tinhchat}
+
+\begin{luuy}[title={Cột hay hàng?}]
+Trong nhiều sách xác suất và thư viện ML, ma trận chuyển trạng thái viết theo \emph{hàng} (hàng $i$ = đi từ $i$, tổng hàng bằng 1) và phân phối là vector \emph{hàng}: $\boldsymbol\pi_{k+1}=\boldsymbol\pi_k P$. Khi đó phân phối dừng là vector riêng \emph{bên trái}: $\boldsymbol\pi P=\boldsymbol\pi$, tức vector riêng của $P^\top$. Tài liệu này dùng quy ước cột. Khi đọc code người khác, hãy kiểm tra tổng hàng hay tổng cột bằng 1 trước.
+\end{luuy}
+
+\begin{luuy}[title={Không phải ma trận nào cũng chéo hoá được}]
+Cần đủ $n$ vector riêng độc lập. Phép trượt $S$ ở mục 3 chỉ có một hướng riêng nên \emph{không} chéo hoá được. Tin tốt: (i) nếu $n$ trị riêng đôi một khác nhau thì luôn chéo hoá được; (ii) ma trận đối xứng \emph{luôn} chéo hoá được, và còn bằng ma trận trực giao (mục 5). Trong thực hành với dữ liệu, ma trận khuyết hiếm gặp, nhưng ma trận \emph{gần} khuyết thì có: khi đó $V$ có số điều kiện rất lớn và công thức $V\Lambda^kV^{-1}$ mất chính xác.
+\end{luuy}
+
+% =====================================================================
+\section{Ma trận đối xứng: định lý phổ}
+
+\begin{dongco}
+Ma trận quan trọng nhất trong KHDL thường \emph{đối xứng}: ma trận hiệp phương sai, ma trận Gram $X^\top X$, ma trận kernel, ma trận khoảng cách, Laplacian của đồ thị. Với chúng, câu chuyện trị riêng đẹp hơn hẳn: trị riêng luôn thực, vector riêng luôn vuông góc với nhau. Bạn đã thấy điều đó với $A=\begin{bmatrix}2&1\\1&2\end{bmatrix}$: $(1,1)\perp(1,-1)$.
+\end{dongco}
+
+\begin{dinhly}[title={Định lý phổ cho ma trận đối xứng \sacht{GVL Thm 8.1.1}{464} \sacht{HJ Thm 2.5.6}{154}}]
+Nếu $A\in\R^{n\times n}$ đối xứng ($A^\top=A$) thì có ma trận trực giao $Q$ ($Q^\top Q=I$) và $\Lambda=\diag(\lambda_1,\dots,\lambda_n)$ với $\lambda_i\in\R$ sao cho
+\[
+Q^\top AQ=\Lambda,\qquad\text{tương đương}\qquad A=Q\Lambda Q^\top=\sum_{i=1}^n\lambda_i\,\bq_i\bq_i^\top .
+\]
+Các cột $\bq_i$ của $Q$ là vector riêng trực chuẩn: $A\bq_i=\lambda_i\bq_i$, $\bq_i^\top\bq_j=0$ ($i\ne j$), $\|\bq_i\|_2=1$.
+\end{dinhly}
+
+So với chéo hoá tổng quát: $V^{-1}$ được thay bằng $Q^\top$ --- không phải nghịch đảo gì cả (bài 06: nghịch đảo của ma trận trực giao là chuyển vị), và đổi toạ độ bằng $Q$ không làm méo độ dài hay góc.
+
+\paragraph{Ví dụ.} Với $A=\begin{bmatrix}2&1\\1&2\end{bmatrix}$: $\bq_1=\frac1{\sqrt2}(1,1)^\top$, $\bq_2=\frac1{\sqrt2}(1,-1)^\top$, và
+\[
+A=3\,\bq_1\bq_1^\top+1\,\bq_2\bq_2^\top=\frac32\begin{bmatrix}1&1\\1&1\end{bmatrix}+\frac12\begin{bmatrix}1&-1\\-1&1\end{bmatrix}=\begin{bmatrix}2&1\\1&2\end{bmatrix}.
+\]
+Mỗi $\bq_i\bq_i^\top$ là ma trận chiếu lên hướng $\bq_i$. Đọc bằng lời: \emph{ma trận đối xứng = tổng các phép chiếu lên những hướng vuông góc, mỗi phép có một hệ số co giãn.}
+
+\subsection{Vì sao đúng (hai ý chính)}
+\begin{tinhchat}[title={Ý 1: trị riêng của ma trận đối xứng là số thực}]
+Giả sử $A\bv=\lambda\bv$, cho phép $\lambda,\bv$ phức. Ký hiệu $\bar\bv$ là liên hợp phức. Xét số $s=\bar\bv^\top A\bv$.
+\begin{itemize}
+  \item Một mặt $s=\bar\bv^\top(\lambda\bv)=\lambda\,\bar\bv^\top\bv=\lambda\|\bv\|^2$, với $\|\bv\|^2=\sum|v_i|^2>0$ là số thực dương.
+  \item Mặt khác, lấy liên hợp: $\bar s=\bv^\top A\bar\bv$ (vì $A$ thực). Đây là một số ($1\times1$) nên bằng chuyển vị của nó: $\bv^\top A\bar\bv=(\bv^\top A\bar\bv)^\top=\bar\bv^\top A^\top\bv=\bar\bv^\top A\bv=s$.
+\end{itemize}
+Vậy $\bar s=s$, tức $s$ thực, nên $\lambda=s/\|\bv\|^2$ thực.
+\end{tinhchat}
+
+\begin{tinhchat}[title={Ý 2: vector riêng ứng với trị riêng khác nhau thì vuông góc}]
+Cho $A\bv=\lambda\bv$, $A\bw=\mu\bw$, $\lambda\ne\mu$. Tính $\bw^\top A\bv$ hai cách:
+\[
+\bw^\top A\bv=\lambda\,\bw^\top\bv,\qquad
+\bw^\top A\bv=(A^\top\bw)^\top\bv=(A\bw)^\top\bv=\mu\,\bw^\top\bv .
+\]
+Trừ vế: $(\lambda-\mu)\bw^\top\bv=0$, mà $\lambda\ne\mu$, nên $\bw^\top\bv=0$.
+\end{tinhchat}
+
+\begin{ynghia}[title={Đọc thêm: chứng minh đầy đủ (quy nạp)}]
+Hai ý trên xử lý trường hợp trị riêng khác nhau. Cho trường hợp tổng quát (kể cả trị riêng bội), quy nạp theo $n$: lấy một cặp riêng thực $(\lambda_1,\bq_1)$, $\|\bq_1\|=1$; bổ sung thành ma trận trực giao $Q_1=[\bq_1\ \ \widetilde Q]$ (luôn làm được, ví dụ bằng QR của bài 06). Khi đó
+\[
+Q_1^\top AQ_1=\begin{bmatrix}\lambda_1&\bq_1^\top A\widetilde Q\\ \widetilde Q^\top A\bq_1&\widetilde Q^\top A\widetilde Q\end{bmatrix}
+=\begin{bmatrix}\lambda_1&\bzero^\top\\ \bzero&A_1\end{bmatrix},
+\]
+vì $\widetilde Q^\top A\bq_1=\lambda_1\widetilde Q^\top\bq_1=\bzero$ và khối trên phải là chuyển vị của nó (ma trận đối xứng). $A_1$ đối xứng cỡ $n-1$; áp dụng giả thiết quy nạp cho $A_1$ rồi ghép lại. Xem \sach{GVL Thm 8.1.1}{464}.
+\end{ynghia}
+
+\subsection{Đổi toạ độ và dạng toàn phương}
+Biểu thức $f(\bx)=\bx^\top A\bx$ (gọi là \textbf{dạng toàn phương}) xuất hiện khắp nơi: hàm mất mát bình phương, năng lượng, phương sai theo một hướng. Đặt $\by=Q^\top\bx$ (toạ độ của $\bx$ trong cơ sở vector riêng):
+\[
+\bx^\top A\bx=\bx^\top Q\Lambda Q^\top\bx=\by^\top\Lambda\by=\lambda_1y_1^2+\lambda_2y_2^2+\dots+\lambda_ny_n^2 .
+\]
+Trong toạ độ riêng, \emph{không còn số hạng chéo} $x_1x_2$. Với $A=\begin{bmatrix}2&1\\1&2\end{bmatrix}$: $2x_1^2+2x_1x_2+2x_2^2=3y_1^2+y_2^2$ với $y_1=(x_1+x_2)/\sqrt2$, $y_2=(x_1-x_2)/\sqrt2$. Đường mức $\bx^\top A\bx=1$ là một ellipse có trục dọc theo $\bq_1,\bq_2$, bán trục $1/\sqrt{\lambda_i}$:
+
+\begin{center}
+\begin{tikzpicture}[scale=2, >=Stealth]
+  \draw[->, gray] (-1.3,0) -- (1.4,0) node[right] {$x_1$};
+  \draw[->, gray] (0,-1.2) -- (0,1.3) node[above] {$x_2$};
+  \draw[very thick, blue!60!black, rotate=45] (0,0) ellipse ({1/sqrt(3)} and 1);
+  \draw[->, thick, teal!70!black] (0,0) -- (0.707,0.707) node[above right] {$\bq_1$, $\lambda_1=3$};
+  \draw[->, thick, purple!70!black] (0,0) -- (0.707,-0.707) node[below right] {$\bq_2$, $\lambda_2=1$};
+  \draw[decorate, decoration={brace, amplitude=4pt, mirror}, teal!70!black] (0,0) -- ({0.577*0.707},{0.577*0.707}) node[midway, below right=1pt, font=\scriptsize] {$1/\sqrt3$};
+  \node[blue!60!black, font=\small] at (-1.0,1.0) {$\bx^\top A\bx=1$};
+\end{tikzpicture}
+\end{center}
+Hướng $\bq_1$ (trị riêng lớn) là hướng $f$ tăng \emph{nhanh nhất}: ellipse \emph{hẹp} theo hướng đó. Hướng $\bq_2$ (trị riêng nhỏ) là hướng $f$ tăng chậm nhất: ellipse \emph{dài}. Bài 10 sẽ thấy: khi $\lambda_{\max}/\lambda_{\min}$ lớn, ellipse rất dẹt và gradient descent đi zig-zag.
+
+\begin{dinhly}[title={Xác định dương $\iff$ mọi trị riêng dương (khép lại bài 05) \sacht{HJ Thm 7.2.1}{457}}]
+Cho $A$ đối xứng. $A$ xác định dương ($\bx^\top A\bx>0$ với mọi $\bx\ne\bzero$) khi và chỉ khi mọi trị riêng $\lambda_i>0$. Tương tự, nửa xác định dương ($\ge0$) $\iff$ mọi $\lambda_i\ge0$.
+\end{dinhly}
+\textit{Chứng minh.} ($\Leftarrow$) $\bx^\top A\bx=\sum\lambda_iy_i^2$ với $\by=Q^\top\bx\ne\bzero$ (vì $Q$ khả nghịch). Mọi $\lambda_i>0$ và có ít nhất một $y_i\ne0$ nên tổng $>0$. ($\Rightarrow$) Lấy $\bx=\bq_i$: $\bq_i^\top A\bq_i=\lambda_i\|\bq_i\|^2=\lambda_i$ phải $>0$. \hfill$\square$
+
+\begin{ungdung}[title={Ứng dụng ngay}]
+\begin{itemize}
+  \item $X^\top X$ luôn nửa xác định dương vì $\bx^\top X^\top X\bx=\|X\bx\|^2\ge0$; trị riêng của nó $\ge0$. Thêm $\alpha I$ (Ridge) đẩy mọi trị riêng lên $\lambda_i+\alpha>0$ --- chính là lý do $X^\top X+\alpha I$ xác định dương (bài 05) và có $\kappa_2=(\lambda_{\max}+\alpha)/(\lambda_{\min}+\alpha)$ nhỏ hơn (bài 03).
+  \item Với ma trận đối xứng xác định dương, $\kappa_2(A)=\lambda_{\max}/\lambda_{\min}$.
+  \item Kiểm tra một ma trận kernel có hợp lệ không (phải nửa xác định dương): xem trị riêng nhỏ nhất.
+\end{itemize}
+\end{ungdung}
+
+\subsection{Ma trận hiệp phương sai: trị riêng = phương sai theo hướng}
+Sinh dữ liệu chiều cao -- cân nặng của 300 người (có tương quan), tính ma trận hiệp phương sai $S$ và phân rã phổ của nó:
+\begin{pycode}
+rng = np.random.default_rng(0)
+n = 300
+cao = rng.normal(165, 8, n)                           # chiều cao (cm)
+nang = 0.9 * (cao - 165) + 60 + rng.normal(0, 5, n)   # cân nặng (kg)
+X = np.column_stack([cao, nang])
+S = np.cov(X, rowvar=False)                           # hiệp phương sai 2x2
+print(S)
+lam, Q = np.linalg.eigh(S)
+print(lam)
+print(Q)
+print("ti le:", lam[::-1] / lam.sum())
+\end{pycode}
+\begin{ketqua}
+[[66.523  61.5533]
+ [61.5533 80.7665]]
+[ 11.6808 135.6087]
+[[-0.7466  0.6652]
+ [ 0.6652  0.7466]]
+ti le: [0.9207 0.0793]
+\end{ketqua}
+
+\begin{center}
+\includegraphics[width=0.55\linewidth]{hinh/hiep_phuong_sai.png}
+\end{center}
+Đọc kết quả: $S$ đối xứng, hai trị riêng thực dương. Vector riêng ứng với trị riêng lớn ($135{,}6$) là $\bq_1\approx(0{,}665;\,0{,}747)$ --- hướng ``to cao thì nặng'', dọc theo đám mây điểm. Vì phương sai của dữ liệu theo hướng đơn vị $\bu$ bằng $\bu^\top S\bu$, hướng $\bq_1$ là hướng dữ liệu \emph{trải rộng nhất} và giữ $92\%$ tổng phương sai. Mũi tên trong hình dài $2\sqrt{\lambda_i}$ (hai độ lệch chuẩn theo hướng đó). Đây chính là \textbf{thành phần chính thứ nhất} của PCA --- bài 08 sẽ làm PCA đầy đủ và giải thích vì sao trong thực tế người ta tính nó bằng SVD thay vì \code{eig} của $S$.
+
+% =====================================================================
+\section{Phương pháp luỹ thừa}
+
+\begin{dongco}
+\code{eig} tốn cỡ $10n^3$ phép tính và cần lưu cả ma trận. Ma trận liên kết của web có $n\approx10^{10}$: $n^3$ là con số vô nghĩa, và ma trận dày đặc không thể lưu. Nhưng thường ta chỉ cần \emph{một} cặp riêng (trị riêng lớn nhất), và ma trận rất thưa nên nhân $A\bx$ rẻ. Phương pháp luỹ thừa chỉ cần đúng phép nhân đó --- đúng như điều ta đã làm với thị phần ở mục 1.
+\end{dongco}
+
+\subsection{Ý tưởng: nhân mãi, hướng trội sẽ thắng}
+Giả sử $A$ chéo hoá được, các trị riêng xếp $|\lambda_1|>|\lambda_2|\ge\dots\ge|\lambda_n|$ ($\lambda_1$ gọi là \textbf{trị riêng trội}). Viết $\bx_0=c_1\bv_1+\dots+c_n\bv_n$ với $c_1\ne0$. Theo mục 4:
+\[
+A^k\bx_0=\lambda_1^k\Big(c_1\bv_1+c_2\big(\tfrac{\lambda_2}{\lambda_1}\big)^k\bv_2+\dots+c_n\big(\tfrac{\lambda_n}{\lambda_1}\big)^k\bv_n\Big).
+\]
+Mọi tỉ số $|\lambda_i/\lambda_1|<1$ nên ngoặc tiến về $c_1\bv_1$: \emph{hướng} của $A^k\bx_0$ tiến về $\bv_1$, sai lệch giảm như $|\lambda_2/\lambda_1|^k$. Độ lớn $\lambda_1^k$ có thể tràn số hoặc về 0, nên mỗi bước ta chuẩn hoá lại.
+
+\begin{phuongphap}[title={Phương pháp luỹ thừa \sacht{GVL 7.3.1}{390}}]
+Chọn $\bx_0$, đặt $\bv=\bx_0/\|\bx_0\|$. Lặp $k=1,2,\dots$:
+\begin{enumerate}
+  \item $\bw=A\bv$ \hfill (một phép nhân ma trận--vector)
+  \item $\bv=\bw/\|\bw\|_2$ \hfill (chuẩn hoá)
+  \item $\lambda^{(k)}=\bv^\top A\bv$ \hfill (thương Rayleigh, xem dưới)
+  \item dừng nếu $\|A\bv-\lambda^{(k)}\bv\|\le\text{tol}$.
+\end{enumerate}
+\end{phuongphap}
+
+\begin{dinhnghia}[title={Thương Rayleigh}]
+Với $\bx\ne\bzero$, $\;r(\bx)=\dfrac{\bx^\top A\bx}{\bx^\top\bx}$. Nếu $\bx$ là vector riêng thì $r(\bx)=\lambda$ đúng. Nếu $\bx$ chỉ \emph{gần} vector riêng, $r(\bx)$ là số $\lambda$ làm $\|A\bx-\lambda\bx\|_2$ nhỏ nhất (bình phương tối thiểu một ẩn, bài 06): ``trị riêng tốt nhất'' cho $\bx$.
+\end{dinhnghia}
+
+\begin{tinhchat}[title={Thương Rayleigh chính xác gấp đôi (ma trận đối xứng)}]
+Với $A$ đối xứng, nếu $\bx$ lệch khỏi vector riêng $\bq_1$ cỡ $\varepsilon$ thì $r(\bx)$ lệch khỏi $\lambda_1$ chỉ cỡ $\varepsilon^2$. \emph{Lý do}: viết $\bx=\bq_1+\sum_{i\ge2}\varepsilon_i\bq_i$, thì $r(\bx)=\dfrac{\lambda_1+\sum\lambda_i\varepsilon_i^2}{1+\sum\varepsilon_i^2}$; các $\varepsilon_i$ chỉ xuất hiện dạng bình phương. Vì vậy với ma trận đối xứng, $\lambda^{(k)}$ hội tụ như $|\lambda_2/\lambda_1|^{2k}$.
+\end{tinhchat}
+
+\subsection{Cài đặt và thí nghiệm}
+Hàm \code{code/power\_method.m}:
+\lstinputlisting{code/power_method.m}
+
+Thử trên $A=\begin{bmatrix}4&1&0\\1&3&1\\0&1&2\end{bmatrix}$. Tính tay (bài tập B3): $\det(A-\lambda I)=-(\lambda-3)\big((\lambda-3)^2-3\big)$, nên $\lambda\in\{3+\sqrt3,\ 3,\ 3-\sqrt3\}\approx\{4{,}7321;\ 3;\ 1{,}2679\}$ và $|\lambda_2/\lambda_1|=3/4{,}7321\approx0{,}634$.
+\begin{lstlisting}
+A = [4 1 0; 1 3 1; 0 1 2];
+[lambda, v, k, ls] = power_method(A, [1; 1; 1], 1e-10);
+printf("lambda = %.12f sau %d vong\n", lambda, k);
+v
+lam1 = 3 + sqrt(3);
+for j = [1 2 3 5 10 15 20]
+  printf("k = %2d   lambda_k = %.10f   sai so = %.2e\n", j, ls(j), abs(ls(j) - lam1));
+end
+\end{lstlisting}
+\begin{ketqua}
+lambda = 4.732050807569 sau 50 vong
+v =
+   0.7887
+   0.5774
+   0.2113
+
+k =  1   lambda_k = 4.6271186441   sai so = 1.05e-01
+k =  2   lambda_k = 4.6941176471   sai so = 3.79e-02
+k =  3   lambda_k = 4.7170233152   sai so = 1.50e-02
+k =  5   lambda_k = 4.7296198555   sai so = 2.43e-03
+k = 10   lambda_k = 4.7320252797   sai so = 2.55e-05
+k = 15   lambda_k = 4.7320505398   sai so = 2.68e-07
+k = 20   lambda_k = 4.7320508048   sai so = 2.81e-09
+\end{ketqua}
+Mỗi 5 vòng, sai số giảm khoảng $100$ lần: $2{,}43\cdot10^{-3}\to2{,}55\cdot10^{-5}$. Dự đoán lý thuyết: $(0{,}634)^{2\cdot5}=0{,}402^5\approx0{,}0105$. Khớp! Hình dưới vẽ sai số (thang log) qua 30 vòng: một đường thẳng có độ dốc đúng bằng $\log(0{,}634^2)$. Dừng sau 50 vòng vì tiêu chí dừng dùng phần dư $\|A\bv-\lambda\bv\|$, đại lượng này chỉ giảm như $0{,}634^k$ (sai số \emph{vector} chậm hơn sai số \emph{trị riêng}).
+
+\begin{center}
+\includegraphics[width=0.62\linewidth]{hinh/hoi_tu_luy_thua.png}
+\end{center}
+
+\begin{luuy}[title={Khi nào phương pháp luỹ thừa thất bại hoặc chậm}]
+\begin{itemize}
+  \item \textbf{$|\lambda_2|\approx|\lambda_1|$}: tỉ số gần 1, hội tụ cực chậm. Nếu $|\lambda_2|=|\lambda_1|$ (ví dụ $\lambda=\pm2$, hoặc cặp phức liên hợp) thì không hội tụ, vector dao động.
+  \item \textbf{$c_1=0$}: $\bx_0$ vuông góc (trong cơ sở riêng) với $\bv_1$. Về lý thuyết không bao giờ thấy $\bv_1$; trên thực tế sai số làm tròn thường ``cứu'' ta, nhưng hãy chọn $\bx_0$ ngẫu nhiên hoặc toàn số dương.
+  \item Chỉ cho \textbf{một} cặp riêng (trị riêng có $|\cdot|$ lớn nhất). Muốn cặp khác: dịch chuyển, nghịch đảo (dưới đây), hoặc thuật toán QR (mục 8).
+\end{itemize}
+\end{luuy}
+
+\subsection{Luỹ thừa nghịch đảo có dịch chuyển: tìm trị riêng gần một số cho trước}
+\paragraph{Mẹo.} Nếu $A\bv=\lambda\bv$ thì với số $\mu$ bất kỳ (không là trị riêng):
+\[
+(A-\mu I)\bv=(\lambda-\mu)\bv\quad\Longrightarrow\quad (A-\mu I)^{-1}\bv=\frac1{\lambda-\mu}\bv .
+\]
+Cùng vector riêng, trị riêng mới là $1/(\lambda_i-\mu)$. Trị riêng $\lambda_j$ \emph{gần $\mu$ nhất} cho $|1/(\lambda_j-\mu)|$ \emph{lớn nhất} --- trở thành trị riêng trội của $(A-\mu I)^{-1}$. Áp dụng phương pháp luỹ thừa cho ma trận này, tốc độ là
+\[
+\frac{|\lambda_j-\mu|}{|\lambda_{\text{gần thứ hai}}-\mu|},
+\]
+rất nhỏ nếu $\mu$ đoán tốt. Ta \emph{không} tính nghịch đảo: phân rã $A-\mu I=LU$ một lần (bài 04), mỗi vòng giải hai hệ tam giác.
+
+\lstinputlisting{code/inverse_iteration.m}
+
+\begin{lstlisting}
+[l2, v2, k2] = inverse_iteration(A, 2.9, [1;1;1]);
+printf("mu = 2.9 : lambda = %.12f sau %d vong\n", l2, k2);
+[l3, v3, k3] = inverse_iteration(A, 1, [1;1;1]);
+printf("mu = 1   : lambda = %.12f sau %d vong\n", l3, k3);
+\end{lstlisting}
+\begin{ketqua}
+mu = 2.9 : lambda = 3.000000000000 sau 9 vong
+mu = 1   : lambda = 1.267949192431 sau 12 vong
+\end{ketqua}
+Với $\mu=2{,}9$: tỉ số hội tụ $\frac{|3-2{,}9|}{|1{,}268-2{,}9|}=\frac{0{,}1}{1{,}632}\approx0{,}06$, nên 9 vòng là đủ. Đây là cách các thư viện tính \emph{vector riêng} khi đã biết trị riêng xấp xỉ \sach{GVL 7.6.1}{418}.
+
+\begin{ynghia}[title={Đọc thêm: lặp thương Rayleigh}]
+Nếu mỗi vòng ta cập nhật luôn $\mu$ bằng thương Rayleigh vừa tính ($\mu_k=\bv_k^\top A\bv_k$), dịch chuyển ngày càng chính xác và tốc độ tăng vọt: với ma trận đối xứng, số chữ số đúng \emph{gấp ba} sau mỗi vòng (hội tụ bậc ba). Giá phải trả: phải phân rã lại $A-\mu_kI$ mỗi vòng. Xem \sach{GVL 8.2.3}{477}.
+\end{ynghia}
+
+% =====================================================================
+\section{PageRank: Google xếp hạng trang web bằng vector riêng}
+
+\begin{dongco}
+Năm 1998, máy tìm kiếm trả về hàng nghìn trang chứa từ khoá; câu hỏi là \emph{xếp trang nào lên đầu}. Ý tưởng của Page và Brin: một trang quan trọng nếu \emph{được nhiều trang quan trọng} trỏ tới. Định nghĩa vòng tròn này (quan trọng định nghĩa qua quan trọng) chính là một phương trình vector riêng.
+\end{dongco}
+
+\subsection{Một website nhỏ 6 trang}
+\begin{center}
+\begin{tikzpicture}[>=Stealth, node distance=2.6cm, every node/.style={font=\small},
+    pg/.style={rectangle, rounded corners, draw=blue!60!black, fill=blue!5, minimum width=1.9cm, minimum height=0.8cm, align=center}]
+  \node[pg] (p1) at (0,0) {1. Trang chủ};
+  \node[pg] (p2) at (-3.6,-1.6) {2. Tin tức};
+  \node[pg] (p3) at (0,-3.2) {3. Sản phẩm};
+  \node[pg] (p4) at (3.6,-1.6) {4. Blog};
+  \node[pg] (p5) at (3.6,-4.4) {5. Liên hệ};
+  \node[pg, draw=red!60!black, fill=red!5] (p6) at (7.0,-2.9) {6. Tài liệu PDF};
+  \draw[->, thick] (p1) to[bend right=12] (p2);
+  \draw[->, thick] (p2) to[bend right=12] (p1);
+  \draw[->, thick] (p1) to[bend left=10] (p3);
+  \draw[->, thick] (p3) to[bend left=10] (p1);
+  \draw[->, thick] (p1) -- (p4);
+  \draw[->, thick] (p2) -- (p3);
+  \draw[->, thick] (p3) -- (p5);
+  \draw[->, thick] (p4) -- (p3);
+  \draw[->, thick] (p4) -- (p5);
+  \draw[->, thick] (p4) -- (p6);
+  \draw[->, thick] (p5) to[out=150, in=-20] (p1);
+\end{tikzpicture}
+\end{center}
+Trang 6 (một file PDF) không có link đi ra: \textbf{trang cụt} (dangling node).
+
+\subsection{Người lướt web ngẫu nhiên}
+Tưởng tượng một người lướt web vô tận: ở trang $j$, họ bấm \emph{ngẫu nhiên đều} một trong các link của trang $j$. PageRank $r_i$ của trang $i$ = tỉ lệ thời gian dài hạn họ ở trang $i$. Đó chính là phân phối dừng của một chuỗi Markov --- y như thị phần nhà mạng.
+
+\paragraph{Ma trận liên kết $H$.} $H_{ij}=1/(\text{số link ra của } j)$ nếu $j$ trỏ tới $i$, ngược lại $0$. Cột $j$ là ``từ $j$ đi đâu''. Trang 1 có 3 link ra (tới 2, 3, 4) nên cột 1 có ba số $1/3$:
+\[
+H=\begin{bmatrix}
+0&\frac12&\frac12&0&1&0\\[2pt]
+\frac13&0&0&0&0&0\\[2pt]
+\frac13&\frac12&0&\frac13&0&0\\[2pt]
+\frac13&0&0&0&0&0\\[2pt]
+0&0&\frac12&\frac13&0&0\\[2pt]
+0&0&0&\frac13&0&0
+\end{bmatrix}.
+\]
+Hai vấn đề:
+\begin{enumerate}
+  \item \textbf{Cột 6 toàn số 0} (trang cụt): người lướt ``kẹt''. Sửa: từ trang cụt, nhảy đều tới cả 6 trang (thay cột 6 bằng $\frac16\bone$).
+  \item \textbf{Bẫy và đồ thị không liên thông}: có thể có nhóm trang chỉ trỏ vào nhau, hút hết xác suất; khi đó vector dừng không duy nhất. Sửa: \textbf{hệ số giảm chấn} $\alpha$ (thường $0{,}85$) --- với xác suất $\alpha$ người lướt bấm link, với xác suất $1-\alpha$ họ chán và gõ một địa chỉ ngẫu nhiên.
+\end{enumerate}
+
+\begin{dinhnghia}[title={Ma trận Google và PageRank}]
+Với $\widehat H$ là $H$ đã sửa trang cụt và $\alpha\in(0,1)$:
+\[
+G=\alpha\widehat H+\frac{1-\alpha}{n}\bone\bone^\top .
+\]
+Mọi phần tử của $G$ dương, mọi cột có tổng 1. Vector PageRank $\br$ là nghiệm của
+\[
+G\br=\br,\qquad \br\ge0,\qquad \textstyle\sum_i r_i=1,
+\]
+tức vector riêng ứng với trị riêng $1$. Định lý Perron (mục 4) bảo đảm $\br$ tồn tại, duy nhất, dương, và $1$ là trị riêng trội; hơn nữa mọi trị riêng khác có $|\lambda|\le\alpha$, nên phương pháp luỹ thừa hội tụ ít nhất nhanh như $\alpha^k$ \sach{GVL P7.3.6}{398}.
+\end{dinhnghia}
+
+\subsection{Cài đặt: không bao giờ lập $G$}
+$G$ dày đặc ($n^2$ số) --- với web là không thể. Nhưng
+\[
+G\br=\alpha H\br+\frac{\alpha\sum_{j\text{ cụt}}r_j+(1-\alpha)}{n}\bone \qquad(\text{khi } \textstyle\sum r_j=1),
+\]
+chỉ cần nhân với ma trận thưa $H$ (số phần tử khác 0 = số link) và cộng một hằng số. Hàm \code{code/pagerank.m}:
+\lstinputlisting{code/pagerank.m}
+
+\begin{lstlisting}
+% W(i,j) = 1 nếu trang i có link tới trang j
+W = zeros(6);
+W(1,[2 3 4]) = 1;    % 1 Trang chủ  -> Tin tức, Sản phẩm, Blog
+W(2,[1 3])   = 1;    % 2 Tin tức    -> Trang chủ, Sản phẩm
+W(3,[1 5])   = 1;    % 3 Sản phẩm   -> Trang chủ, Liên hệ
+W(4,[3 5 6]) = 1;    % 4 Blog       -> Sản phẩm, Liên hệ, Tài liệu PDF
+W(5,1)       = 1;    % 5 Liên hệ    -> Trang chủ
+                     % 6 Tài liệu PDF: không link đi đâu (trang cụt)
+[r, k] = pagerank(W, 0.85);
+printf("hoi tu sau %d vong\n", k);
+r'
+[~, thu_tu] = sort(r, 'descend');
+thu_tu'
+\end{lstlisting}
+\begin{ketqua}
+hoi tu sau 39 vong
+ans =
+   0.312648   0.123484   0.210952   0.123484   0.159543   0.069888
+
+ans =
+   1   3   5   2   4   6
+\end{ketqua}
+
+\paragraph{Đọc kết quả.}
+\begin{itemize}
+  \item \textbf{Trang chủ} đứng đầu ($31{,}3\%$): được 3 trang trỏ tới, trong đó Liên hệ dồn \emph{toàn bộ} ``phiếu bầu'' cho nó.
+  \item \textbf{Sản phẩm} thứ hai: được 3 trang trỏ tới (1, 2, 4), dù mỗi trang chỉ chia cho nó một phần.
+  \item \textbf{Liên hệ} ($16\%$) xếp trên \textbf{Tin tức} và \textbf{Blog}: nó được Sản phẩm (trang mạnh) trỏ tới.
+  \item Tin tức và Blog \emph{bằng nhau} ($0{,}123484$) vì cả hai chỉ nhận đúng $1/3$ phiếu của Trang chủ. Kiểm tra tay: $r_2=0{,}85\cdot\frac{r_1}{3}+\frac{0{,}85\,r_6+0{,}15}{6}=0{,}85\cdot0{,}10422+\frac{0{,}05941+0{,}15}{6}=0{,}08859+0{,}03490=0{,}12349$. Khớp.
+\end{itemize}
+
+\paragraph{Đối chiếu với \code{eig}.} Lập hẳn $G$ (chỉ làm được vì $n=6$):
+\begin{lstlisting}
+n = 6; alpha = 0.85;
+bac_ra = sum(W, 2);
+H = zeros(n);
+for j = 1:n
+  if bac_ra(j) > 0
+    H(:, j) = W(j, :)' / bac_ra(j);
+  else
+    H(:, j) = 1 / n;          % trang cụt: nhảy đều
+  end
+end
+G = alpha * H + (1 - alpha) / n * ones(n);
+sum(G)                        % mỗi cột tổng bằng 1
+[V, D] = eig(G);
+[~, i] = max(abs(diag(D)));
+lam1 = D(i, i)
+r_eig = V(:, i) / sum(V(:, i));
+printf("||r - r_eig||_1 = %.2e\n", norm(r - r_eig, 1));
+lam = sort(abs(eig(G)), 'descend')'
+\end{lstlisting}
+\begin{ketqua}
+ans =
+   1   1   1   1   1   1
+
+lam1 = 1.0000
+||r - r_eig||_1 = 2.58e-13
+lam =
+   1.0000e+00   5.0550e-01   5.0550e-01   3.6990e-01   1.2784e-01   2.1787e-17
+\end{ketqua}
+Hai cách trùng nhau tới $10^{-13}$. $|\lambda_2|\approx0{,}5055$ (một cặp phức liên hợp) nhỏ hơn $\alpha=0{,}85$ như định lý hứa, và $0{,}5055^{39}\approx3\cdot10^{-12}$ --- giải thích vì sao cần 39 vòng để đạt sai số $10^{-12}$.
+
+\begin{pycode}
+W = np.zeros((6, 6))
+for i, ds in {0: [1, 2, 3], 1: [0, 2], 2: [0, 4], 3: [2, 4, 5], 4: [0]}.items():
+    W[i, ds] = 1
+bac_ra = W.sum(axis=1)
+cut = bac_ra == 0
+H = (W / np.where(cut, 1, bac_ra)[:, None]).T     # H[i,j] = 1/bac_ra(j) nếu j -> i
+r = np.full(6, 1 / 6)
+for k in range(1, 1001):
+    r_moi = 0.85 * H @ r + (0.85 * r[cut].sum() + 0.15) / 6
+    if np.abs(r_moi - r).sum() <= 1e-12:
+        r = r_moi
+        break
+    r = r_moi
+print(k, np.round(r, 6))
+import networkx as nx                # thư viện đồ thị phổ biến
+Gx = nx.DiGraph([(i, j) for i in range(6) for j in range(6) if W[i, j]])
+Gx.add_node(5)
+pr = nx.pagerank(Gx, alpha=0.85, tol=1e-12)
+print(np.round([pr[i] for i in range(6)], 6))
+\end{pycode}
+\begin{ketqua}
+39 [0.3126 0.1235 0.211  0.1235 0.1595 0.0699]
+[0.3126 0.1235 0.211  0.1235 0.1595 0.0699]
+\end{ketqua}
+(\code{networkx.pagerank} cho cùng kết quả --- bên trong nó cũng là phương pháp luỹ thừa trên ma trận thưa.)
+
+\begin{ungdung}[title={PageRank ngoài Google}]
+Cùng công thức được dùng để: xếp hạng bài báo khoa học qua trích dẫn, tìm người ảnh hưởng trên mạng xã hội, xếp hạng câu trong văn bản để tóm tắt tự động (TextRank), xếp hạng gen/protein trong mạng sinh học, phát hiện tài khoản quan trọng trong đồ thị giao dịch chống gian lận. Bài 09 (mục ``PageRank là một hệ tuyến tính, và Jacobi chính là phương pháp luỹ thừa'') sẽ nhìn PageRank như một hệ tuyến tính $(I-\alpha\widehat H)\br=\frac{1-\alpha}n\bone$ giải bằng phương pháp lặp; bài 11 chạy nó trên đồ thị thưa vài nghìn nút.
+\end{ungdung}
+
+% =====================================================================
+\section{Thuật toán QR: \code{eig} bên trong làm gì?}
+
+\begin{dongco}
+Phương pháp luỹ thừa cho một cặp riêng. Khi cần \emph{tất cả} trị riêng của ma trận cỡ vừa (vài nghìn) --- ví dụ phân rã phổ đầy đủ ma trận hiệp phương sai --- \code{eig} dùng \textbf{thuật toán QR}, được bình chọn là một trong 10 thuật toán quan trọng nhất thế kỷ 20. Ý tưởng ngắn đến bất ngờ.
+\end{dongco}
+
+\begin{phuongphap}[title={Thuật toán QR cơ bản \sacht{GVL 7.3.3}{393}}]
+$A_0=A$. Với $k=0,1,2,\dots$:
+\[
+A_k=Q_kR_k\ \ (\text{phân rã QR, bài 06}),\qquad A_{k+1}=R_kQ_k\ \ (\text{nhân ngược thứ tự}).
+\]
+\end{phuongphap}
+
+\paragraph{Vì sao trị riêng không đổi?} Từ $A_k=Q_kR_k$ có $R_k=Q_k^\top A_k$, nên
+\[
+A_{k+1}=R_kQ_k=Q_k^\top A_kQ_k .
+\]
+$A_{k+1}$ \textbf{đồng dạng} với $A_k$ (cùng đa thức đặc trưng, vì $\det(Q^\top AQ-\lambda I)=\det(Q^\top(A-\lambda I)Q)=\det(A-\lambda I)$). Vậy mọi $A_k$ có cùng trị riêng với $A$. Hơn nữa phép đồng dạng bằng ma trận trực giao không khuếch đại sai số làm tròn --- thuật toán ổn định.
+
+\paragraph{Vì sao $A_k$ tiến về tam giác?} Có thể chứng minh $Q_0Q_1\cdots Q_{k-1}$ chính là kết quả của ``phương pháp luỹ thừa chạy đồng thời trên $n$ vector, giữ chúng trực giao'' (lặp trực giao, \sach{GVL 7.3.2}{391}). Cột đầu hội tụ về vector riêng trội, cột hai về hướng trội tiếp theo,\dots{} Khi đó $A_k$ tiến về tam giác trên (với ma trận đối xứng: về đường chéo), đường chéo chứa các trị riêng; phần tử $(i+1,i)$ giảm như $|\lambda_{i+1}/\lambda_i|^k$.
+
+\lstinputlisting{code/qr_algorithm.m}
+
+\begin{lstlisting}
+A = [4 1 0; 1 3 1; 0 1 2];
+[A1, ~] = qr_algorithm(A, 1); A1
+[A5, ~] = qr_algorithm(A, 5); A5
+[A30, ls] = qr_algorithm(A, 30); A30
+eig(A)'
+\end{lstlisting}
+\begin{ketqua}
+A1 =
+   4.4118   0.6910   0.0000
+   0.6910   3.1535  -0.5378
+        0  -0.5378   1.4348
+
+A5 =
+   4.7224   0.1291  -0.0000
+   0.1291   3.0095  -0.0171
+        0  -0.0171   1.2681
+
+A30 =
+   4.7321   0.0000   0.0000
+   0.0000   3.0000   0.0000
+        0   0.0000   1.2679
+
+ans =
+   1.2679   3.0000   4.7321
+\end{ketqua}
+Sau 5 vòng, phần tử $(3,2)$ đã cỡ $0{,}017$ (tỉ số $1{,}268/3\approx0{,}42$, $0{,}42^5\approx0{,}013$), phần tử $(2,1)$ còn $0{,}13$ (tỉ số $3/4{,}73\approx0{,}63$ chậm hơn). Sau 30 vòng ma trận đã là đường chéo với $3\pm\sqrt3$ và $3$.
+
+\begin{ynghia}[title={\code{eig} thật sự làm gì (chỉ cần biết tên)}]
+Thuật toán QR ``trần'' như trên tốn $O(n^3)$ \emph{mỗi vòng} và có thể hội tụ chậm. Bản dùng trong LAPACK (bên dưới \code{eig} của Octave và \code{numpy.linalg.eig}) thêm ba cải tiến \sach{GVL 7.4--7.5}{400--409}:
+\begin{enumerate}
+  \item \textbf{Đưa về dạng Hessenberg} trước (bằng phản xạ Householder, bài 06): ma trận gần tam giác, chỉ thêm một đường chéo phụ dưới. Mỗi vòng QR khi đó chỉ $O(n^2)$; ma trận đối xứng thì về \emph{ba đường chéo}, mỗi vòng $O(n)$.
+  \item \textbf{Dịch chuyển}: phân rã $A_k-\mu_kI$ thay vì $A_k$ (giống luỹ thừa nghịch đảo có dịch chuyển), làm phần tử góc dưới về 0 cực nhanh (bậc hai hoặc ba).
+  \item \textbf{Giảm cỡ (deflation)}: khi một trị riêng đã tách ra, bỏ hàng/cột đó và làm tiếp với ma trận nhỏ hơn.
+\end{enumerate}
+Tổng chi phí khoảng $10n^3$ (tổng quát) hoặc $\frac43n^3$ cho trị riêng ma trận đối xứng (thêm vector riêng thì nhiều hơn). Với $n$ cỡ vài nghìn: vài giây. Với ma trận thưa rất lớn mà chỉ cần vài trị riêng: dùng \code{eigs} (bài 10, Lanczos/Arnoldi).
+\end{ynghia}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}p{0.30\linewidth}p{0.30\linewidth}p{0.32\linewidth}@{}}
+\toprule
+\textbf{Tình huống} & \textbf{Octave} & \textbf{Python} \\
+\midrule
+Ma trận vuông tổng quát, mọi trị riêng & \code{[V,D] = eig(A)} & \code{np.linalg.eig(A)} \\
+Ma trận đối xứng & \code{eig(A)} (tự nhận ra đối xứng) & \code{np.linalg.eigh(A)} \\
+Chỉ trị riêng, không vector & \code{eig(A)} & \code{np.linalg.eigvalsh(A)} \\
+Thưa, lớn, cần $k$ trị riêng & \code{eigs(A, k)} & \code{scipy.sparse.linalg.eigsh} \\
+Một trị riêng trội, chỉ có $A\bx$ & phương pháp luỹ thừa tự viết & tự viết \\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+% =====================================================================
+\section{Gershgorin: ước lượng trị riêng trong 10 giây}
+
+\begin{dongco}
+Đôi khi bạn chỉ cần biết \emph{đại khái} trị riêng nằm đâu: ma trận có xác định dương không? phương pháp lặp có hội tụ không (bài 09)? Định lý Gershgorin trả lời chỉ bằng phép cộng, không cần giải gì.
+\end{dongco}
+
+\begin{dinhly}[title={Gershgorin \sacht{GVL Thm 7.2.1}{381} \sacht{HJ Thm 6.1.1}{407}}]
+Cho $A\in\C^{n\times n}$. Với mỗi hàng $i$, đặt \textbf{đĩa Gershgorin}
+\[
+D_i=\Big\{z\in\C:\ |z-a_{ii}|\le R_i\Big\},\qquad R_i=\sum_{j\ne i}|a_{ij}|
+\]
+(tâm là phần tử đường chéo, bán kính là tổng trị tuyệt đối các phần tử còn lại trên hàng). Mọi trị riêng của $A$ nằm trong hợp các đĩa $D_1\cup\dots\cup D_n$. Hơn nữa, nếu $k$ đĩa tạo thành một vùng rời khỏi các đĩa còn lại thì vùng đó chứa đúng $k$ trị riêng.
+\end{dinhly}
+
+\textit{Chứng minh (phần đầu).} Cho $A\bv=\lambda\bv$, chọn chỉ số $i$ có $|v_i|$ lớn nhất ($|v_i|>0$). Hàng $i$ của $A\bv=\lambda\bv$: $\sum_ja_{ij}v_j=\lambda v_i$, tức $(\lambda-a_{ii})v_i=\sum_{j\ne i}a_{ij}v_j$. Lấy trị tuyệt đối và chia cho $|v_i|$:
+\[
+|\lambda-a_{ii}|\le\sum_{j\ne i}|a_{ij}|\frac{|v_j|}{|v_i|}\le\sum_{j\ne i}|a_{ij}|=R_i .
+\]
+Vậy $\lambda\in D_i$. \hfill$\square$
+
+\begin{vidu}[title={Ba đĩa rời nhau}]
+$A=\begin{bmatrix}10&0{,}8&0{,}5\\0{,}2&8&0{,}3\\1&0{,}5&2\end{bmatrix}$. Ba đĩa: tâm $10$ bán kính $1{,}3$; tâm $8$ bán kính $0{,}5$; tâm $2$ bán kính $1{,}5$. Đoạn thực tương ứng $[8{,}7;\,11{,}3]$, $[7{,}5;\,8{,}5]$, $[0{,}5;\,3{,}5]$ rời nhau, nên mỗi đĩa chứa đúng một trị riêng. Vì $A$ thực, trị riêng phức phải đi theo cặp liên hợp, mà mỗi đĩa (đối xứng qua trục thực) chỉ chứa một trị riêng --- vậy cả ba trị riêng là \emph{thực}. Và đều dương, nên $A$ khả nghịch.
+\begin{center}
+\begin{tikzpicture}[scale=0.62]
+  \draw[->, gray] (-0.5,0) -- (12.5,0) node[right] {Re};
+  \draw[->, gray] (0,-2) -- (0,2) node[above] {Im};
+  \foreach \x in {2,4,6,8,10,12} \draw[gray] (\x,0.1) -- (\x,-0.1) node[below, font=\scriptsize] {\x};
+  \draw[thick, blue!60!black, fill=blue!8, fill opacity=0.6] (10,0) circle (1.3);
+  \draw[thick, teal!60!black, fill=teal!8, fill opacity=0.6] (8,0) circle (0.5);
+  \draw[thick, orange!70!black, fill=orange!8, fill opacity=0.6] (2,0) circle (1.5);
+  \foreach \l in {10.1535, 7.9275, 1.9191} \fill[red] (\l,0) circle (2.5pt);
+  \node[font=\scriptsize, red] at (6,1.4) {$\bullet$ trị riêng thật};
+\end{tikzpicture}
+\end{center}
+\begin{lstlisting}
+G = [10 0.8 0.5; 0.2 8 0.3; 1 0.5 2];
+tam = diag(G)'
+bankinh = sum(abs(G), 2)' - abs(tam)
+eig(G)'
+\end{lstlisting}
+\begin{ketqua}
+tam =
+   10    8    2
+
+bankinh =
+   1.3000   0.5000   1.5000
+
+ans =
+    1.9191   10.1535    7.9275
+\end{ketqua}
+\end{vidu}
+
+\begin{ungdung}[title={Gershgorin dùng ở đâu}]
+\begin{itemize}
+  \item \textbf{Chéo trội ngặt} ($|a_{ii}|>R_i$ mọi $i$): không đĩa nào chứa 0, nên $A$ khả nghịch. Nếu thêm $A$ đối xứng và $a_{ii}>0$ thì mọi trị riêng dương: $A$ xác định dương. Bài 09 (mục ``Dấu hiệu nhận biết nhanh: chéo trội ngặt'') dùng cùng giả thiết chéo trội ngặt để chứng minh Jacobi hội tụ (bằng chuẩn vô cùng của ma trận lặp, một lập luận họ hàng với Gershgorin).
+  \item Ma trận Laplacian đồ thị $L=D-W$: hàng $i$ có tâm $d_i$, bán kính $d_i$, nên mọi trị riêng nằm trong $[0,\,2d_{\max}]$ --- biết ngay $L$ nửa xác định dương.
+  \item Áp dụng cho $A^\top$ (đĩa theo \emph{cột}) cũng đúng; lấy kết quả tốt hơn.
+\end{itemize}
+\end{ungdung}
+
+% =====================================================================
+\section{Kết nối Khoa học dữ liệu}
+
+\subsection{Ma trận hiệp phương sai và PCA}
+Đã thấy ở mục 5: vector riêng của ma trận hiệp phương sai là các hướng dữ liệu trải rộng, trị riêng là phương sai theo hướng đó. PCA giữ lại vài vector riêng có trị riêng lớn nhất. Bài 08 sẽ làm đầy đủ và tính bằng SVD.
+
+\subsection{Phân cụm phổ (spectral clustering)}
+\begin{dongco}
+K-means gom điểm theo khoảng cách tới tâm, nên chỉ tìm được cụm ``tròn''. Với dữ liệu hình hai mặt trăng lồng nhau, k-means chia sai. Phân cụm phổ nhìn dữ liệu như một \emph{đồ thị} (nối mỗi điểm với các láng giềng gần) và dùng vector riêng để cắt đồ thị chỗ ``mỏng'' nhất.
+\end{dongco}
+
+\paragraph{Ví dụ làm tay: đồ thị 6 đỉnh.} Hai tam giác $\{1,2,3\}$ và $\{4,5,6\}$ nối với nhau bởi đúng một cạnh $3$--$4$. Mắt thường thấy ngay hai cụm. Làm sao để máy thấy?
+
+\begin{center}
+\begin{tikzpicture}[every node/.style={circle, draw, fill=blue!8, minimum size=0.6cm, font=\small}, scale=0.9]
+  \node (1) at (0,1) {1}; \node (2) at (0,-1) {2}; \node (3) at (1.6,0) {3};
+  \node[fill=orange!15] (4) at (3.4,0) {4}; \node[fill=orange!15] (5) at (5,1) {5}; \node[fill=orange!15] (6) at (5,-1) {6};
+  \draw (1)--(2)--(3)--(1); \draw (4)--(5)--(6)--(4); \draw[thick, red] (3)--(4);
+\end{tikzpicture}
+\end{center}
+
+\begin{dinhnghia}[title={Laplacian của đồ thị}]
+Với ma trận kề $W$ ($w_{ij}=1$ nếu có cạnh $i$--$j$) và $D=\diag(d_1,\dots,d_n)$, $d_i$ = bậc của đỉnh $i$ (số cạnh), \textbf{Laplacian} là $L=D-W$. Nó đối xứng và có tính chất then chốt:
+\[
+\bx^\top L\bx=\sum_{\text{cạnh } (i,j)}(x_i-x_j)^2\ \ge 0 .
+\]
+\end{dinhnghia}
+\begin{ynghia}
+Gán cho mỗi đỉnh một số $x_i$. $\bx^\top L\bx$ đo mức ``chênh lệch qua các cạnh''. Nhỏ nhất ($=0$) khi $\bx$ là hằng số ($\bx=\bone$): đó là vector riêng với trị riêng $0$, vô dụng. Vector riêng \emph{tiếp theo} (trị riêng nhỏ thứ hai, gọi là \textbf{vector Fiedler}) là cách gán số \emph{không hằng}, vuông góc với $\bone$ (tổng bằng 0), mà chênh lệch qua cạnh ít nhất --- tức gán giá trị gần nhau cho các đỉnh nối dày đặc, và chỉ ``nhảy'' qua chỗ ít cạnh. Dấu của nó chia đồ thị làm đôi.
+\end{ynghia}
+\begin{lstlisting}
+Wg = zeros(6);
+canh = [1 2; 1 3; 2 3; 4 5; 4 6; 5 6; 3 4];   % hai tam giác nối nhau bởi cạnh 3-4
+for e = 1:rows(canh)
+  Wg(canh(e,1), canh(e,2)) = 1;  Wg(canh(e,2), canh(e,1)) = 1;
+end
+L = diag(sum(Wg, 2)) - Wg        % Laplacian đồ thị
+[V, D] = eig(L);
+diag(D)'
+fiedler = V(:, 2)'
+cum = (fiedler > 0) + 1
+\end{lstlisting}
+\begin{ketqua}
+L =
+   2  -1  -1   0   0   0
+  -1   2  -1   0   0   0
+  -1  -1   3  -1   0   0
+   0   0  -1   3  -1  -1
+   0   0   0  -1   2  -1
+   0   0   0  -1  -1   2
+
+ans =
+  -2.0817e-16   4.3845e-01   3.0000e+00   3.0000e+00   3.0000e+00   4.5616e+00
+
+fiedler =
+  -0.4647  -0.4647  -0.2610   0.2610   0.4647   0.4647
+
+cum =
+   1   1   1   2   2   2
+\end{ketqua}
+Trị riêng nhỏ nhất là $0$ (máy in $-2\cdot10^{-16}$ do làm tròn). Vector Fiedler âm trên $\{1,2,3\}$, dương trên $\{4,5,6\}$: tách đúng hai tam giác. Để ý đỉnh 3 và 4 (hai đầu cầu) có giá trị gần 0 nhất. Trị riêng thứ hai $0{,}438$ nhỏ phản ánh đồ thị ``gần như rời'' (nếu rời hẳn, nó bằng 0). Mọi trị riêng nằm trong $[0,\,2d_{\max}]=[0,6]$ đúng như Gershgorin dự báo.
+
+\paragraph{Trên dữ liệu thật hơn.} \code{SpectralClustering} của sklearn làm đúng quy trình trên: dựng đồ thị $k$ láng giềng gần nhất, lấy vài vector riêng nhỏ nhất của Laplacian (chuẩn hoá) làm toạ độ mới, rồi chạy k-means trong toạ độ đó.
+\begin{pycode}
+from sklearn.datasets import make_moons
+from sklearn.cluster import KMeans, SpectralClustering
+from sklearn.metrics import adjusted_rand_score
+Xm, ytrue = make_moons(n_samples=300, noise=0.05, random_state=0)
+lab_km = KMeans(n_clusters=2, n_init=10, random_state=0).fit_predict(Xm)
+sc = SpectralClustering(n_clusters=2, affinity="nearest_neighbors",
+                        n_neighbors=10, random_state=0)
+lab_sc = sc.fit_predict(Xm)
+print("ARI KMeans:", round(adjusted_rand_score(ytrue, lab_km), 3),
+      " ARI Spectral:", round(adjusted_rand_score(ytrue, lab_sc), 3))
+\end{pycode}
+\begin{ketqua}
+ARI KMeans: 0.241  ARI Spectral: 1.0
+\end{ketqua}
+\begin{center}
+\includegraphics[width=0.85\linewidth]{hinh/hai_mat_trang.png}
+\end{center}
+Chỉ số ARI (adjusted Rand index) bằng 1 nghĩa là khớp hoàn toàn với nhãn thật. K-means cắt ngang hai mặt trăng; phân cụm phổ tách đúng. (sklearn có thể in cảnh báo ``Graph is not fully connected'' với dữ liệu này --- đồ thị láng giềng có vài mảnh rời; kết quả vẫn đúng ở đây, nhưng đó là dấu hiệu nên tăng \code{n\_neighbors}.)
+
+\subsection{Bảng tổng hợp: trị riêng trong công cụ KHDL}
+\begin{center}
+{\small
+\begin{tabular}{@{}p{0.30\linewidth}p{0.62\linewidth}@{}}
+\toprule
+\textbf{Công cụ} & \textbf{Trị riêng/vector riêng nằm ở đâu} \\
+\midrule
+\code{PCA} & vector riêng của ma trận hiệp phương sai (tính qua SVD, bài 08) \\
+\code{SpectralClustering}, \code{SpectralEmbedding} & vector riêng nhỏ nhất của Laplacian đồ thị \\
+\code{networkx.pagerank} & vector riêng trội của ma trận Google (phương pháp luỹ thừa) \\
+Chuỗi Markov, mô hình hành vi khách hàng & phân phối dừng = vector riêng với $\lambda=1$; tốc độ hội tụ = $|\lambda_2|$ \\
+Kiểm tra ma trận kernel/hiệp phương sai & trị riêng nhỏ nhất $\ge0$? \\
+Cảnh báo đa cộng tuyến & trị riêng gần 0 của $X^\top X$; $\kappa_2(X^\top X)=\lambda_{\max}/\lambda_{\min}$ \\
+Hội tụ của huấn luyện lặp, RNN & bán kính phổ của ma trận lặp/ma trận trọng số ($<1$: tắt dần, $>1$: bùng nổ gradient) \\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+% =====================================================================
+\section*{Tổng kết}
+\addcontentsline{toc}{section}{Tổng kết}
+\begin{tongket}
+\begin{itemize}
+  \item $A\bv=\lambda\bv$, $\bv\ne\bzero$: trên hướng $\bv$, ma trận chỉ là phép nhân với số $\lambda$. Tính tay: $\det(A-\lambda I)=0$, rồi giải $(A-\lambda I)\bv=\bzero$. Kiểm tra bằng vết và định thức.
+  \item Máy \emph{không} giải đa thức đặc trưng (bài toán cực xấu); máy dùng thuật toán lặp trên ma trận: \code{eig} = thuật toán QR (Hessenberg + dịch chuyển), chi phí $O(n^3)$.
+  \item Chéo hoá $A=V\Lambda V^{-1}$ $\Rightarrow$ $A^k\bx=\sum c_i\lambda_i^k\bv_i$: thành phần có $|\lambda|$ lớn nhất thắng; chuỗi Markov hội tụ về vector riêng với $\lambda=1$, tốc độ $|\lambda_2|^k$.
+  \item Ma trận đối xứng: $A=Q\Lambda Q^\top$, trị riêng thực, vector riêng trực chuẩn. Xác định dương $\iff$ mọi $\lambda_i>0$. Ma trận hiệp phương sai: vector riêng = hướng trải rộng, trị riêng = phương sai.
+  \item Phương pháp luỹ thừa: chỉ cần $A\bx$; hội tụ như $|\lambda_2/\lambda_1|^k$ (thương Rayleigh với $A$ đối xứng: bình phương). Luỹ thừa nghịch đảo có dịch chuyển: trị riêng gần $\mu$, dùng LU một lần.
+  \item PageRank = vector riêng trội của ma trận Google $G=\alpha\widehat H+\frac{1-\alpha}{n}\bone\bone^\top$; tính bằng luỹ thừa trên ma trận thưa, không lập $G$.
+  \item Gershgorin: trị riêng nằm trong các đĩa tâm $a_{ii}$, bán kính tổng hàng còn lại. Laplacian đồ thị: vector Fiedler chia cụm.
+\end{itemize}
+\end{tongket}
+
+\begin{tukiemtra}
+\begin{enumerate}
+  \item Giải thích cho bạn cùng lớp \emph{bằng lời, không dùng công thức}: vector riêng là gì, và vì sao thị phần hai nhà mạng ``đứng yên'' sau vài chục tháng.
+  \item Vì sao trong định nghĩa phải có $\bv\ne\bzero$? Nếu $\bv$ là vector riêng thì $-3\bv$ có phải không?
+  \item Không tính, cho biết trị riêng của ma trận chiếu lên một mặt phẳng trong $\R^3$ và của phép phản xạ qua một đường thẳng trong $\R^2$.
+  \item Vì sao \code{roots(poly(A))} là cách tồi để tính trị riêng? Nêu con số từ thí nghiệm Wilkinson.
+  \item Viết $A^k$ qua chéo hoá. Từ đó, khi nào $A^k\bx\to\bzero$ với mọi $\bx$?
+  \item Phát biểu định lý phổ. Hai tính chất nào làm ma trận đối xứng ``dễ chịu'' hơn ma trận tổng quát? Chứng minh một trong hai.
+  \item Vì sao ma trận Gram $X^\top X$ không bao giờ có trị riêng âm? Ridge thay đổi trị riêng của nó thế nào?
+  \item Phương pháp luỹ thừa hội tụ về cái gì, với tốc độ nào? Khi nào nó thất bại? Vì sao với ma trận đối xứng, thương Rayleigh hội tụ nhanh gấp đôi?
+  \item Bạn muốn trị riêng gần $5$ nhất của một ma trận $10\,000\times10\,000$ thưa. Bạn làm gì, và bước nào tốn kém nhất?
+  \item Trong PageRank, hai cách sửa ``trang cụt'' và ``hệ số giảm chấn'' giải quyết vấn đề gì? Vì sao không bao giờ lập ma trận $G$?
+  \item Thuật toán QR: vì sao $A_{k+1}=R_kQ_k$ có cùng trị riêng với $A_k$?
+  \item Không tính trị riêng, chứng minh $\begin{bmatrix}5&1&1\\1&6&2\\0&1&-4\end{bmatrix}$ khả nghịch.
+\end{enumerate}
+\end{tukiemtra}
+
+\section*{Bảng thuật ngữ Việt -- Anh}
+\addcontentsline{toc}{section}{Bảng thuật ngữ Việt -- Anh}
+\begin{center}
+{\small
+\begin{longtable}{@{}p{0.42\linewidth}p{0.5\linewidth}@{}}
+\toprule
+\textbf{Tiếng Việt} & \textbf{Tiếng Anh} \\
+\midrule
+\endhead
+trị riêng / vector riêng / cặp riêng & eigenvalue / eigenvector / eigenpair \\
+phổ, bán kính phổ & spectrum, spectral radius \\
+đa thức đặc trưng & characteristic polynomial \\
+vết & trace \\
+chéo hoá được / ma trận khuyết & diagonalizable / defective matrix \\
+đồng dạng & similar (similarity transformation) \\
+định lý phổ & spectral theorem \\
+dạng toàn phương & quadratic form \\
+chuỗi Markov, ma trận chuyển trạng thái & Markov chain, transition (stochastic) matrix \\
+phân phối dừng & stationary distribution \\
+trị riêng trội & dominant eigenvalue \\
+phương pháp luỹ thừa & power method (power iteration) \\
+thương Rayleigh & Rayleigh quotient \\
+luỹ thừa nghịch đảo có dịch chuyển & shifted inverse iteration \\
+lặp thương Rayleigh & Rayleigh quotient iteration \\
+hệ số giảm chấn, trang cụt & damping factor, dangling node \\
+thuật toán QR, dạng Hessenberg & QR algorithm, Hessenberg form \\
+giảm cỡ & deflation \\
+đĩa Gershgorin & Gershgorin disc \\
+Laplacian đồ thị, vector Fiedler & graph Laplacian, Fiedler vector \\
+phân cụm phổ & spectral clustering \\
+\bottomrule
+\end{longtable}}
+\end{center}
+
+\begin{doichieu}[title={Đọc thêm từ sách}]
+\begin{itemize}
+  \item \textbf{Trị riêng cơ bản, đa thức đặc trưng}: \sach{HJ 1.1}{63}; \sachmuc{Wendland ch.5}.
+  \item \textbf{Định lý phổ}: \sach{GVL Thm 8.1.1}{464}; \sach{HJ Thm 2.5.6}{154}. Xác định dương qua trị riêng: \sach{HJ Thm 7.2.1}{457}.
+  \item \textbf{Gershgorin}: \sach{GVL Thm 7.2.1}{381}; \sach{HJ Thm 6.1.1}{407}.
+  \item \textbf{Phương pháp luỹ thừa, lặp trực giao, thuật toán QR}: \sach{GVL 7.3.1}{390}, \sach{GVL 7.3.2}{391}, \sach{GVL 7.3.3}{393}; bài tập PageRank \sach{GVL P7.3.6}{398}.
+  \item \textbf{Hessenberg, QR có dịch chuyển}: \sach{GVL 7.4}{400}, \sach{GVL 7.5.2}{409}.
+  \item \textbf{Luỹ thừa nghịch đảo}: \sach{GVL 7.6.1}{418}; lặp thương Rayleigh \sach{GVL 8.2.3}{477}.
+  \item \textbf{Định lý Perron (ma trận dương)}: \sach{HJ Thm 8.2.8}{545}.
+\end{itemize}
+\end{doichieu}
+
+\end{document}

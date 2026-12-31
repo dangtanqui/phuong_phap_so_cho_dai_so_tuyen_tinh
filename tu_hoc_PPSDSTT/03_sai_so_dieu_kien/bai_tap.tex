@@ -1,0 +1,385 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 3 (BÀI TẬP)}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 3. Sai số \& số điều kiện --- Bài tập}
+\def\coversubtitle{18 bài: khái niệm, tính tay, Octave/Python trên dữ liệu; có gợi ý và lời giải đầy đủ}
+\input{../_template/preamble.tex}
+\providecommand{\eps}{\varepsilon_{\mathrm{mach}}}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+\section*{Hướng dẫn}
+\addcontentsline{toc}{section}{Hướng dẫn}
+\begin{itemize}
+  \item Phần A: hiểu khái niệm (không cần máy). Phần B: tính tay với số nhỏ. Phần C: Octave/Python, gắn với dữ liệu. Độ khó tăng dần trong mỗi phần.
+  \item Các hàm \code{nghiem\_bac\_hai}, \code{phuong\_sai\_*}, \code{chuan\_ma\_tran}, \code{kiem\_tra\_nghiem} nằm trong thư mục \code{code/} của bài 3. Trong Octave: \code{addpath("code")}.
+  \item Tự làm trước; chỉ đọc \textsf{Gợi ý} khi bí. \textsf{Lời giải} ở mục cuối; mọi con số đã được kiểm tra bằng máy, mọi output là chạy thật.
+\end{itemize}
+
+% =====================================================================
+\section{Phần A --- Hiểu khái niệm}
+
+\begin{baitap}[title={Bài A1 (đúng hay sai? giải thích)}]
+\begin{enumerate}[label=(\alph*)]
+  \item Trên máy (double), \code{0.5 + 0.25 == 0.75} cho kết quả đúng.
+  \item Nếu $\det A=10^{-20}$ thì $A$ chắc chắn gần suy biến, giải $A\bx=\bb$ sẽ mất nhiều chữ số.
+  \item Với mọi chuẩn cảm sinh và mọi $A$ khả nghịch, $\kappa(A)\ge1$.
+  \item Nếu phần dư $\|\bb-A\hat\bx\|$ cỡ $10^{-16}\|\bb\|$ thì $\hat\bx$ đúng khoảng 16 chữ số.
+  \item $\kappa(2A)=2\kappa(A)$.
+  \item Hệ Hilbert $14\times14$ cho nghiệm sai hơn $100\%$ khi giải bằng \code{np.linalg.solve}; chỉ cần đổi sang một thuật toán giải tốt hơn (vẫn dùng double) là sửa được.
+\end{enumerate}
+\end{baitap}
+
+\begin{baitap}[title={Bài A2 (vẽ quả bóng đơn vị)}]
+Vẽ trên cùng một hệ trục ba tập $\{\bx\in\R^2:\|\bx\|_p\le1\}$ với $p=1,2,\infty$. Điểm $\bx=(0.6,\,0.6)$ thuộc tập nào? Từ hình, giải thích vì sao $\|\bx\|_\infty\le\|\bx\|_2\le\|\bx\|_1$.
+\end{baitap}
+
+\begin{baitap}[title={Bài A3 (bài toán xấu hay thuật toán tồi?)}]
+Với mỗi tình huống, cho biết nguyên nhân chính là \emph{bài toán điều kiện xấu} hay \emph{thuật toán không ổn định}, và cách sửa:
+\begin{enumerate}[label=(\roman*)]
+  \item Tính $\log(1+p)$ với $p=10^{-12}$ (log-loss khi xác suất dự đoán rất gần 0) bằng \code{log(1+p)}.
+  \item Hồi quy có cả cột ``tuổi'' và cột ``năm sinh''.
+  \item Softmax tính bằng \code{exp(z)/sum(exp(z))} với logit cỡ 1000.
+  \item Khớp đa thức bậc 15 trên diện tích nhà thô (m$^2$) với các cột $1,x,\dots,x^{15}$.
+\end{enumerate}
+\end{baitap}
+
+% =====================================================================
+\section{Phần B --- Tính tay}
+
+\begin{baitap}[title={Bài B1 (máy tính 3 chữ số, GVL 2.7.1)}]
+Trên máy thập phân giữ 3 chữ số có nghĩa (làm tròn sau \emph{mỗi} phép tính):
+\begin{enumerate}[label=(\alph*)]
+  \item Tính $(1.00+0.004)+0.004$ và $1.00+(0.004+0.004)$. Phép cộng trên máy có kết hợp không?
+  \item Tính $1.23^2-1.22^2$ theo hai cách: trực tiếp, và $(1.23-1.22)(1.23+1.22)$. Cách nào đúng? Vì sao?
+\end{enumerate}
+\end{baitap}
+
+\begin{baitap}[title={Bài B2 (đổi sang nhị phân)}]
+Đổi $0.625$ và $0.2$ sang hệ nhị phân. Số nào được double lưu chính xác? Suy ra \code{0.625 + 0.125 == 0.75} trả về gì.
+\end{baitap}
+
+\begin{baitap}[title={Bài B3 (chuẩn vector)}]
+Cho $\bx=(1,-2,2,-4)$. Tính $\|\bx\|_1,\|\bx\|_2,\|\bx\|_\infty$ và kiểm tra chuỗi bất đẳng thức $\|\bx\|_\infty\le\|\bx\|_2\le\|\bx\|_1\le\sqrt n\|\bx\|_2$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B4 (chuẩn ma trận)}]
+Cho $A=\begin{bmatrix}1&-2&0\\3&1&-1\\0&4&2\end{bmatrix}$. Tính $\|A\|_1$, $\|A\|_\infty$, $\|A\|_F$. Với mỗi chuẩn $1$ và $\infty$, chỉ ra một vector $\bx\ne\bzero$ đạt dấu bằng $\|A\bx\|=\|A\|\,\|\bx\|$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B5 (số điều kiện và định lý nhiễu)}]
+Cho $A=\begin{bmatrix}1&2\\1&2.01\end{bmatrix}$, $\bb=(3,\ 3.01)$.
+\begin{enumerate}[label=(\alph*)]
+  \item Giải $A\bx=\bb$. Tính $A^{-1}$ và $\kappa_\infty(A)$.
+  \item Đổi $\bb$ thành $\bb+\delta\bb=(3,\ 3.02)$. Giải lại, tính sai số tương đối của $\bb$ và của $\bx$ (chuẩn $\infty$). Kiểm tra định lý nhiễu.
+\end{enumerate}
+\end{baitap}
+
+\begin{baitap}[title={Bài B6 (tính chất của $\kappa$, GVL P2.6.2)}]
+Với một chuẩn cảm sinh, chứng minh: (a) $\kappa(AB)\le\kappa(A)\kappa(B)$; (b) $\kappa(\alpha A)=\kappa(A)$ với $\alpha\ne0$; (c) $\kappa(A^{-1})=\kappa(A)$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B7 (nghiệm bậc hai trên máy 3 chữ số, phỏng theo GVL P2.7.10)}]
+Giải $x^2-64x+1=0$ trên máy 3 chữ số. (a) Dùng công thức cấp ba cho nghiệm nhỏ. (b) Dùng cách ổn định (nghiệm lớn bằng phép cộng, nghiệm nhỏ bằng Vi-ét). So với nghiệm nhỏ đúng $\approx0.015629$.
+\end{baitap}
+\begin{goiy}
+$64^2-4=4092$, $\sqrt{4092}=63.968\ldots$; trên máy 3 chữ số nó thành $64.0$.
+\end{goiy}
+
+\begin{baitap}[title={Bài B8 (Ridge làm giảm $\kappa$)}]
+(a) Tính $\kappa_2(G+\alpha I)$ với $G=\diag(4,\ 0.04)$, $\alpha=0$ và $\alpha=1$.
+(b) Với $G=\diag(d_1,\dots,d_n)$, $d_1\ge\dots\ge d_n>0$, chứng minh $\kappa_2(G+\alpha I)=\dfrac{d_1+\alpha}{d_n+\alpha}$ giảm khi $\alpha$ tăng, và dần về $1$ khi $\alpha\to\infty$. Vì sao không chọn $\alpha$ thật lớn?
+\end{baitap}
+
+\begin{baitap}[title={Bài B9 (phần dư nhỏ, sai số lớn)}]
+Cho $A=\diag(1,\ 10^{-6})$, $\bb=(1,\ 10^{-6})$ nên nghiệm đúng $\bx=(1,1)$. Một ``thuật toán'' trả về $\hat\bx=(1,\ 2)$.
+Tính phần dư $\mathbf r=\bb-A\hat\bx$, tỉ số $\|\mathbf r\|_2/\|\bb\|_2$, sai số $\|\hat\bx-\bx\|_2/\|\bx\|_2$ và $\kappa_2(A)$. Kiểm tra bất đẳng thức $\frac{\|\hat\bx-\bx\|}{\|\bx\|}\le\kappa\frac{\|\mathbf r\|}{\|\bb\|}$.
+\end{baitap}
+
+% =====================================================================
+\section{Phần C --- Octave/Python với dữ liệu}
+
+\begin{baitap}[title={Bài C1 (thứ tự cộng quan trọng)}]
+Tính $S=\sum_{k=1}^{10^6}\frac1{k^2}$ ở độ chính xác đơn (\code{single}, khoảng 7 chữ số, như GPU) theo hai thứ tự: $k=1\to10^6$ và $k=10^6\to1$. So với giá trị đúng $\frac{\pi^2}6-10^{-6}$ (sai khác $<10^{-12}$). Giải thích.
+\end{baitap}
+\begin{goiy}
+Khi tổng đã cỡ $1.64$, một số hạng $10^{-10}$ nhỏ hơn nhiều so với khoảng cách giữa các số \code{single} gần $1.64$ (cỡ $10^{-7}$).
+\end{goiy}
+
+\begin{baitap}[title={Bài C2 (\code{log1p})}]
+So sánh \code{log(1+x)} với \code{log1p(x)} cho $x=10^{-5},10^{-10},10^{-15}$ (giá trị đúng $\approx x-x^2/2$). Giải thích bằng triệt tiêu. Hàm tương tự trong NumPy là gì, và nó dùng ở đâu trong tính log-loss?
+\end{baitap}
+
+\begin{baitap}[title={Bài C3 (phương sai của cột timestamp)}]
+Sinh $10^5$ mốc thời gian \code{x = 1.7e9 + 100*rand(1e5,1)} (seed 1). Tính phương sai bằng \code{phuong\_sai\_mot\_luot}, \code{phuong\_sai\_hai\_luot}, \code{phuong\_sai\_welford}, \code{var}, và bằng công thức một lượt sau khi trừ mốc $1.7\times10^9$. Nhận xét.
+\end{baitap}
+
+\begin{baitap}[title={Bài C4 (quy tắc mất chữ số với Vandermonde)}]
+Với $n=5,10,15,20$, lập ma trận Vandermonde \code{V = vander(linspace(0,1,n)')} (ma trận của nội suy đa thức). Dùng \code{kiem\_tra\_nghiem} để so sánh số chữ số đúng thực đo với dự báo $16-\log_{10}\kappa$.
+\end{baitap}
+
+\begin{baitap}[title={Bài C5 (đa cộng tuyến trên \code{load\_diabetes})}]
+Thêm vào $X$ của \code{load\_diabetes} một cột ``BMI đo lại'' $=$ cột BMI (cột 2) $+\,10^{-4}\times$ nhiễu chuẩn (\code{default\_rng(0)}). So sánh $\kappa(X)$, hệ số BMI của \code{LinearRegression} trước/sau; rồi dùng \code{Ridge} với $\alpha=10^{-3},10^{-2},10^{-1}$ và in $\kappa(X^\top X+\alpha I)$.
+\end{baitap}
+
+\begin{baitap}[title={Bài C6 (kiểm chứng định lý nhiễu bằng thực nghiệm)}]
+Với $A=H_6$ (Hilbert), $\bx=(1,\dots,1)$, sinh 1000 nhiễu ngẫu nhiên $\delta\bb$ có $\|\delta\bb\|/\|\bb\|=10^{-10}$ (seed \code{randn("seed",2)}). Với mỗi nhiễu, tính hệ số khuếch đại $\dfrac{\|\delta\bx\|/\|\bx\|}{\|\delta\bb\|/\|\bb\|}$. So max và trung vị với $\kappa_2(A)$.
+\end{baitap}
+\begin{goiy}
+Định lý nói hệ số khuếch đại \emph{không vượt} $\kappa$. Câu hỏi thú vị: thực tế có gần $\kappa$ không?
+\end{goiy}
+
+% =====================================================================
+\section{Lời giải}
+
+\subsection*{Phần A}
+\begin{loigiai}[title={A1}]
+\begin{enumerate}[label=(\alph*)]
+  \item \textbf{Đúng.} $0.5=2^{-1}$, $0.25=2^{-2}$, $0.75=(0.11)_2$ đều có biểu diễn nhị phân hữu hạn nên được lưu chính xác, và tổng chính xác cũng là số máy.
+  \item \textbf{Sai.} $A=0.1\,I_{20}$ có $\det A=10^{-20}$ nhưng $\kappa(A)=1$ (nghiệm $\bx=10\bb$, chính xác tuyệt đối). $\det$ đổi theo tỉ lệ $\alpha^n$ khi nhân $A$ với $\alpha$, còn $\kappa$ không đổi.
+  \item \textbf{Đúng.} $1=\|I\|=\|AA^{-1}\|\le\|A\|\,\|A^{-1}\|=\kappa(A)$.
+  \item \textbf{Sai.} Phần dư nhỏ chỉ nói sai số \emph{lùi} nhỏ; sai số tiến có thể tới $\kappa\times$ phần dư tương đối. Ví dụ Hilbert $12\times12$ trong bài lý thuyết: phần dư $1.5\times10^{-16}$ nhưng sai số $18\%$. Chỉ đúng khi $\kappa$ nhỏ.
+  \item \textbf{Sai.} $\kappa(2A)=\|2A\|\,\|\tfrac12A^{-1}\|=2\cdot\tfrac12\|A\|\|A^{-1}\|=\kappa(A)$.
+  \item \textbf{Sai.} $\kappa(H_{14})\approx5\times10^{17}>1/u$: chỉ riêng việc làm tròn dữ liệu $H$, $\bb$ khi lưu đã đủ làm nghiệm sai hoàn toàn (định lý nhiễu). Đó là lỗi của bài toán; muốn sửa phải tăng độ chính xác (số học nhiều chữ số) hoặc đổi bài toán (cơ sở đa thức trực giao).
+\end{enumerate}
+\end{loigiai}
+
+\begin{loigiai}[title={A2}]
+\begin{center}
+\begin{tikzpicture}[scale=1.6]
+  \draw[->, gray] (-1.4,0) -- (1.5,0) node[right] {\small $x_1$};
+  \draw[->, gray] (0,-1.4) -- (0,1.5) node[above] {\small $x_2$};
+  \draw[thick, green!45!black] (-1,-1) rectangle (1,1);
+  \draw[thick, blue!70!black] (0,0) circle (1);
+  \draw[thick, red!70!black] (1,0) -- (0,1) -- (-1,0) -- (0,-1) -- cycle;
+  \fill (0.6,0.6) circle (1.3pt) node[above right] {\small $(0.6,0.6)$};
+  \node[red!70!black] at (-0.25,0.35) {\scriptsize $p=1$};
+  \node[blue!70!black] at (-0.95,0.62) {\scriptsize $p=2$};
+  \node[green!45!black] at (-1.22,1.1) {\scriptsize $p=\infty$};
+\end{tikzpicture}
+\end{center}
+$\|(0.6,0.6)\|_1=1.2>1$ (ngoài hình thoi), $\|\cdot\|_2=\sqrt{0.72}\approx0.849\le1$ (trong hình tròn), $\|\cdot\|_\infty=0.6\le1$ (trong hình vuông).
+
+Hình thoi $\subset$ hình tròn $\subset$ hình vuông. Nếu $\|\bx\|_2=r$ thì $\bx/r$ nằm trên đường tròn, tức nằm trong hình vuông: $\|\bx/r\|_\infty\le1$, nghĩa là $\|\bx\|_\infty\le\|\bx\|_2$. Lập luận tương tự với hình thoi $\subset$ hình tròn cho $\|\bx\|_2\le\|\bx\|_1$. (Quả bóng \emph{nhỏ hơn} ứng với chuẩn \emph{lớn hơn}.)
+\end{loigiai}
+
+\begin{loigiai}[title={A3}]
+\begin{enumerate}[label=(\roman*)]
+  \item \textbf{Thuật toán.} Bài toán $p\mapsto\log(1+p)$ điều kiện tốt gần $0$, nhưng phép $1+p$ làm tròn mất hầu hết chữ số của $p$ (triệt tiêu ẩn khi \code{log} ``trừ'' lại 1). Sửa: \code{log1p(p)} (bài C2).
+  \item \textbf{Bài toán.} Tuổi $=$ năm hiện tại $-$ năm sinh: hai cột (cùng cột hằng) phụ thuộc tuyến tính, $\kappa$ rất lớn hoặc $\infty$. Sửa: bỏ một cột, hoặc Ridge.
+  \item \textbf{Thuật toán.} Softmax là bài toán điều kiện tốt; \code{exp(1000)} tràn là lỗi cách tính. Sửa: trừ $\max z$.
+  \item \textbf{Bài toán} (với cơ sở đã chọn): ma trận Vandermonde trên dữ liệu thô có $\kappa$ khổng lồ ($>10^{21}$ từ bậc 8 trong bài lý thuyết). Sửa bằng cách đổi bài toán: chuẩn hoá $x$ trước, giảm bậc, dùng cơ sở đa thức trực giao/spline, hoặc Ridge.
+\end{enumerate}
+\end{loigiai}
+
+\subsection*{Phần B}
+\begin{loigiai}[title={B1}]
+(a) $1.00+0.004=1.004\to1.00$; $1.00+0.004=1.004\to1.00$. Kết quả $1.00$. \\
+Cách kia: $0.004+0.004=0.008$ (chính xác); $1.00+0.008=1.008\to1.01$. Kết quả $1.01$ (đúng là $1.008$). \textbf{Không kết hợp}: thứ tự cộng ảnh hưởng kết quả --- cộng các số nhỏ với nhau trước thì tốt hơn (bài C1).
+
+(b) Trực tiếp: $1.23^2=1.5129\to1.51$; $1.22^2=1.4884\to1.49$; hiệu $0.02$. Cách hai: $1.23-1.22=0.01$ (chính xác), $1.23+1.22=2.45$ (chính xác), tích $0.0245$. Giá trị đúng $0.0245$: cách hai đúng hoàn toàn, cách một sai $18\%$. Lý do: cách một bình phương (làm tròn) \emph{trước} rồi mới trừ hai số gần nhau --- triệt tiêu phơi bày sai số làm tròn; cách hai trừ ngay dữ liệu gốc (chính xác).
+\end{loigiai}
+
+\begin{loigiai}[title={B2}]
+$0.625$: $0.625\cdot2=1.25\to1$; $0.25\cdot2=0.5\to0$; $0.5\cdot2=1.0\to1$, dừng. Vậy $0.625=(0.101)_2=\frac12+\frac18$, \emph{hữu hạn}, lưu chính xác.
+
+$0.2$: $0.4\to0$, $0.8\to0$, $1.6\to1$, $1.2\to1$, $0.4\to0,\dots$: $0.2=(0.\overline{0011})_2$, vô hạn tuần hoàn, phải làm tròn.
+
+$0.125=(0.001)_2$, $0.75=(0.11)_2$ đều chính xác và tổng $0.625+0.125$ chính xác bằng $0.75$, nên \code{0.625 + 0.125 == 0.75} trả về \code{1} (đúng).
+\end{loigiai}
+
+\begin{loigiai}[title={B3}]
+$\|\bx\|_1=1+2+2+4=9$; $\|\bx\|_2=\sqrt{1+4+4+16}=5$; $\|\bx\|_\infty=4$; $\sqrt4\,\|\bx\|_2=10$. Chuỗi: $4\le5\le9\le10$. \checkmark
+\end{loigiai}
+
+\begin{loigiai}[title={B4}]
+Tổng trị tuyệt đối theo cột: $1+3+0=4$, $2+1+4=7$, $0+1+2=3$ $\Rightarrow\|A\|_1=7$, đạt tại $\bx=\be_2$: $A\be_2=(-2,1,4)$, $\|A\be_2\|_1=7=7\cdot1$.
+
+Theo hàng: $1+2+0=3$, $3+1+1=5$, $0+4+2=6$ $\Rightarrow\|A\|_\infty=6$. Hàng 3 có dấu $(\cdot,+,+)$, chọn $\bx=(1,1,1)$: $A\bx=(-1,3,6)$, $\|A\bx\|_\infty=6=6\cdot\|\bx\|_\infty$.
+
+$\|A\|_F=\sqrt{1+4+0+9+1+1+0+16+4}=\sqrt{36}=6$.
+
+Máy: \code{[norm(A,1) norm(A,inf) norm(A,'fro') norm(A)]} cho \code{7.0000 6.0000 6.0000 4.8612} (thêm $\|A\|_2\approx4.861\le\|A\|_F$).
+\end{loigiai}
+
+\begin{loigiai}[title={B5}]
+(a) Trừ hai phương trình: $0.01x_2=0.01\Rightarrow x_2=1$, $x_1=3-2=1$. $\det A=2.01-2=0.01$,
+\[
+A^{-1}=\frac1{0.01}\begin{bmatrix}2.01&-2\\-1&1\end{bmatrix}=\begin{bmatrix}201&-200\\-100&100\end{bmatrix}.
+\]
+$\|A\|_\infty=\max(3,\,3.01)=3.01$; $\|A^{-1}\|_\infty=\max(401,\,200)=401$; $\kappa_\infty=3.01\times401=1207.01$.
+
+(b) $\bx'=A^{-1}(3,3.02)=(603-604,\ -300+302)=(-1,\,2)$. Sai số tương đối: $\frac{\|\delta\bb\|_\infty}{\|\bb\|_\infty}=\frac{0.01}{3.01}\approx3.32\times10^{-3}$; $\frac{\|\delta\bx\|_\infty}{\|\bx\|_\infty}=\frac{\|(-2,1)\|_\infty}{1}=2$. Cận: $1207.01\times3.32\times10^{-3}\approx4.01\ge2$. \checkmark\ Khuếch đại thực tế $\approx602$ lần.
+
+Máy: \code{inv(B)} cho \code{201 -200; -100 100}, \code{cond(B,inf)} cho \code{1207.0}, \code{B\textbackslash[3;3.02]} cho \code{-1; 2}.
+\end{loigiai}
+
+\begin{loigiai}[title={B6}]
+(a) $(AB)^{-1}=B^{-1}A^{-1}$ nên $\kappa(AB)=\|AB\|\,\|B^{-1}A^{-1}\|\le\|A\|\|B\|\cdot\|B^{-1}\|\|A^{-1}\|=\kappa(A)\kappa(B)$ (dùng $\|XY\|\le\|X\|\|Y\|$ hai lần).
+
+(b) $(\alpha A)^{-1}=\alpha^{-1}A^{-1}$ nên $\kappa(\alpha A)=|\alpha|\,\|A\|\cdot|\alpha|^{-1}\|A^{-1}\|=\kappa(A)$.
+
+(c) $(A^{-1})^{-1}=A$ nên $\kappa(A^{-1})=\|A^{-1}\|\,\|A\|=\kappa(A)$.
+
+Ý nghĩa của (a): ghép hai bước tính có thể nhân số điều kiện --- ví dụ $X^\top X$ (bài 06).
+\end{loigiai}
+
+\begin{loigiai}[title={B7}]
+$\Delta=64^2-4=4096-4=4092$, ghi 3 chữ số: $4.09\times10^3$; $\sqrt{4090}=63.95\ldots\to64.0$.
+
+(a) $x_2=\frac{64-64.0}{2}=0$. Sai $100\%$: mọi chữ số bị triệt tiêu.
+
+(b) $x_1=\frac{64+64.0}2=64.0$ (phép cộng, không triệt tiêu); $x_2=\frac{c}{a\,x_1}=\frac1{64.0}=0.015625\to0.0156$. So với đúng $0.015629$ (Octave: \code{roots([1 -64 1])} cho \code{6.3984e+01, 1.5629e-02}): sai số tương đối $\approx0.2\%$, đúng mức của máy 3 chữ số.
+\end{loigiai}
+
+\begin{loigiai}[title={B8}]
+(a) $\alpha=0$: $\kappa_2=4/0.04=100$. $\alpha=1$: $G+I=\diag(5,1.04)$, $\kappa_2=5/1.04\approx4.81$.
+
+(b) $G+\alpha I=\diag(d_i+\alpha)$, các phần tử dương, lớn nhất $d_1+\alpha$, nhỏ nhất $d_n+\alpha$, nên $\kappa_2=f(\alpha)=\frac{d_1+\alpha}{d_n+\alpha}$. Đạo hàm
+\[
+f'(\alpha)=\frac{(d_n+\alpha)-(d_1+\alpha)}{(d_n+\alpha)^2}=\frac{d_n-d_1}{(d_n+\alpha)^2}\le0,
+\]
+nên $f$ giảm; và $f(\alpha)=\frac{d_1/\alpha+1}{d_n/\alpha+1}\to1$ khi $\alpha\to\infty$. Không chọn $\alpha$ quá lớn vì nghiệm Ridge bị kéo về $\bzero$ (chệch lớn, mô hình thiếu khớp); $\alpha$ được chọn bằng kiểm định chéo để cân bằng chệch--phương sai.
+\end{loigiai}
+
+\begin{loigiai}[title={B9}]
+$A\hat\bx=(1,\ 2\times10^{-6})$, nên $\mathbf r=\bb-A\hat\bx=(0,\ -10^{-6})$. $\|\mathbf r\|_2=10^{-6}$, $\|\bb\|_2=\sqrt{1+10^{-12}}\approx1$: phần dư tương đối $\approx10^{-6}$.
+
+Sai số: $\hat\bx-\bx=(0,1)$, $\frac{\|\hat\bx-\bx\|_2}{\|\bx\|_2}=\frac1{\sqrt2}\approx0.707$ (sai $70\%$!).
+
+$\kappa_2(A)=\frac{1}{10^{-6}}=10^6$. Cận: $10^6\times10^{-6}=1\ge0.707$. \checkmark\ Phần dư ``bé như $10^{-6}$'' nhưng thành phần thứ hai sai gấp đôi: vì $A$ gần như ``không nhìn thấy'' hướng $\be_2$ (nhân nó với $10^{-6}$).
+\end{loigiai}
+
+\subsection*{Phần C}
+\begin{loigiai}[title={C1}]
+\begin{lstlisting}
+N = 1e6;  dung = pi^2/6 - 1/N;      % tổng chính xác tới ~1e-12 (đuôi ~ 1/N)
+s_xuoi = single(0);  s_nguoc = single(0);
+for k = 1:N
+  s_xuoi = s_xuoi + single(1/k^2);          % cộng từ số lớn đến số nhỏ
+end
+for k = N:-1:1
+  s_nguoc = s_nguoc + single(1/k^2);        % cộng từ số nhỏ đến số lớn
+end
+printf("xuoi : %.8f   sai so %.2e\n", s_xuoi,  abs(double(s_xuoi)  - dung));
+printf("nguoc: %.8f   sai so %.2e\n", s_nguoc, abs(double(s_nguoc) - dung));
+printf("eps(single) = %.2e\n", eps("single"));
+\end{lstlisting}
+\begin{ketqua}
+xuoi : 1.64472532   sai so 2.08e-04
+nguoc: 1.64493299   sai so 8.15e-08
+eps(single) = 1.19e-07
+\end{ketqua}
+Cộng xuôi: tổng nhanh chóng đạt $\approx1.64$; khoảng cách giữa các số \code{single} gần $1.64$ là $2^{-23}\approx1.2\times10^{-7}$; từ $k\approx4000$ trở đi, $1/k^2$ nhỏ hơn nửa khoảng cách đó ($6\times10^{-8}$) nên mỗi số hạng bị nuốt hoàn toàn --- cả ``đuôi'' $\sum_{k>4096}1/k^2\approx2.4\times10^{-4}$ biến mất, sai số $2\times10^{-4}$. Cộng ngược: các số nhỏ được cộng với nhau trước, tích luỹ thành số đủ lớn rồi mới gặp số lớn: sai số $8\times10^{-8}$, đúng mức eps của \code{single}. Bài học: cộng từ nhỏ đến lớn; khi huấn luyện ở độ chính xác thấp, cộng dồn (gradient, loss) ở độ chính xác cao hơn.
+\end{loigiai}
+
+\begin{loigiai}[title={C2}]
+\begin{lstlisting}
+for x = [1e-5 1e-10 1e-15]
+  printf("x=%g  log(1+x)=%.15e  log1p(x)=%.15e\n", x, log(1+x), log1p(x));
+end
+\end{lstlisting}
+\begin{ketqua}
+x=1e-05  log(1+x)=9.999950000398841e-06  log1p(x)=9.999950000333330e-06
+x=1e-10  log(1+x)=1.000000082690371e-10  log1p(x)=9.999999999500001e-11
+x=1e-15  log(1+x)=1.110223024625156e-15  log1p(x)=9.999999999999997e-16
+\end{ketqua}
+Với $x=10^{-15}$, \code{1+x} bị làm tròn về số máy gần nhất là $1+5\eps=1+1.11\times10^{-15}$ (chỉ còn 1 chữ số của $x$); \code{log} chỉ thấy số đó và trả về $1.11\times10^{-15}$ --- sai $11\%$. Với $10^{-10}$ sai từ chữ số thứ 8. \code{log1p} tính trực tiếp từ $x$, không đi qua $1+x$, nên đúng 16 chữ số. NumPy: \code{np.log1p}, \code{np.expm1}. Log-loss $-\log(1-p)$ với $p$ rất nhỏ nên viết \code{-np.log1p(-p)}; \code{scipy.special.xlog1py} và các hàm loss của sklearn/PyTorch làm việc này bên trong.
+\end{loigiai}
+
+\begin{loigiai}[title={C3}]
+\begin{lstlisting}
+rand("seed", 1);
+x = 1.7e9 + 100*rand(1e5, 1);        % 100000 mốc thời gian quanh 1.7e9 giây
+printf("mot luot : %.6f\n", phuong_sai_mot_luot(x));
+printf("hai luot : %.6f\n", phuong_sai_hai_luot(x));
+printf("Welford  : %.6f\n", phuong_sai_welford(x));
+printf("var      : %.6f\n", var(x));
+printf("dich goc : %.6f\n", phuong_sai_mot_luot(x - 1.7e9));   % trừ mốc trước
+\end{lstlisting}
+\begin{ketqua}
+mot luot : -17112.931449
+hai luot : 833.222406
+Welford  : 833.222406
+var      : 833.222406
+dich goc : 833.222406
+\end{ketqua}
+Phương sai đúng $\approx833.2$ (phân phối đều trên đoạn dài $100$ có phương sai $100^2/12\approx833.3$). Công thức một lượt cho số \emph{âm} vì $\sum x_i^2\approx2.9\times10^{23}$: sai số làm tròn của tổng này cỡ $2.9\times10^{23}\times10^{-16}\approx3\times10^7$, lớn hơn hẳn $\sum(x_i-\bar x)^2\approx8\times10^7$ cần tính --- tức không còn chữ số đúng nào. Chỉ cần trừ một mốc gần dữ liệu (dù không phải trung bình chính xác) là công thức một lượt dùng lại được: các số hạng chỉ còn cỡ $10^2$.
+\end{loigiai}
+
+\begin{loigiai}[title={C4}]
+\begin{lstlisting}
+warning("off", "Octave:nearly-singular-matrix");
+printf(" n   log10(cond)  du bao   thuc do\n");
+for n = [5 10 15 20]
+  t = linspace(0, 1, n)';
+  V = vander(t);                       % cột: t.^(n-1), ..., t, 1
+  [e, r, k] = kiem_tra_nghiem(V, ones(n,1));
+  printf("%2d   %7.2f     %5.1f    %5.1f\n", n, log10(k), 16 - log10(k), -log10(e));
+end
+\end{lstlisting}
+\begin{ketqua}
+ n   log10(cond)  du bao   thuc do
+ 5      2.84      13.2     14.3
+10      7.18       8.8      9.8
+15     11.61       4.4      5.2
+20     16.06      -0.1      1.6
+\end{ketqua}
+Thực đo luôn tốt hơn dự báo khoảng $1$ chữ số --- quy tắc là \emph{cận trên bi quan} của sai số, nhưng xu hướng khớp: mỗi lần $\kappa$ tăng $10$ lần, mất $\approx1$ chữ số. Với $n=20$ (đa thức bậc 19) gần như mất hết. Đây là lý do không nội suy đa thức bậc cao bằng cơ sở $1,x,x^2,\dots$.
+\end{loigiai}
+
+\begin{loigiai}[title={C5}]
+\begin{pycode}
+import numpy as np
+from sklearn.datasets import load_diabetes
+from sklearn.linear_model import LinearRegression, Ridge
+X, y = load_diabetes(return_X_y=True)          # 442 bệnh nhân, 10 đặc trưng
+rng = np.random.default_rng(0)
+bmi2 = X[:, 2] + 1e-4 * rng.normal(size=len(y))  # "BMI đo lại", gần trùng cột 2
+X2 = np.column_stack([X, bmi2])
+print(f"cond(X) = {np.linalg.cond(X):.2e}   cond(X2) = {np.linalg.cond(X2):.2e}")
+w1 = LinearRegression().fit(X, y).coef_
+w2 = LinearRegression().fit(X2, y).coef_
+print("bmi (goc)      :", np.round(w1[2], 1))
+print("bmi, bmi2 (X2) :", np.round(w2[[2, 10]], 1), " tong:", np.round(w2[2] + w2[10], 1))
+for a in [1e-3, 1e-2, 1e-1]:
+    G = X2.T @ X2 + a * np.eye(11)
+    w = Ridge(alpha=a).fit(X2, y).coef_
+    print(f"alpha={a:<6} cond(G)={np.linalg.cond(G):9.2e}  bmi, bmi2 = {np.round(w[[2, 10]], 1)}")
+\end{pycode}
+\begin{ketqua}
+cond(X) = 2.17e+01   cond(X2) = 1.44e+03
+bmi (goc)      : 519.8
+bmi, bmi2 (X2) : [ 6899.5 -6378.1]  tong: 521.4
+alpha=0.001  cond(G)= 4.46e+03  bmi, bmi2 = [275.1 245.6]
+alpha=0.01   cond(G)= 4.48e+02  bmi, bmi2 = [263.8 260.5]
+alpha=0.1    cond(G)= 4.57e+01  bmi, bmi2 = [261.7 261.3]
+\end{ketqua}
+Thêm một cột gần trùng làm $\kappa$ tăng $\sim70$ lần; hai hệ số BMI thành $+6900$ và $-6378$ (vô nghĩa) nhưng \emph{tổng} $521.4$ gần với hệ số gốc $519.8$ --- dữ liệu chỉ xác định được tổng. Ridge với $\alpha$ rất nhỏ đã đủ để chia đều $\approx260$ cho mỗi cột (tổng vẫn $\approx520$) và kéo $\kappa(X^\top X+\alpha I)$ từ hàng nghìn xuống vài chục. (Lưu ý \code{load\_diabetes} đã chuẩn hoá sẵn mỗi cột có chuẩn 2 bằng 1, nên $\alpha=0.1$ đã là ``lớn''.)
+\end{loigiai}
+
+\begin{loigiai}[title={C6}]
+\begin{lstlisting}
+A = hilb(6);  x = ones(6,1);  b = A*x;  k = cond(A);
+randn("seed", 2);
+he_so = zeros(1000, 1);
+for t = 1:1000
+  db = randn(6,1);  db = 1e-10 * norm(b) * db / norm(db);  % nhiễu tương đối 1e-10
+  dx = A \ (b + db) - x;
+  he_so(t) = (norm(dx)/norm(x)) / (norm(db)/norm(b));     % hệ số khuếch đại
+end
+printf("cond(A) = %.3e\n", k);
+printf("he so khuech dai: max = %.3e, trung vi = %.3e\n", max(he_so), median(he_so));
+\end{lstlisting}
+\begin{ketqua}
+cond(A) = 1.495e+07
+he so khuech dai: max = 1.243e+07, trung vi = 4.236e+06
+\end{ketqua}
+Không lần nào vượt $\kappa$ (đúng như định lý), và với ma trận này hệ số khuếch đại thực tế khá sát $\kappa$ (max $\approx83\%$ của $\kappa$, trung vị $\approx28\%$). Lý do: $\bb=H\mathbf 1$ có độ dài gần $\|H\|\|\mathbf 1\|$ (bất đẳng thức (b) trong chứng minh gần dấu bằng), và nhiễu ngẫu nhiên thường có thành phần đáng kể theo hướng bị $A^{-1}$ phóng đại mạnh nhất. Bài 08 (SVD) sẽ chỉ ra chính xác hướng nhiễu ``tệ nhất'' và hướng $\bb$ ``tệ nhất''.
+\end{loigiai}
+
+\end{document}

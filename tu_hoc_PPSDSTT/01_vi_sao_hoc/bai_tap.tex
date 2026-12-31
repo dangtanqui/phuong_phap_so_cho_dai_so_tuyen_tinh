@@ -1,0 +1,351 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 1 (BÀI TẬP)}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 1. Vì sao học môn này? --- Bài tập}
+\def\coversubtitle{15 bài: khái niệm, tính tay, Octave/Python với dữ liệu thật; có gợi ý và lời giải đầy đủ}
+\input{../_template/preamble.tex}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+\section*{Hướng dẫn}
+\addcontentsline{toc}{section}{Hướng dẫn}
+\begin{itemize}
+  \item Phần A: hiểu khái niệm (trả lời ngắn, đúng/sai có giải thích). Phần B: tính tay với số nhỏ. Phần C: Octave/Python với dữ liệu --- cần hai hàm \code{khop\_tuyen\_tinh.m}, \code{du\_doan.m} trong thư mục \code{code/} của bài.
+  \item Tự làm trước; chỉ đọc \textsf{Gợi ý} khi bí; \textsf{Lời giải} ở mục cuối. Mọi con số trong lời giải đã được kiểm tra bằng máy; thời gian chạy phụ thuộc máy.
+\end{itemize}
+
+% =====================================================================
+\section{Phần A --- Hiểu khái niệm}
+
+\begin{baitap}[title={Bài A1 (dữ liệu là ma trận)}]
+(a) Một DataFrame có \code{df.shape == (506, 13)}. Ma trận $X$ tương ứng có bao nhiêu hàng, bao nhiêu cột? Mỗi hàng, mỗi cột ứng với gì?\\
+(b) \code{load\_digits().data} có cỡ $1797\times64$. Ảnh thứ 10 nằm ở hàng hay cột? Lệnh NumPy và lệnh Octave nào lấy ra nó?\\
+(c) Ma trận đánh giá phim có 1000 người dùng, 500 phim; trung bình mỗi người chấm 20 phim. Bao nhiêu phần trăm ô có giá trị? Ma trận này đặc hay thưa?
+\end{baitap}
+
+\begin{baitap}[title={Bài A2 (đúng hay sai? giải thích)}]
+\begin{enumerate}[label=(\alph*)]
+  \item \code{LinearRegression().predict(X)} tính \code{X @ coef\_ + intercept\_}.
+  \item Thêm đặc trưng mới (giữ nguyên dữ liệu) có thể làm $R^2$ \emph{trên tập huấn luyện} giảm, nếu tính chính xác tuyệt đối.
+  \item \code{Ridge(solver="svd")} và \code{Ridge(solver="cholesky")} huấn luyện hai mô hình khác nhau về mặt toán học.
+  \item Với cùng hai mảng 2 chiều \code{A}, \code{B} cỡ $3\times3$, Octave \code{A*B} và NumPy \code{A*B} cho cùng kết quả.
+  \item Trong Octave, \code{A(1,1)} là phần tử góc trên trái.
+  \item Nếu hệ $A\mathbf w=\by$ có nhiều phương trình hơn số ẩn thì \code{A\textbackslash y} báo lỗi.
+\end{enumerate}
+\end{baitap}
+
+\begin{baitap}[title={Bài A3 (dùng bản đồ môn học)}]
+Với mỗi tình huống, nói thuật toán ĐSTT nào đang chạy bên trong và bài nào của môn sẽ dạy (dùng bảng ở mục 3 của lý thuyết):
+(a) giảm 784 chiều của ảnh MNIST còn 50 chiều; (b) xếp hạng trang web theo liên kết; (c) huấn luyện \code{Ridge} trên ma trận TF-IDF 1 triệu văn bản; (d) \code{np.linalg.solve} cho hệ $500\times500$; (e) scikit-learn in cảnh báo \code{LinAlgWarning: Ill-conditioned matrix}.
+\end{baitap}
+
+\begin{baitap}[title={Bài A4 (ba câu hỏi của môn)}]
+Mỗi tình huống sau liên quan chủ yếu tới câu hỏi nào: \emph{nhanh không}, \emph{đúng không}, \emph{tận dụng cấu trúc không}? Giải thích một câu.
+(a) Tăng gấp đôi số đặc trưng, thời gian \code{fit} tăng 8 lần. (b) Hai cách giải cùng một hệ cho hai đáp số khác nhau ở chữ số thứ 3. (c) Ma trận chỉ có 3 đường chéo khác 0. (d) Ma trận $X^\top X$ đối xứng nên chỉ cần lưu một nửa.
+\end{baitap}
+
+% =====================================================================
+\section{Phần B --- Tính tay}
+
+\begin{baitap}[title={Bài B1 (predict là nhân ma trận--vector)}]
+Mô hình $\text{giá}=0{,}5+0{,}03\cdot\text{diện tích}+0{,}2\cdot\text{số phòng}$. Viết ma trận $A$ (có cột 1) cho 4 căn nhà (40 m$^2$, 1 phòng), (70, 2), (50, 2), (100, 4) rồi tính $A\mathbf w$ bằng tay, từng hàng.
+\end{baitap}
+
+\begin{baitap}[title={Bài B2 (fit là giải hệ)}]
+Ba căn nhà: (40 m$^2$, 1 phòng, 2{,}1 tỷ), (70 m$^2$, 2 phòng, 3{,}0 tỷ), (50 m$^2$, 2 phòng, 2{,}6 tỷ). Tìm $w_0,w_1,w_2$ để mô hình $w_0+w_1\cdot\text{diện tích}+w_2\cdot\text{số phòng}$ đoán đúng cả ba căn. Trình bày từng bước khử.
+\end{baitap}
+
+\begin{baitap}[title={Bài B3 (khi đặc trưng ``trùng lặp'')}]
+Ba căn nhà đều có 2 phòng: (50 m$^2$, 2{,}4 tỷ), (70 m$^2$, 3{,}0 tỷ), (60 m$^2$, $g$ tỷ).
+(a) Viết hệ $A\mathbf w=\by$. Cột ``số phòng'' liên hệ thế nào với cột 1?
+(b) Với $g=2{,}7$: hệ có bao nhiêu nghiệm? Viết tất cả nghiệm.
+(c) Với $g=2{,}8$: hệ có nghiệm không?
+(d) Điều này nói gì về việc đưa vào mô hình một đặc trưng là bội của đặc trưng khác?
+\end{baitap}
+\begin{goiy}
+Mọi phương trình đều chứa $w_0+2w_2$. Đặt $c=w_0+2w_2$ rồi giải theo $c$ và $w_1$.
+\end{goiy}
+
+\begin{baitap}[title={Bài B4 (đếm phép tính của predict)}]
+Dự đoán cho $m$ quan sát, $p$ đặc trưng (có hệ số chặn). (a) Đếm số phép nhân và phép cộng. (b) Với $m=10^6$, $p=50$ và máy làm $10^9$ phép tính mỗi giây, mất khoảng bao lâu?
+\end{baitap}
+
+\begin{baitap}[title={Bài B5 (bộ nhớ ma trận thưa)}]
+Ma trận TF-IDF có 100\,000 văn bản, từ điển 50\,000 từ, mỗi văn bản trung bình 200 từ khác nhau. Mỗi số thực tốn 8 byte, mỗi chỉ số nguyên tốn 4 byte. Định dạng CSR lưu: các giá trị khác 0 (8 byte/số), chỉ số cột của chúng (4 byte/số) và một mảng $m+1$ con trỏ hàng (4 byte/số). Tính bộ nhớ khi lưu đặc và khi lưu thưa.
+\end{baitap}
+
+% =====================================================================
+\section{Phần C --- Octave / Python}
+
+\begin{baitap}[title={Bài C1 (Octave: khớp đúng chưa chắc đã tốt)}]
+Nhập bảng 5 căn nhà (diện tích, số phòng, tuổi, giá) ở mục 1 lý thuyết thành ma trận \code{D} $5\times4$.
+(a) Dùng \code{khop\_tuyen\_tinh} với 4 căn đầu và cả 3 đặc trưng. Phần dư bằng bao nhiêu? Vì sao?
+(b) Dự đoán giá căn 5 và so với giá thật 1{,}8 tỷ. Nhận xét các hệ số.
+(c) Khớp lại bằng cả 5 căn. Hệ số và phần dư thay đổi thế nào?
+\end{baitap}
+\begin{goiy}
+4 căn, 4 ẩn (kể cả hệ số chặn): hệ vuông. Lấy hàng bằng \code{D(1:4, 1:3)}, cột giá bằng \code{D(:, 4)}.
+\end{goiy}
+
+\begin{baitap}[title={Bài C2 (Octave $\leftrightarrow$ NumPy và bẫy dấu \code{*})}]
+Cho $A=\begin{bmatrix}1&2\\3&4\end{bmatrix}$, $B=\begin{bmatrix}0&1\\1&0\end{bmatrix}$. (a) Tính tay $AB$ và tích từng phần tử của $A$, $B$. (b) Viết đoạn NumPy tương ứng với Octave \code{C = A*B; D = A.*B; v = A*[1;1]}. (c) Bạn của bạn chuyển code Octave sang Python và viết \code{C = A * B}. Code có báo lỗi không? Kết quả sai thế nào?
+\end{baitap}
+
+\begin{baitap}[title={Bài C3 (Python: biến thể thí nghiệm 1 với ``năm xây dựng'')}]
+Sinh 30 căn nhà với năm xây dựng trong khoảng 1990--2020 (\code{default\_rng(1)}), giá $=2+0{,}05(\text{năm}-1990)+$ nhiễu. So sánh số điều kiện và $R^2$ train của hồi quy đa thức bậc 1--5 khi (i) dùng năm gốc, (ii) dùng $\text{năm}-2005$. Hai cách có cùng ``họ mô hình'' không? Vậy $R^2$ đúng phải thế nào?
+\end{baitap}
+\begin{goiy}
+Mọi đa thức bậc $k$ theo $x$ cũng là đa thức bậc $k$ theo $x-2005$ và ngược lại. Hai cách có cùng tập hàm khớp, nên nếu tính đúng thì cùng $R^2$ tốt nhất.
+\end{goiy}
+
+\begin{baitap}[title={Bài C4 (Python: \code{fit} = bình phương tối thiểu trên dữ liệu thật)}]
+Với \code{load\_diabetes} ($442\times10$), so hệ số của \code{LinearRegression} với nghiệm \code{np.linalg.lstsq} của hệ $[\mathbf 1\ X]\mathbf w\approx\by$. In độ lệch lớn nhất của hệ số và của dự đoán.
+\end{baitap}
+
+\begin{baitap}[title={Bài C5 (Python: PCA bằng SVD trên \code{load\_iris})}]
+Tự tính tỉ lệ phương sai giải thích của 4 thành phần chính cho \code{load\_iris} bằng SVD (3 dòng như thí nghiệm 4), so với \code{PCA()}. Hai thành phần đầu giữ bao nhiêu phần trăm phương sai?
+\end{baitap}
+
+\begin{baitap}[title={Bài C6 (Octave: thời gian \code{A\textbackslash b} theo cỡ)}]
+Đo thời gian giải \code{A\textbackslash b} với $n=500,1000,2000,4000$ (ma trận ngẫu nhiên \code{rand(n) + n*eye(n)}, seed 1). Khi $n$ tăng gấp đôi, thời gian tăng khoảng bao nhiêu lần? Đoán xem số phép tính tăng như $n^{?}$.
+\end{baitap}
+
+% =====================================================================
+\newpage
+\section{Lời giải}
+
+\begin{loigiai}[title={Lời giải A1}]
+(a) 506 hàng, 13 cột: 506 quan sát (ví dụ 506 khu dân cư), 13 đặc trưng.
+(b) Ảnh là một quan sát nên nằm ở \emph{hàng} 10. NumPy (đếm từ 0): \code{X[9, :]}; Octave (đếm từ 1): \code{X(10, :)}. Đó là vector 64 số.
+(c) Mỗi người chấm 20/500 phim $=4\%$ số ô; $96\%$ ô trống (thường lưu là 0). Ma trận thưa.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A2}]
+(a) \textbf{Đúng}: predict của mô hình tuyến tính là nhân ma trận--vector cộng hằng số.
+(b) \textbf{Sai}: mô hình mới chứa mô hình cũ (đặt hệ số mới bằng 0), nên cực tiểu tổng bình phương sai lệch không thể lớn hơn; $R^2$ train không giảm. Nếu thấy giảm (thí nghiệm 1) thì đó là lỗi tính toán.
+(c) \textbf{Sai}: cùng bài toán Ridge, chỉ khác cách giải; kết quả trùng nhau tới sai số làm tròn (hoặc tới \code{tol} với solver lặp).
+(d) \textbf{Sai}: Octave \code{*} là nhân ma trận, NumPy \code{*} là nhân từng phần tử (xem C2).
+(e) \textbf{Đúng}: Octave đếm từ 1.
+(f) \textbf{Sai}: với hệ chữ nhật, \code{\textbackslash} trả về nghiệm bình phương tối thiểu (lý thuyết mục 6.6, căn thứ 4).
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A3}]
+(a) PCA = SVD (bài 08). (b) PageRank = vector riêng, phương pháp luỹ thừa (bài 07). (c) ma trận thưa lớn $\Rightarrow$ \code{solver="sparse\_cg"} hoặc \code{"lsqr"}, phương pháp lặp Krylov (bài 05 về lưu trữ thưa, bài 10 về CG/LSQR). (d) khử Gauss / LU có chọn trụ (bài 04). (e) số điều kiện lớn (bài 03); thường do đặc trưng gần trùng lặp hoặc chưa chuẩn hoá.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A4}]
+(a) \emph{Nhanh không}: thời gian tăng 8 lần khi cỡ gấp đôi gợi ý chi phí cỡ $p^3$ (như phân rã ma trận $p\times p$).
+(b) \emph{Đúng không}: sai khác ở chữ số thứ 3 cho thấy bài toán nhạy (số điều kiện lớn) hoặc thuật toán không ổn định.
+(c) \emph{Cấu trúc}: ma trận ba đường chéo giải được với chi phí tỉ lệ $n$ thay vì $n^3$ (bài 05).
+(d) \emph{Cấu trúc}: đối xứng $\Rightarrow$ lưu nửa, và dùng được Cholesky rẻ gấp đôi LU (bài 05).
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B1}]
+\[
+A=\begin{bmatrix}1&40&1\\1&70&2\\1&50&2\\1&100&4\end{bmatrix},\quad
+A\mathbf w=\begin{bmatrix}0{,}5+40\cdot0{,}03+1\cdot0{,}2\\0{,}5+70\cdot0{,}03+2\cdot0{,}2\\0{,}5+50\cdot0{,}03+2\cdot0{,}2\\0{,}5+100\cdot0{,}03+4\cdot0{,}2\end{bmatrix}
+=\begin{bmatrix}0{,}5+1{,}2+0{,}2\\0{,}5+2{,}1+0{,}4\\0{,}5+1{,}5+0{,}4\\0{,}5+3+0{,}8\end{bmatrix}
+=\begin{bmatrix}1{,}9\\3{,}0\\2{,}4\\4{,}3\end{bmatrix}.
+\]
+Kiểm tra bằng Octave: \code{[1 40 1; 1 70 2; 1 50 2] * [0.5; 0.03; 0.2]} cho \code{1.9000 3.0000 2.4000}.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B2}]
+Hệ: (1) $w_0+40w_1+w_2=2{,}1$; (2) $w_0+70w_1+2w_2=3{,}0$; (3) $w_0+50w_1+2w_2=2{,}6$.\\
+(2)$-$(3): $20w_1=0{,}4\Rightarrow w_1=0{,}02$.\\
+(3)$-$(1): $10w_1+w_2=0{,}5\Rightarrow w_2=0{,}5-0{,}2=0{,}3$.\\
+Thay vào (1): $w_0=2{,}1-0{,}8-0{,}3=1{,}0$.\\
+Vậy $\mathbf w=(1{,}0;\ 0{,}02;\ 0{,}3)$. Octave \code{[1 40 1;1 70 2;1 50 2] \textbackslash{} [2.1;3.0;2.6]} cho \code{1.000000 0.020000 0.300000}.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B3}]
+(a) $A=\begin{bmatrix}1&50&2\\1&70&2\\1&60&2\end{bmatrix}$: cột số phòng $=2\times$ cột 1. Mọi phương trình chứa $c=w_0+2w_2$:
+$c+50w_1=2{,}4$, $c+70w_1=3{,}0$, $c+60w_1=g$.\\
+(b) Hai phương trình đầu: $20w_1=0{,}6\Rightarrow w_1=0{,}03$, $c=0{,}9$. Phương trình 3: $0{,}9+1{,}8=2{,}7=g$ --- thoả. Vậy nghiệm là mọi $(w_0,w_1,w_2)$ với $w_1=0{,}03$ và $w_0+2w_2=0{,}9$, tức $w_0=0{,}9-2t$, $w_2=t$, $t$ tuỳ ý: \textbf{vô số nghiệm}.\\
+(c) $g=2{,}8\ne2{,}7$: mâu thuẫn, \textbf{vô nghiệm}. (Kiểm tra bằng máy: \code{rank(A)}$=2$, hạng ma trận mở rộng $=2$ với $g=2{,}7$ và $=3$ với $g=2{,}8$.)\\
+(d) Đặc trưng là bội của đặc trưng khác (\emph{đa cộng tuyến}) làm hệ mất tính duy nhất: dữ liệu không thể phân biệt ``ảnh hưởng của số phòng'' với ``hệ số chặn''. Hệ số in ra khi đó gần như tuỳ ý. Bài 02 gọi đây là các cột \emph{phụ thuộc tuyến tính}.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B4}]
+(a) Mỗi quan sát: $\hat y_i=w_0+\sum_{j=1}^p x_{ij}w_j$ cần $p$ phép nhân và $p$ phép cộng. Tổng $mp$ nhân, $mp$ cộng, tức $2mp$ phép tính.
+(b) $2\cdot10^6\cdot50=10^8$ phép tính, khoảng $10^8/10^9=0{,}1$ giây. (Máy thật nhanh hơn nhờ tính song song; thí nghiệm 3 với ma trận thưa còn nhanh hơn nữa vì chỉ nhân các phần tử khác 0.)
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B5}]
+Lưu đặc: $10^5\cdot5\cdot10^4=5\cdot10^9$ ô $\times8$ byte $=4\cdot10^{10}$ byte $=40$ GB.\\
+Lưu thưa: số phần tử khác 0 $=10^5\cdot200=2\cdot10^7$. Giá trị: $2\cdot10^7\cdot8=1{,}6\cdot10^8$ byte; chỉ số cột: $2\cdot10^7\cdot4=8\cdot10^7$ byte; con trỏ hàng: $(10^5+1)\cdot4\approx4\cdot10^5$ byte. Tổng $\approx2{,}404\cdot10^8$ byte $\approx240$ MB --- nhỏ hơn khoảng 166 lần.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C1}]
+\begin{lstlisting}
+format compact
+addpath('code')
+D = [50 2 10 2.4; 80 3 5 3.5; 60 3 20 2.9; 100 4 2 4.0; 45 1 30 1.8];
+X = D(1:4, 1:3);  y = D(1:4, 4);
+w = khop_tuyen_tinh(X, y)
+phan_du = du_doan(X, w) - y
+gia5 = du_doan(D(5, 1:3), w)
+w2 = khop_tuyen_tinh(D(:,1:3), D(:,4))
+phan_du2 = du_doan(D(:,1:3), w2) - D(:,4)
+\end{lstlisting}
+\begin{ketqua}
+w =
+  -0.181818
+   0.070909
+  -0.754545
+   0.054545
+phan_du =
+   4.4409e-16
+  -4.4409e-16
+  -4.4409e-16
+            0
+gia5 = 3.8909
+w2 =
+   1.017369
+   0.016819
+   0.351989
+  -0.010404
+phan_du2 =
+   0.058257
+  -0.133159
+  -0.025607
+   0.086425
+   0.014084
+\end{ketqua}
+(a) Hệ vuông $4\times4$ khả nghịch nên khớp \emph{đúng} 4 căn: phần dư chỉ còn sai số làm tròn cỡ $4\cdot10^{-16}$.\\
+(b) Dự đoán căn 5 là 3{,}89 tỷ, gần gấp đôi giá thật 1{,}8 tỷ. Hệ số vô lý: mỗi phòng làm \emph{giảm} 0{,}75 tỷ, nhà càng cũ càng \emph{đắt}. Khớp đúng tuyệt đối 4 điểm với 4 tham số là học thuộc nhiễu (overfitting).\\
+(c) Với 5 căn (nhiều phương trình hơn ẩn), \code{\textbackslash} trả về nghiệm bình phương tối thiểu: hệ số hợp lý hơn (phòng $+0{,}35$ tỷ, mỗi năm tuổi $-0{,}01$ tỷ), phần dư khác 0 nhưng nhỏ. Bài học: dữ liệu phải nhiều hơn tham số; bài 06 phân tích kỹ.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C2}]
+(a) $AB=\begin{bmatrix}1\cdot0+2\cdot1&1\cdot1+2\cdot0\\3\cdot0+4\cdot1&3\cdot1+4\cdot0\end{bmatrix}=\begin{bmatrix}2&1\\4&3\end{bmatrix}$; tích từng phần tử $=\begin{bmatrix}0&2\\3&0\end{bmatrix}$.\\
+(b)
+\begin{pycode}
+import numpy as np
+A = np.array([[1, 2], [3, 4]]); B = np.array([[0, 1], [1, 0]])
+print(A * B)                  # nhân TỪNG PHẦN TỬ  (Octave: A.*B)
+print(A @ B)                  # nhân ma trận        (Octave: A*B)
+print(A @ np.array([1, 1]))   # (Octave: A*[1;1])
+\end{pycode}
+\begin{ketqua}
+[[0 2]
+ [3 0]]
+[[2 1]
+ [4 3]]
+[3 7]
+\end{ketqua}
+(c) \emph{Không báo lỗi} (hai ma trận cùng cỡ) nhưng ra tích từng phần tử $\begin{bmatrix}0&2\\3&0\end{bmatrix}$ thay vì $AB$. Lỗi ``im lặng'' như vậy nguy hiểm nhất; luôn dùng \code{@} cho nhân ma trận.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C3}]
+\begin{pycode}
+import numpy as np
+from sklearn.preprocessing import PolynomialFeatures
+from sklearn.linear_model import LinearRegression
+
+rng = np.random.default_rng(1)
+nam = np.sort(rng.uniform(1990, 2020, 30))            # năm xây dựng của 30 căn
+gia = 2 + 0.05 * (nam - 1990) + rng.normal(0, 0.2, 30)  # giá (tỷ)
+
+for ten, x in [("năm gốc", nam), ("năm - 2005", nam - 2005)]:
+    print(ten)
+    for bac in [1, 2, 3, 4, 5]:
+        P = PolynomialFeatures(bac).fit_transform(x.reshape(-1, 1))
+        m = LinearRegression().fit(P, gia)
+        print(f"  bậc {bac}: cond = {np.linalg.cond(P):9.2e}   R2 train = {m.score(P, gia):.4f}")
+\end{pycode}
+\begin{ketqua}
+năm gốc
+  bậc 1: cond =  4.73e+05   R2 train = 0.8408
+  bậc 2: cond =  2.49e+11   R2 train = 0.8410
+  bậc 3: cond =  1.34e+17   R2 train = 0.8411
+  bậc 4: cond =  7.19e+22   R2 train = 0.8413
+  bậc 5: cond =  5.06e+28   R2 train = 0.8414
+năm - 2005
+  bậc 1: cond =  8.52e+00   R2 train = 0.8408
+  bậc 2: cond =  1.49e+02   R2 train = 0.8430
+  bậc 3: cond =  1.95e+03   R2 train = 0.8452
+  bậc 4: cond =  3.25e+04   R2 train = 0.8552
+  bậc 5: cond =  4.66e+05   R2 train = 0.8603
+\end{ketqua}
+Hai cách có \emph{cùng} họ mô hình (gợi ý), nên nếu tính đúng thì $R^2$ train phải bằng nhau ở mỗi bậc. Ở bậc 1 chúng bằng nhau (0{,}8408). Từ bậc 2, với năm gốc (giá trị cỡ 2000, $2000^5\approx3\cdot10^{16}$) số điều kiện vượt $10^{16}$ và $R^2$ ``dậm chân'' ở 0{,}841: máy không tìm được nghiệm tốt nhất. Chỉ cần trừ 2005 (dời gốc), số điều kiện giảm hàng tỉ lần và $R^2$ đạt đúng giá trị tối ưu 0{,}8603 ở bậc 5. (Tăng $R^2$ train ở bậc cao không có nghĩa mô hình tốt hơn trên dữ liệu mới --- đó là chuyện chọn mô hình.)
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C4}]
+\begin{pycode}
+import numpy as np
+from sklearn.datasets import load_diabetes
+from sklearn.linear_model import LinearRegression
+
+X, y = load_diabetes(return_X_y=True)
+print("Cỡ X:", X.shape)
+
+m = LinearRegression().fit(X, y)
+A = np.column_stack([np.ones(len(y)), X])        # thêm cột 1
+w, *_ = np.linalg.lstsq(A, y)                    # giải A w ~ y (bình phương tối thiểu)
+
+print("intercept sklearn / tự giải:", round(m.intercept_, 4), round(w[0], 4))
+print("lệch hệ số lớn nhất:", np.abs(m.coef_ - w[1:]).max())
+du_doan = A @ w
+print("lệch predict lớn nhất:", np.abs(m.predict(X) - du_doan).max())
+print("3 dự đoán đầu:", du_doan[:3].round(2))
+\end{pycode}
+\begin{ketqua}
+Cỡ X: (442, 10)
+intercept sklearn / tự giải: 152.1335 152.1335
+lệch hệ số lớn nhất: 1.3073986337985843e-12
+lệch predict lớn nhất: 3.694822225952521e-13
+3 dự đoán đầu: [206.12  68.07 176.88]
+\end{ketqua}
+Hai cách trùng tới $10^{-12}$: \code{LinearRegression.fit} chính là giải bài toán bình phương tối thiểu cho hệ $442$ phương trình, $11$ ẩn; \code{predict} chính là \code{A @ w}.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C5}]
+\begin{pycode}
+import numpy as np
+from sklearn.datasets import load_iris
+from sklearn.decomposition import PCA
+
+X = load_iris().data                               # 150 bông hoa x 4 số đo
+Xc = X - X.mean(axis=0)
+U, s, Vt = np.linalg.svd(Xc, full_matrices=False)
+ty_le = s**2 / np.sum(s**2)
+print("s =", s.round(4))
+print("tỉ lệ phương sai (tự viết):", ty_le.round(4))
+print("tỉ lệ phương sai (sklearn):", PCA().fit(X).explained_variance_ratio_.round(4))
+print("2 thành phần đầu giữ:", round(ty_le[:2].sum(), 4))
+\end{pycode}
+\begin{ketqua}
+s = [25.1     6.0131  3.4137  1.8845]
+tỉ lệ phương sai (tự viết): [0.9246 0.0531 0.0171 0.0052]
+tỉ lệ phương sai (sklearn): [0.9246 0.0531 0.0171 0.0052]
+2 thành phần đầu giữ: 0.9777
+\end{ketqua}
+Hai thành phần đầu giữ $97{,}77\%$ phương sai: dữ liệu 4 chiều gần như nằm trên một mặt phẳng. Lý do công thức \code{s**2/sum(s**2)} sẽ được giải thích ở bài 08.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C6}]
+\begin{lstlisting}
+format compact
+rand("seed", 1);
+for n = [500 1000 2000 4000]
+  A = rand(n) + n * eye(n);    % ma trận ngẫu nhiên (cộng n*I cho chắc chắn khả nghịch)
+  b = rand(n, 1);
+  tic; x = A \ b; t = toc;
+  printf("n = %4d   thời gian A\\b = %.4f giây   phần dư = %.1e\n", n, t, norm(A*x - b));
+end
+\end{lstlisting}
+\begin{ketqua}
+n =  500   thời gian A\b = 0.0172 giây   phần dư = 1.6e-14
+n = 1000   thời gian A\b = 0.1294 giây   phần dư = 2.9e-14
+n = 2000   thời gian A\b = 1.0632 giây   phần dư = 5.7e-14
+n = 4000   thời gian A\b = 8.4757 giây   phần dư = 1.2e-13
+\end{ketqua}
+(Thời gian phụ thuộc máy.) Mỗi lần $n$ gấp đôi, thời gian tăng khoảng $0{,}1294/0{,}0172\approx7{,}5$, $1{,}0632/0{,}1294\approx8{,}2$, $8{,}4757/1{,}0632\approx8{,}0$ lần, tức khoảng $8=2^3$: số phép tính tăng như $n^3$. Bài 04 sẽ đếm chính xác: khử Gauss tốn khoảng $\tfrac23n^3$ phép tính. Phần dư rất nhỏ cho thấy nghiệm đáng tin (ma trận này ``tốt'' nhờ cộng $nI$).
+\end{loigiai}
+
+\end{document}

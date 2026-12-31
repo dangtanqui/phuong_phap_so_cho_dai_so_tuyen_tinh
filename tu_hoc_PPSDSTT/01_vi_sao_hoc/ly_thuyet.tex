@@ -1,0 +1,868 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 1: VÌ SAO HỌC MÔN NÀY?}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 1. Đại số tuyến tính ở đâu trong Khoa học dữ liệu?}
+\def\coversubtitle{Học môn này để làm gì khi đã có scikit-learn? --- Bốn thí nghiệm Python chạy thật, bản đồ môn học và làm quen GNU Octave}
+\input{../_template/preamble.tex}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+% =====================================================================
+\section*{Mở đầu}
+\addcontentsline{toc}{section}{Mở đầu}
+
+\begin{dongco}[title={Câu hỏi của bài này}]
+\textbf{``Học môn này để làm gì, khi đã có scikit-learn?''}
+
+\medskip
+Bạn đã gõ \code{model.fit(X, y)} hàng chục lần. Nó chạy, ra kết quả, xong. Vậy cần gì biết bên trong? Bài này trả lời bằng \emph{thí nghiệm chứ không bằng lời hứa}: bạn sẽ thấy scikit-learn cho ra mô hình \emph{tệ hơn cả đường thẳng} mà không báo lỗi, thấy cùng một mô hình chạy mất 0{,}05 giây hay 35 giây tuỳ một tham số, thấy một ma trận cần 2000 GB bộ nhớ thu lại còn 40 MB, và thấy PCA ``thần bí'' thực ra chỉ là 3 dòng code. Mỗi hiện tượng đó có một lời giải thích nằm trong môn học này.
+\end{dongco}
+
+\noindent\textbf{Sau bài này bạn sẽ:}
+\begin{enumerate}
+  \item Nhìn một bảng dữ liệu (DataFrame) và thấy ngay nó là một \textbf{ma trận}: hàng là quan sát, cột là đặc trưng.
+  \item Hiểu \code{predict} của mô hình tuyến tính chỉ là \textbf{một phép nhân ma trận với vector}, còn \code{fit} là \textbf{giải một hệ phương trình tuyến tính} (đúng hoặc gần đúng) --- và tự làm tay được với 3 căn nhà.
+  \item Đọc được ``bản đồ môn học'': thứ bạn gọi trong Python ứng với thuật toán nào bên trong, được dạy ở bài nào.
+  \item Tự chạy lại 4 thí nghiệm cho thấy vì sao hiểu bên trong giúp bạn tránh lỗi và chạy nhanh hơn.
+  \item Gõ được các lệnh Octave cơ bản (nhập ma trận, lấy phần tử, nhân, giải hệ \code{A\textbackslash b}, viết hàm) và đổi qua lại với NumPy.
+\end{enumerate}
+
+\noindent\textbf{Cần nhớ từ trước:} đây là bài đầu tiên nên chỉ cần những gì bạn đã có ở các môn KHDL:
+\begin{itemize}
+  \item Python, NumPy, pandas; đã từng gọi \code{fit}/\code{predict} của scikit-learn (\code{LinearRegression}, \code{PCA}).
+  \item Đã cài GNU Octave theo hướng dẫn ở thư mục \code{00\_lo\_trinh\_hoc} (file \code{lo\_trinh.pdf}).
+  \item Bài này \emph{không cần} biết định nghĩa hình thức nào. Mọi khái niệm toán sẽ được dạy cẩn thận từ bài 02.
+\end{itemize}
+
+% =====================================================================
+\section{Dữ liệu chính là ma trận}
+
+\subsection{Một bảng giá nhà}
+
+\begin{dongco}
+Mọi thuật toán học máy đều bắt đầu bằng \code{X} và \code{y}. Trước khi hỏi thuật toán làm gì, hãy nhìn kỹ \code{X} \emph{là gì} trong mắt máy tính.
+\end{dongco}
+
+Bạn thu thập thông tin 5 căn nhà ở một khu phố:
+
+\begin{center}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \textbf{Diện tích (m$^2$)} & \textbf{Số phòng} & \textbf{Tuổi nhà (năm)} & \textbf{Giá (tỷ đồng)} \\
+\midrule
+Căn 1 & 50 & 2 & 10 & 2{,}4 \\
+Căn 2 & 80 & 3 & 5  & 3{,}5 \\
+Căn 3 & 60 & 3 & 20 & 2{,}9 \\
+Căn 4 & 100 & 4 & 2 & 4{,}0 \\
+Căn 5 & 45 & 1 & 30 & 1{,}8 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Bỏ tên hàng, tên cột đi, phần còn lại của ba cột đầu là một khối số hình chữ nhật 5 hàng, 3 cột:
+\[
+X=\begin{bmatrix}
+50 & 2 & 10\\
+80 & 3 & 5\\
+60 & 3 & 20\\
+100 & 4 & 2\\
+45 & 1 & 30
+\end{bmatrix},
+\qquad
+\by=\begin{bmatrix}2{,}4\\3{,}5\\2{,}9\\4{,}0\\1{,}8\end{bmatrix}.
+\]
+Một khối số hình chữ nhật như $X$ gọi là \textbf{ma trận} (matrix). Một cột số như $\by$ gọi là \textbf{vector} (vector). Chỉ vậy thôi --- ở bài này bạn chưa cần gì hơn.
+
+\begin{center}
+\begin{tikzpicture}[scale=0.85]
+  % ma trận 5x3
+  \foreach \i in {0,...,4}{\foreach \j in {0,...,2}{
+    \draw[gray!60] (\j*1.4,-\i*0.7) rectangle ++(1.4,-0.7);}}
+  \fill[orange!25] (0,-1.4) rectangle (4.2,-2.1);
+  \fill[blue!20] (1.4,0) rectangle (2.8,-3.5);
+  \fill[violet!35] (1.4,-1.4) rectangle (2.8,-2.1);
+  \foreach \i/\r in {0/{50,2,10},1/{80,3,5},2/{60,3,20},3/{100,4,2},4/{45,1,30}}{
+    \foreach \v [count=\j from 0] in \r {\node at (\j*1.4+0.7,-\i*0.7-0.35) {\v};}}
+  \draw[thick] (0,0) rectangle (4.2,-3.5);
+  \node[above] at (2.1,0.1) {\small ma trận $X$ (5 hàng $\times$ 3 cột)};
+  \draw[->,orange!70!black,thick] (4.4,-1.75) -- (6.0,-1.75) node[right,align=left,font=\small]{hàng 3 = \textbf{một quan sát}\\(căn nhà thứ 3)};
+  \draw[->,blue!70!black,thick] (2.1,-3.6) -- (2.1,-4.3) node[below,align=center,font=\small]{cột 2 = \textbf{một đặc trưng}\\(số phòng của mọi căn)};
+  \draw[->,violet!70!black,thick] (-0.2,-1.75) -- (-1.4,-1.75) node[left,align=right,font=\small]{phần tử hàng 3, cột 2\\$=3$};
+\end{tikzpicture}
+\end{center}
+
+\begin{ynghia}[title={Quy ước của cả môn học (và của scikit-learn)}]
+\begin{itemize}
+  \item \textbf{Hàng = quan sát} (sample): một căn nhà, một bệnh nhân, một bức ảnh, một khách hàng.
+  \item \textbf{Cột = đặc trưng} (feature): diện tích, tuổi, độ sáng một điểm ảnh\dots
+  \item Cỡ của $X$ viết là ``$m\times p$'': $m$ hàng (số quan sát), $p$ cột (số đặc trưng). Trong pandas/NumPy đó chính là \code{X.shape == (m, p)}.
+  \item Một hàng của $X$ là một vector (thông tin một quan sát); một cột của $X$ cũng là một vector (một đặc trưng trên toàn bộ dữ liệu). Tuỳ câu hỏi mà ta nhìn theo hàng hay theo cột --- bài 02 sẽ cho thấy cả hai cách nhìn đều quan trọng.
+\end{itemize}
+\end{ynghia}
+
+\subsection{Mọi loại dữ liệu đều thành ma trận}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.2\linewidth}>{\raggedright\arraybackslash}p{0.36\linewidth}>{\raggedright\arraybackslash}p{0.36\linewidth}@{}}
+\toprule
+\textbf{Dữ liệu} & \textbf{Một hàng là\dots} & \textbf{Một cột là\dots} \\
+\midrule
+Bảng giá nhà & một căn nhà & diện tích / số phòng / tuổi \\
+Ảnh chữ số \code{load\_digits} ($1797\times64$) & một ảnh $8\times8$ ``trải phẳng'' thành 64 số & độ đậm của một vị trí điểm ảnh trên mọi ảnh \\
+Văn bản (TF-IDF) & một văn bản & tần suất một từ trong mọi văn bản \\
+Đánh giá phim & một người dùng & điểm mọi người chấm cho một bộ phim \\
+Biến phân loại (one-hot) & một bản ghi & ``bản ghi này có thuộc nhóm $k$ không'' (0/1) \\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+\begin{luuy}[title={Lưu ý: ma trận có thể \emph{rất} lớn và \emph{rất} rỗng}]
+Bảng giá nhà có 15 ô. Ma trận văn bản có thể có hàng triệu hàng, hàng trăm nghìn cột --- nhưng hầu hết các ô bằng 0 (một văn bản chỉ chứa vài trăm từ trong cả từ điển). Ma trận như thế gọi là \textbf{thưa} (sparse). Cách lưu và cách tính với ma trận thưa khác hẳn ma trận thường (thí nghiệm 3, mục~\ref{sec:thinghiem}).
+\end{luuy}
+
+% =====================================================================
+\section{Mô hình tuyến tính: \code{predict} là nhân, \code{fit} là giải hệ}
+\label{sec:motuyentinh}
+
+\subsection{\code{predict}: dự đoán giá cả loạt nhà bằng một phép nhân}
+
+\begin{dongco}
+Giả sử một chuyên gia định giá nói: ``Giá một căn $\approx$ 0{,}5 tỷ cố định, cộng 0{,}03 tỷ (30 triệu) mỗi m$^2$, cộng 0{,}2 tỷ mỗi phòng.'' Đó \emph{chính là} một mô hình hồi quy tuyến tính đã được huấn luyện. Dùng nó dự đoán thế nào?
+\end{dongco}
+
+Để đơn giản, tạm bỏ cột tuổi nhà và chỉ xét 3 căn đầu. Với căn 1 (50 m$^2$, 2 phòng):
+\[
+\text{giá dự đoán} = 0{,}5\cdot 1 + 0{,}03\cdot 50 + 0{,}2\cdot 2 = 0{,}5+1{,}5+0{,}4 = 2{,}4 .
+\]
+Làm tương tự cho căn 2 và căn 3:
+\[
+\begin{aligned}
+\text{căn 2:}&\quad 0{,}5\cdot1 + 0{,}03\cdot 80 + 0{,}2\cdot 3 = 0{,}5+2{,}4+0{,}6 = 3{,}5,\\
+\text{căn 3:}&\quad 0{,}5\cdot1 + 0{,}03\cdot 60 + 0{,}2\cdot 3 = 0{,}5+1{,}8+0{,}6 = 2{,}9.
+\end{aligned}
+\]
+Bạn để ý: cả ba phép tính có \emph{cùng khuôn}: ``lấy từng số của một hàng nhân với các hệ số tương ứng, rồi cộng lại''. Toán học viết gọn cả ba dòng bằng \textbf{tích ma trận--vector}:
+\[
+\underbrace{\begin{bmatrix}1 & 50 & 2\\ 1 & 80 & 3\\ 1 & 60 & 3\end{bmatrix}}_{A\ \text{(dữ liệu + cột 1)}}
+\underbrace{\begin{bmatrix}0{,}5\\ 0{,}03\\ 0{,}2\end{bmatrix}}_{\mathbf w\ \text{(hệ số)}}
+=\begin{bmatrix}1\cdot0{,}5+50\cdot0{,}03+2\cdot0{,}2\\ 1\cdot0{,}5+80\cdot0{,}03+3\cdot0{,}2\\ 1\cdot0{,}5+60\cdot0{,}03+3\cdot0{,}2\end{bmatrix}
+=\begin{bmatrix}2{,}4\\3{,}5\\2{,}9\end{bmatrix}.
+\]
+Cột toàn số 1 ở đầu $A$ để nhân với hệ số chặn $0{,}5$ (\code{intercept\_} trong scikit-learn). Quy tắc nhân: \emph{hàng $i$ của $A$ ``gặp'' vector $\mathbf w$}, nhân từng cặp rồi cộng, cho ra phần tử thứ $i$ của kết quả. Bài 02 sẽ dạy kỹ phép nhân này (và một cách nhìn thứ hai, còn quan trọng hơn).
+
+\begin{ungdung}[title={\code{predict} trong scikit-learn chỉ là thế}]
+Với \code{LinearRegression}, \code{Ridge}, \code{Lasso}, \code{LogisticRegression} (phần trước hàm sigmoid), lệnh \code{model.predict(X)} tính đúng \code{X @ model.coef\_ + model.intercept\_}. Dự đoán 1 triệu khách hàng = một phép nhân ma trận $10^6\times p$ với vector độ dài $p$. Một lớp (layer) của mạng nơ-ron cũng là ``nhân ma trận trọng số rồi áp hàm kích hoạt'' --- GPU tồn tại chủ yếu để nhân ma trận nhanh.
+\end{ungdung}
+
+\subsection{\code{fit}: đi ngược lại --- biết giá, tìm hệ số}
+
+\begin{dongco}
+Ngoài đời không có chuyên gia đưa sẵn hệ số. Ta chỉ có dữ liệu: diện tích, số phòng và \emph{giá thật}. \code{fit} phải \emph{tìm ra} $\mathbf w$. Bên trong nó làm gì?
+\end{dongco}
+
+Gọi các hệ số chưa biết là $w_0$ (hệ số chặn), $w_1$ (cho diện tích), $w_2$ (cho số phòng). Muốn mô hình đoán \emph{đúng} giá 3 căn nhà, ta cần:
+\[
+\begin{aligned}
+w_0 + 50\,w_1 + 2\,w_2 &= 2{,}4 \quad (1)\\
+w_0 + 80\,w_1 + 3\,w_2 &= 3{,}5 \quad (2)\\
+w_0 + 60\,w_1 + 3\,w_2 &= 2{,}9 \quad (3)
+\end{aligned}
+\qquad\Longleftrightarrow\qquad
+A\mathbf w=\by .
+\]
+Đây là một \textbf{hệ phương trình tuyến tính}: 3 phương trình, 3 ẩn. ``Tuyến tính'' nghĩa là các ẩn chỉ được nhân với số rồi cộng lại --- không có $w_1^2$, không có $w_1w_2$.
+
+\begin{vidu}[title={Giải tay hệ 3 căn nhà}]
+\textbf{Bước 1 --- khử $w_0$.} Lấy (2) trừ (3): $w_0$ và $3w_2$ triệt tiêu, còn
+\[
+(80-60)\,w_1 = 3{,}5-2{,}9 \;\Rightarrow\; 20\,w_1 = 0{,}6 \;\Rightarrow\; w_1 = 0{,}03 .
+\]
+\textbf{Bước 2.} Lấy (3) trừ (1): $w_0$ triệt tiêu, còn
+\[
+10\,w_1 + w_2 = 0{,}5 \;\Rightarrow\; w_2 = 0{,}5 - 10\cdot0{,}03 = 0{,}2 .
+\]
+\textbf{Bước 3.} Thay vào (1): $w_0 = 2{,}4 - 50\cdot0{,}03 - 2\cdot0{,}2 = 2{,}4-1{,}5-0{,}4 = 0{,}5$.
+
+\textbf{Kết quả:} $\mathbf w=(0{,}5;\ 0{,}03;\ 0{,}2)$ --- đúng ``công thức của chuyên gia''. Ta vừa làm bằng tay việc mà \code{fit} làm.
+\end{vidu}
+
+Kiểm tra bằng máy. Trong Python, \code{LinearRegression} và việc tự giải hệ cho cùng đáp số:
+\begin{pycode}
+import numpy as np
+from sklearn.linear_model import LinearRegression
+
+X = np.array([[50, 2], [80, 3], [60, 3]])     # diện tích, số phòng
+y = np.array([2.4, 3.5, 2.9])                 # giá (tỷ)
+
+m = LinearRegression().fit(X, y)
+print("sklearn  :", m.intercept_, m.coef_)
+
+A = np.column_stack([np.ones(3), X])          # thêm cột 1
+w = np.linalg.solve(A, y)                     # giải A w = y
+print("tự giải  :", w)
+print("predict  :", m.predict([[70, 2]]), " tự tính:", np.array([1, 70, 2]) @ w)
+\end{pycode}
+\begin{ketqua}
+sklearn  : 0.5000000000000009 [0.03 0.2 ]
+tự giải  : [0.5  0.03 0.2 ]
+predict  : [3.]  tự tính: 3.0000000000000004
+\end{ketqua}
+
+\begin{luuy}[title={Bạn có thấy hai con số ``lạ'' không?}]
+\code{0.5000000000000009} thay vì \code{0.5}, và \code{3.0000000000000004} thay vì \code{3}. Máy tính \emph{không} tính đúng tuyệt đối: mỗi phép tính bị làm tròn một chút. Ở đây sai số nhỏ cỡ $10^{-15}$, vô hại. Nhưng thí nghiệm 1 bên dưới cho thấy có lúc sai số nhỏ ấy bị khuếch đại thành sai be bét. Bài 03 giải thích khi nào và vì sao.
+\end{luuy}
+
+\subsection{Thêm một căn nhà: hệ không còn nghiệm đúng}
+
+Thêm căn 4 (100 m$^2$, 4 phòng, giá 4{,}0 tỷ). Công thức $\mathbf w=(0{,}5;0{,}03;0{,}2)$ đoán căn 4 giá $0{,}5+3+0{,}8=4{,}3$ tỷ --- lệch 0{,}3 tỷ. Bây giờ có 4 phương trình mà chỉ 3 ẩn; nói chung \emph{không có} $\mathbf w$ nào làm cả 4 phương trình đúng cùng lúc. Dữ liệu thật luôn như vậy: hàng nghìn căn nhà, vài đặc trưng, có nhiễu.
+
+Thế thì \code{fit} làm gì? Nó tìm $\mathbf w$ làm \textbf{tổng bình phương sai lệch nhỏ nhất} --- bài toán \emph{bình phương tối thiểu} (least squares). Kết quả với 4 căn (Python):
+\begin{ketqua}
+0.8666666666666658 [0.02666667 0.13333333]
+\end{ketqua}
+Hệ số đổi khác, và không căn nào được đoán đúng tuyệt đối nữa, nhưng tổng thể sai lệch nhỏ nhất có thể. Bài 06 sẽ giải thích bài toán này bằng hình học (hình chiếu) và cách giải ``chuẩn'' bằng phân rã QR.
+
+\begin{tongket}[title={Một câu để nhớ}]
+\textbf{Dự đoán = nhân ma trận dữ liệu với vector hệ số. Huấn luyện = giải (gần đúng) một hệ phương trình tuyến tính.} Phần lớn môn học là nghiên cứu cách giải hệ đó \emph{nhanh} và \emph{đúng} khi nó lớn, xấu, hoặc có cấu trúc đặc biệt.
+\end{tongket}
+
+% =====================================================================
+\section{Bản đồ môn học: bên trong scikit-learn có gì?}
+\label{sec:bando}
+
+\begin{dongco}
+Mỗi khi bạn gọi một hàm quen thuộc, bên dưới có một thuật toán đại số tuyến tính số đang chạy. Bảng sau là ``bản đồ'' nối thứ bạn đã biết với những gì môn này sẽ dạy. Bạn chưa cần hiểu các tên ở cột giữa --- hãy quay lại bảng này sau mỗi bài và đánh dấu những dòng đã ``mở khoá''.
+\end{dongco}
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.31\linewidth}>{\raggedright\arraybackslash}p{0.44\linewidth}>{\raggedright\arraybackslash}p{0.17\linewidth}@{}}
+\toprule
+\textbf{Bạn gọi trong Python} & \textbf{Bên trong là gì} & \textbf{Bài} \\
+\midrule
+\endhead
+\code{model.predict(X)}, một lớp mạng nơ-ron & nhân ma trận với vector / ma trận & 02 \\
+\code{np.linalg.solve(A, b)}, Octave \code{A\textbackslash b} & khử Gauss = phân rã LU có chọn trụ & 04 \\
+Cảnh báo \code{LinAlgWarning: Ill-conditioned matrix}, ``đa cộng tuyến'', \code{StandardScaler} & số điều kiện, sai số làm tròn & 03 \\
+\code{Ridge(solver="cholesky")}, \code{GaussianProcessRegressor}, \code{KernelRidge} & phân rã Cholesky của ma trận đối xứng xác định dương & 05 \\
+\code{scipy.sparse}, \code{OneHotEncoder}, \code{TfidfVectorizer} & lưu trữ ma trận thưa, chi phí theo số phần tử khác 0 & 05 \\
+\code{LinearRegression().fit} & bình phương tối thiểu: QR hoặc SVD (\code{scipy.linalg.lstsq}) & 06 \\
+\code{np.polyfit}, \code{PolynomialFeatures} + hồi quy & bình phương tối thiểu, ma trận Vandermonde & 03, 06 \\
+PageRank (\code{networkx.pagerank}), chuỗi Markov, \code{SpectralClustering} & trị riêng, vector riêng, phương pháp luỹ thừa & 07 \\
+\code{PCA}, \code{TruncatedSVD}, nén ảnh, hệ gợi ý & phân rã giá trị kỳ dị (SVD), xấp xỉ hạng thấp & 08 \\
+\code{Ridge(solver="svd")} & SVD & 08 \\
+Hệ rất lớn và thưa (mô phỏng, đồ thị) & phương pháp lặp Jacobi, Gauss--Seidel & 09 \\
+\code{Ridge(solver="sparse\_cg")}, \code{Ridge(solver="lsqr")}, \code{scipy.sparse.linalg.cg} & gradient liên hợp (CG), LSQR --- phương pháp lặp Krylov & 10 \\
+Tối ưu hoá, gradient descent & liên hệ CG, số điều kiện quyết định tốc độ & 10 \\
+\bottomrule
+\end{longtable}}
+
+\begin{ynghia}[title={Đọc bảng này thế nào?}]
+Một hàm scikit-learn thường có nhiều ``con đường'' bên trong (\code{solver=...}). Chọn đúng đường có thể nhanh hơn hàng trăm lần, hoặc chính xác hơn hàng triệu lần. Thư viện chọn mặc định (\code{"auto"}) khá tốt, nhưng \emph{không biết dữ liệu của bạn} bằng bạn. Môn học này cho bạn lý do để chọn.
+\end{ynghia}
+
+% =====================================================================
+\section{Bốn thí nghiệm: vì sao cần hiểu bên trong}
+\label{sec:thinghiem}
+
+Bốn thí nghiệm dưới đây chạy được trên máy của bạn (Python 3 + scikit-learn, không cần mạng). Mọi kết quả in ra là kết quả chạy thật trên máy soạn bài. Riêng \emph{thời gian chạy} phụ thuộc máy: con số của bạn sẽ khác, nhưng \emph{tỉ lệ} giữa các cách thì tương tự.
+
+\begin{thuchanh}[title={Thực hành ngay: chạy lại từng thí nghiệm}]
+Chép mỗi khối code vào một file \code{.py} (hoặc một ô Jupyter) và chạy. Đừng chỉ đọc kết quả --- hãy đổi vài tham số (bậc đa thức, cỡ dữ liệu) và xem điều gì thay đổi.
+\end{thuchanh}
+
+% ---------------------------------------------------------------------
+\subsection{Thí nghiệm 1: đa thức bậc cao --- khi máy tính quên toán}
+
+\begin{dongco}
+Bạn muốn mô hình giá nhà ``cong'' hơn, nên thêm $x^2, x^3,\dots,x^{10}$ bằng \code{PolynomialFeatures}. Về mặt toán học, thêm đặc trưng \emph{không bao giờ} làm mô hình khớp dữ liệu huấn luyện kém đi (tệ nhất thì đặt hệ số mới bằng 0, ta quay về mô hình cũ). Vậy $R^2$ trên tập huấn luyện phải \emph{tăng dần} theo bậc. Hãy kiểm tra.
+\end{dongco}
+
+\begin{pycode}
+import numpy as np
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
+from sklearn.linear_model import LinearRegression
+
+rng = np.random.default_rng(0)
+x = np.sort(rng.uniform(30, 150, 20))          # diện tích (m2) của 20 căn nhà
+y = 0.5 + 0.03 * x + rng.normal(0, 0.3, 20)     # giá (tỷ đồng), có nhiễu
+X = x.reshape(-1, 1)
+
+print("Cách 1: đưa thẳng diện tích vào PolynomialFeatures")
+for bac in [1, 3, 6, 10]:
+    P = PolynomialFeatures(bac).fit_transform(X)
+    m = LinearRegression().fit(P, y)
+    print(f"  bậc {bac:2d}: cond = {np.linalg.cond(P):8.1e}   R2 train = {m.score(P, y):.3f}")
+
+print("Cách 2: chuẩn hoá (StandardScaler) trước, rồi mới PolynomialFeatures")
+S = StandardScaler().fit_transform(X)
+for bac in [1, 3, 6, 10]:
+    P = PolynomialFeatures(bac).fit_transform(S)
+    m = LinearRegression().fit(P, y)
+    print(f"  bậc {bac:2d}: cond = {np.linalg.cond(P):8.1e}   R2 train = {m.score(P, y):.3f}")
+\end{pycode}
+\begin{ketqua}
+Cách 1: đưa thẳng diện tích vào PolynomialFeatures
+  bậc  1: cond =  2.6e+02   R2 train = 0.969
+  bậc  3: cond =  2.3e+07   R2 train = 0.979
+  bậc  6: cond =  1.2e+15   R2 train = 0.941
+  bậc 10: cond =  2.9e+25   R2 train = 0.838
+Cách 2: chuẩn hoá (StandardScaler) trước, rồi mới PolynomialFeatures
+  bậc  1: cond =  1.0e+00   R2 train = 0.969
+  bậc  3: cond =  7.9e+00   R2 train = 0.979
+  bậc  6: cond =  1.6e+02   R2 train = 0.984
+  bậc 10: cond =  1.5e+04   R2 train = 0.992
+\end{ketqua}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{hinh/da_thuc_bac_cao.png}
+\caption{Cùng 20 căn nhà, cùng mô hình đa thức bậc 10. Trái: đưa thẳng diện tích (30--150) vào, đường khớp còn tệ hơn đường thẳng. Phải: chuẩn hoá trước, đường khớp đi sát các điểm như toán học hứa (còn uốn lượn quá mức là chuyện \emph{overfitting} --- một vấn đề khác, của môn học máy).}
+\label{fig:dathuc}
+\end{figure}
+
+\paragraph{Chuyện gì đã xảy ra?} Ở cách 1, $R^2$ trên tập huấn luyện \emph{giảm} từ 0{,}979 (bậc 3) xuống 0{,}838 (bậc 10) --- điều mà toán học nói là \emph{không thể}. scikit-learn không báo lỗi, không cảnh báo. Thủ phạm nằm ở cột \code{cond}: đó là \textbf{số điều kiện} (condition number) của ma trận đặc trưng, đo xem bài toán ``nhạy'' đến mức nào với sai số làm tròn.
+\begin{itemize}
+  \item Với diện tích cỡ 100, cột $x^{10}$ có giá trị cỡ $100^{10}=10^{20}$, còn cột 1 bằng 1. Các cột lệch nhau hàng chục bậc độ lớn, và các cột $x^8,x^9,x^{10}$ gần như ``song song'' nhau.
+  \item Số điều kiện $2{,}9\cdot10^{25}$ vượt xa $10^{16}$ --- mức mà số thực \code{float64} còn phân biệt được. Quy tắc kinh nghiệm (bài 03 sẽ chứng minh): \emph{số điều kiện $10^k$ thì mất khoảng $k$ chữ số chính xác}. Máy chỉ có khoảng 16 chữ số, nên mất 25 chữ số nghĩa là kết quả không còn chữ số đúng nào đáng tin.
+  \item Ở cách 2, chuẩn hoá làm số điều kiện chỉ còn $1{,}5\cdot10^4$: mất khoảng 4 chữ số, còn khoảng 12 chữ số đúng --- thừa đủ dùng. $R^2$ tăng dần đúng như toán học hứa.
+\end{itemize}
+
+\begin{ungdung}[title={Bài học cho người làm KHDL}]
+``Luôn \code{StandardScaler} trước khi huấn luyện'' không chỉ là mẹo giúp gradient descent hội tụ nhanh. Nó còn \emph{giữ cho phép tính đúng}. Bài 03 cho bạn công cụ (chuẩn, số điều kiện) để đo điều này; bài 06 cho cách giải bình phương tối thiểu ít bị ảnh hưởng nhất.
+\end{ungdung}
+
+% ---------------------------------------------------------------------
+\subsection{Thí nghiệm 2: cùng mô hình Ridge, bốn cách giải, thời gian chênh hàng trăm lần}
+
+\begin{dongco}
+\code{Ridge} có tham số \code{solver} với các giá trị \code{"cholesky"}, \code{"svd"}, \code{"lsqr"}, \code{"sparse\_cg"},\dots Chúng cho ra \emph{cùng một mô hình} (về mặt toán học). Vậy khác nhau ở đâu, và chọn cái nào?
+\end{dongco}
+
+\begin{pycode}
+import time
+import numpy as np
+import scipy.sparse as sp
+from sklearn.linear_model import Ridge
+
+rng = np.random.default_rng(0)
+
+def thu(X, y, solvers):
+    ket_qua = {}
+    for s in solvers:
+        t = time.perf_counter()
+        w = Ridge(alpha=1.0, solver=s, fit_intercept=False).fit(X, y).coef_
+        ket_qua[s] = (time.perf_counter() - t, w)
+    w0 = ket_qua[solvers[0]][1]
+    for s, (t, w) in ket_qua.items():
+        print(f"  {s:10s} {t:7.3f} giây   lệch so với {solvers[0]}: "
+              f"{np.abs(w - w0).max():.1e}")
+
+# (a) Dữ liệu đặc: 20 000 quan sát, 300 đặc trưng
+X = rng.standard_normal((20_000, 300))
+y = X @ rng.standard_normal(300) + rng.standard_normal(20_000)
+print("(a) Dữ liệu đặc 20000 x 300")
+thu(X, y, ["cholesky", "svd", "lsqr", "sparse_cg"])
+
+# (b) Dữ liệu thưa: 50 000 quan sát, 20 000 đặc trưng, 0.05% khác 0
+Xs = sp.random(50_000, 20_000, density=0.0005, format="csr", random_state=0)
+ys = Xs @ rng.standard_normal(20_000) + 0.1 * rng.standard_normal(50_000)
+print("(b) Dữ liệu thưa 50000 x 20000, số phần tử khác 0 =", Xs.nnz)
+thu(Xs, ys, ["sparse_cg", "lsqr", "cholesky"])
+\end{pycode}
+\begin{ketqua}
+(a) Dữ liệu đặc 20000 x 300
+  cholesky     0.092 giây   lệch so với cholesky: 0.0e+00
+  svd         11.857 giây   lệch so với cholesky: 1.4e-14
+  lsqr         0.092 giây   lệch so với cholesky: 1.2e-05
+  sparse_cg    0.083 giây   lệch so với cholesky: 8.1e-05
+(b) Dữ liệu thưa 50000 x 20000, số phần tử khác 0 = 500000
+  sparse_cg    0.047 giây   lệch so với sparse_cg: 0.0e+00
+  lsqr         0.043 giây   lệch so với sparse_cg: 1.6e-03
+  cholesky    34.802 giây   lệch so với sparse_cg: 2.8e-03
+\end{ketqua}
+(Thời gian phụ thuộc máy.)
+
+\paragraph{Đọc kết quả.}
+\begin{itemize}
+  \item \textbf{Cùng đáp số}: các cách cho hệ số gần như trùng nhau. \code{svd} và \code{cholesky} khớp tới $10^{-14}$ (gần sai số làm tròn); \code{lsqr}, \code{sparse\_cg} lệch cỡ $10^{-5}$--$10^{-3}$ vì chúng là phương pháp \textbf{lặp}: chạy từng bước tiến dần tới nghiệm và \emph{dừng khi đủ gần} (độ ``đủ gần'' chỉnh bằng tham số \code{tol}).
+  \item \textbf{Dữ liệu đặc, ít cột}: \code{cholesky} nhanh vì nó chỉ làm việc với ma trận nhỏ $300\times300$ (bài 05). \code{svd} chậm hơn trên 100 lần --- nó làm nhiều việc hơn mức cần (bài 08 sẽ cho thấy SVD là ``dao mổ'' đắt nhất nhưng chính xác nhất).
+  \item \textbf{Dữ liệu thưa, nhiều cột}: tình thế đảo ngược. \code{cholesky} phải dựng một ma trận \emph{đặc} $20000\times20000$ rồi phân rã nó --- 35 giây. \code{sparse\_cg}/\code{lsqr} chỉ cần nhân ma trận thưa với vector vài chục lần, mỗi lần tốn công tỉ lệ với số phần tử khác 0 --- dưới 0{,}05 giây, nhanh hơn khoảng 700 lần.
+\end{itemize}
+
+\begin{ynghia}[title={Bài học}]
+Không có thuật toán ``tốt nhất''. Có thuật toán \emph{hợp với cấu trúc dữ liệu}. Cỡ ma trận, đặc hay thưa, số điều kiện --- ba thông tin đó quyết định nên dùng phân rã (bài 04, 05, 06, 08) hay phương pháp lặp (bài 09, 10).
+\end{ynghia}
+
+% ---------------------------------------------------------------------
+\subsection{Thí nghiệm 3: ma trận 2000 GB nằm gọn trong 40 MB}
+
+\begin{dongco}
+Một sàn thương mại điện tử có 1 triệu lượt mua, mỗi lượt có mã khách hàng (200 nghìn khách), mã sản phẩm (50 nghìn sản phẩm), tỉnh/thành (63). Bạn mã hoá one-hot để đưa vào mô hình. Ma trận thu được lớn cỡ nào?
+\end{dongco}
+
+\begin{pycode}
+import time
+import numpy as np
+from sklearn.preprocessing import OneHotEncoder
+
+rng = np.random.default_rng(0)
+n = 1_000_000                                   # 1 triệu lượt mua hàng
+du_lieu = np.column_stack([
+    rng.integers(0, 200_000, n),                # mã khách hàng
+    rng.integers(0, 50_000, n),                 # mã sản phẩm
+    rng.integers(0, 63, n),                     # tỉnh/thành
+])
+X = OneHotEncoder().fit_transform(du_lieu)      # mặc định: ma trận THƯA (CSR)
+m, p = X.shape
+print(f"Cỡ ma trận one-hot: {m} x {p}")
+print(f"Số phần tử khác 0  : {X.nnz}  (= {X.nnz / (m * p):.6%} tổng số ô)")
+bo_nho_thua = X.data.nbytes + X.indices.nbytes + X.indptr.nbytes
+print(f"Bộ nhớ dạng thưa   : {bo_nho_thua / 1e6:.1f} MB")
+print(f"Bộ nhớ nếu lưu đặc : {m * p * 8 / 1e9:,.0f} GB")
+
+w = rng.standard_normal(p)
+t = time.perf_counter()
+du_doan = X @ w                                 # 1 triệu dự đoán
+print(f"Tính X @ w (thưa)  : {time.perf_counter() - t:.3f} giây")
+
+try:
+    X_dac = X.toarray()                         # thử đổi sang ma trận đặc
+except MemoryError as loi:
+    print("toarray() thất bại:", loi)
+\end{pycode}
+\begin{ketqua}
+Cỡ ma trận one-hot: 1000000 x 248702
+Số phần tử khác 0  : 3000000  (= 0.001206% tổng số ô)
+Bộ nhớ dạng thưa   : 40.0 MB
+Bộ nhớ nếu lưu đặc : 1,990 GB
+Tính X @ w (thưa)  : 0.008 giây
+toarray() thất bại: Unable to allocate 1.81 TiB for an array with shape (1000000, 248702) and data type float64
+\end{ketqua}
+
+\paragraph{Đọc kết quả.} Ma trận có gần 250 tỉ ô, nhưng mỗi hàng chỉ có đúng 3 số 1 (một cho mỗi cột phân loại). Lưu \emph{đặc} (dense, mọi ô kể cả số 0) cần khoảng 2000 GB --- không máy tính cá nhân nào chứa nổi, và \code{toarray()} thất bại ngay. Lưu \emph{thưa} (chỉ ghi vị trí và giá trị các ô khác 0) chỉ cần 40 MB, và nhân với vector hệ số mất vài phần nghìn giây.
+
+\begin{ungdung}[title={Ma trận thưa ở khắp nơi trong KHDL}]
+One-hot, TF-IDF của văn bản, ma trận người dùng $\times$ sản phẩm, ma trận kề của đồ thị mạng xã hội\dots đều thưa. Với chúng, câu hỏi ``thuật toán này tốn bao nhiêu phép tính?'' phải được trả lời theo \emph{số phần tử khác 0}, không theo số hàng $\times$ số cột. Và các thuật toán phân rã (LU, Cholesky) có thể làm ma trận thưa ``đặc dần lên'' (fill-in) --- lý do các phương pháp lặp ra đời. Bài 05 dạy cách lưu ma trận thưa; bài 09--10 dạy cách giải hệ thưa lớn.
+\end{ungdung}
+
+% ---------------------------------------------------------------------
+\subsection{Thí nghiệm 4: PCA chỉ là SVD viết trong 3 dòng}
+
+\begin{dongco}
+\code{PCA} của scikit-learn nghe như một ``thuật toán học máy'' phức tạp. Thật ra, nhân của nó là \emph{một} phép phân rã ma trận của đại số tuyến tính: SVD. Ta thử tự viết và so sánh.
+\end{dongco}
+
+\begin{pycode}
+import numpy as np
+from sklearn.datasets import load_digits
+from sklearn.decomposition import PCA
+
+X = load_digits().data                # 1797 ảnh chữ số viết tay, mỗi ảnh 8x8 = 64 cột
+print("Cỡ dữ liệu:", X.shape)
+
+# --- Cách 1: scikit-learn
+pca = PCA(n_components=2).fit(X)
+Z_sk = pca.transform(X)
+
+# --- Cách 2: tự viết, đúng 3 dòng
+Xc = X - X.mean(axis=0)                            # 1) trừ trung bình mỗi cột
+U, s, Vt = np.linalg.svd(Xc, full_matrices=False)  # 2) phân rã SVD
+Z_tu = Xc @ Vt[:2].T                               # 3) chiếu lên 2 hướng đầu
+
+ty_le = s[:2]**2 / np.sum(s**2)
+print("Tỉ lệ phương sai (sklearn):", pca.explained_variance_ratio_.round(4))
+print("Tỉ lệ phương sai (tự viết):", ty_le.round(4))
+dau = np.sign(np.sum(Z_sk * Z_tu, axis=0))         # hai cách có thể khác dấu
+print("Lệch lớn nhất giữa hai cách:", np.abs(Z_sk - Z_tu * dau).max())
+print("Ảnh số 0 -> toạ độ mới:", Z_tu[0].round(3))
+\end{pycode}
+\begin{ketqua}
+Cỡ dữ liệu: (1797, 64)
+Tỉ lệ phương sai (sklearn): [0.1489 0.1362]
+Tỉ lệ phương sai (tự viết): [0.1489 0.1362]
+Lệch lớn nhất giữa hai cách: 2.3225865675158275e-13
+Ảnh số 0 -> toạ độ mới: [  1.259 -21.275]
+\end{ketqua}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.78\linewidth]{hinh/pca_digits.png}
+\caption{Mỗi chấm là một ảnh chữ số (64 con số) được ``nén'' còn 2 con số bằng 3 dòng code trên. Số trong vòng tròn đánh dấu vị trí trung bình của từng chữ số. Chưa hề dùng nhãn khi tính, vậy mà các chữ số 0, 4, 6 đã tách thành từng đám riêng.}
+\label{fig:pca}
+\end{figure}
+
+\paragraph{Đọc kết quả.} Hai cách trùng nhau tới $2\cdot10^{-13}$. Dòng \code{dau = ...} là vì SVD chỉ xác định mỗi hướng \emph{sai khác một dấu} (hướng $\mathbf v$ và $-\mathbf v$ đều đúng) --- chi tiết nhỏ nhưng làm nhiều người tưởng code của mình sai khi so với thư viện. Hình~\ref{fig:pca} cho thấy 64 chiều được nén còn 2 chiều mà vẫn giữ được cấu trúc nhóm.
+
+\begin{ungdung}[title={SVD đứng sau rất nhiều thứ}]
+PCA, nén ảnh, hệ gợi ý (Netflix prize), LSA trong xử lý văn bản, giả nghịch đảo, giải bình phương tối thiểu khi dữ liệu thiếu hạng\dots Bài 08 dạy SVD từ hình học (xoay -- co giãn -- xoay) tới ứng dụng, và giải thích vì sao ``tỉ lệ phương sai'' lại bằng \code{s**2 / sum(s**2)}.
+\end{ungdung}
+
+% =====================================================================
+\section{Ba câu hỏi của môn học}
+
+Bốn thí nghiệm trên thật ra chỉ xoay quanh \textbf{ba câu hỏi}. Mỗi thuật toán trong môn này đều được đánh giá bằng đúng ba câu hỏi đó.
+
+\begin{center}
+\begin{tikzpicture}[
+  q/.style={draw, rounded corners, thick, align=center, minimum width=4.3cm, minimum height=1.5cm, font=\small},
+  ]
+  \node[q, fill=teal!8, draw=teal!60!black] (a) at (0,0) {\textbf{1. Nhanh không?}\\chi phí: số phép tính,\\bộ nhớ, thời gian};
+  \node[q, fill=red!6, draw=red!50!black] (b) at (5.4,0) {\textbf{2. Đúng không?}\\sai số làm tròn,\\số điều kiện, ổn định};
+  \node[q, fill=blue!6, draw=blue!60!black] (c) at (2.7,-3.3) {\textbf{3. Tận dụng cấu trúc không?}\\đối xứng, thưa, băng,\\tam giác, trực giao};
+  \node[font=\small\bfseries, align=center] at (2.7,-1.45) {thuật toán\\tốt};
+  \draw[thick,gray] (a) -- (b) -- (c) -- (a);
+\end{tikzpicture}
+\end{center}
+
+\begin{enumerate}
+  \item \textbf{Nhanh không? (chi phí).} Thuật toán cần bao nhiêu phép tính khi ma trận cỡ $n$? Nếu số phép tính tăng như $n^3$ thì gấp đôi dữ liệu làm thời gian tăng 8 lần. Bài 02 dạy cách đếm (``flop'', ký hiệu $O(n^3)$). \emph{Thí nghiệm 2.}
+  \item \textbf{Đúng không? (sai số, ổn định).} Máy chỉ giữ khoảng 16 chữ số. Bài toán ``xấu'' (số điều kiện lớn) hoặc thuật toán ``không ổn định'' có thể biến sai số $10^{-16}$ thành sai số $100\%$. Bài 03 dạy cách đo; bài 04, 06 dạy cách tránh. \emph{Thí nghiệm 1.}
+  \item \textbf{Tận dụng cấu trúc không?} Ma trận đối xứng chỉ cần lưu một nửa; ma trận thưa chỉ cần lưu phần khác 0; ma trận tam giác giải được ngay bằng thế ngược. Biết cấu trúc là biết đường tắt. Bài 05, 09, 10. \emph{Thí nghiệm 2b, 3.}
+\end{enumerate}
+
+\begin{luuy}[title={Ba câu hỏi thường giằng co nhau}]
+Thí nghiệm 2: \code{svd} chính xác và bền nhất nhưng chậm nhất; phương pháp lặp nhanh nhất trên dữ liệu thưa nhưng chỉ cho nghiệm gần đúng tới một độ chính xác định trước. Chọn thuật toán là chọn điểm cân bằng giữa ba câu hỏi --- bài 11 tổng kết thành một sơ đồ quyết định.
+\end{luuy}
+
+% =====================================================================
+\section{Làm quen GNU Octave}
+\label{sec:octave}
+
+\subsection{Vì sao lớp dùng Octave, không chỉ NumPy?}
+
+\begin{dongco}
+Bạn đã quen Python. Sao phải học thêm một ngôn ngữ? Có ba lý do thực tế.
+\end{dongco}
+\begin{itemize}
+  \item \textbf{Cú pháp gần với toán.} Viết $A^\top$ là \code{A'}; nhân ma trận là \code{A*B}; giải $A\bx=\bb$ là \code{A\textbackslash b}. Đọc code Octave gần như đọc công thức trên bảng.
+  \item \textbf{Sách và tài liệu dùng nó.} Golub--Van Loan, Wendland và hầu hết giáo trình ĐSTT số viết thuật toán bằng ngôn ngữ kiểu MATLAB; Octave là bản miễn phí, chạy gần như nguyên văn.
+  \item \textbf{Ma trận là ``công dân hạng nhất''.} Mọi biến mặc định là ma trận; không cần \code{import}, không cần phân biệt list/array.
+\end{itemize}
+Trong tài liệu này, mỗi đoạn code Octave thường có đoạn NumPy tương đương ngay sau, để bạn mang kiến thức về Python dùng cho công việc.
+
+\subsection{Mở Octave và nhập ma trận}
+
+Mở \textbf{Octave (GUI)} hoặc \textbf{Octave (CLI)}. Gõ lệnh vào cửa sổ lệnh (Command Window) sau dấu nhắc \code{>>}. Nên gõ trước \code{format compact} để Octave in gọn, bớt dòng trống (các kết quả trong tài liệu đều in sau lệnh này, và đã lược bớt dòng trống).
+
+\begin{lstlisting}
+A = [1 2 3; 4 5 6]     % dấu cách (hoặc ,) ngăn cột; dấu ; xuống hàng
+v = [1; 0; -1]         % vector CỘT: 3 hàng, 1 cột
+size(A)                % [số hàng, số cột]
+size(v)
+\end{lstlisting}
+\begin{ketqua}
+A =
+   1   2   3
+   4   5   6
+v =
+   1
+   0
+  -1
+ans =
+   2   3
+ans =
+   3   1
+\end{ketqua}
+
+\begin{luuy}[title={Ba điều hay vấp}]
+\begin{itemize}
+  \item Dấu \code{\%} (hoặc \code{\#}) mở đầu chú thích, giống \code{\#} trong Python.
+  \item Kết thúc lệnh bằng \code{;} thì Octave \emph{không in} kết quả. Bên trong ngoặc vuông, \code{;} lại có nghĩa ``xuống hàng''.
+  \item Tắt bộ gõ tiếng Việt (Unikey) khi gõ lệnh: ký tự lạ lọt vào sẽ gây \code{parse error}.
+\end{itemize}
+\end{luuy}
+
+\subsection{Lấy phần tử, hàng, cột}
+
+\begin{lstlisting}
+A(2, 3)                % phần tử hàng 2, cột 3 (đếm từ 1, không phải 0!)
+A(1, :)                % cả hàng 1   (dấu : nghĩa là "tất cả")
+A(:, 2)                % cả cột 2
+A(end, end)            % phần tử cuối cùng
+A(:, [1 3])            % lấy cột 1 và cột 3
+\end{lstlisting}
+\begin{ketqua}
+ans = 6
+ans =
+   1   2   3
+ans =
+   2
+   5
+ans = 6
+ans =
+   1   3
+   4   6
+\end{ketqua}
+
+Một vài cách tạo ma trận nhanh:
+\begin{lstlisting}
+x = 0:0.25:1           % từ 0 đến 1, bước 0.25
+z = zeros(2, 3)
+I = eye(3)             % ma trận đơn vị 3x3
+\end{lstlisting}
+\begin{ketqua}
+x =
+         0    0.2500    0.5000    0.7500    1.0000
+z =
+   0   0   0
+   0   0   0
+I =
+Diagonal Matrix
+   1   0   0
+   0   1   0
+   0   0   1
+\end{ketqua}
+(Octave nhận ra \code{eye(3)} là ma trận đường chéo và lưu nó gọn --- một ví dụ nhỏ của ``tận dụng cấu trúc''.)
+
+\subsection{Chuyển vị, nhân ma trận, nhân từng phần tử}
+
+\begin{lstlisting}
+A'                     % chuyển vị: hàng thành cột
+A * v                  % nhân ma trận với vector: (2x3)*(3x1) -> 2x1
+A .* A                 % nhân TỪNG PHẦN TỬ (cùng cỡ)
+A * A                  % nhân ma trận: (2x3)*(2x3) -> sai cỡ!
+\end{lstlisting}
+\begin{ketqua}
+ans =
+   1   4
+   2   5
+   3   6
+ans =
+  -2
+  -2
+ans =
+    1    4    9
+   16   25   36
+error: operator *: nonconformant arguments (op1 is 2x3, op2 is 2x3)
+\end{ketqua}
+
+Kiểm tra tay dòng \code{A * v}: hàng 1 gặp $\mathbf v$: $1\cdot1+2\cdot0+3\cdot(-1)=-2$; hàng 2: $4\cdot1+5\cdot0+6\cdot(-1)=-2$. Đúng là $(-2,-2)$.
+
+\begin{luuy}[title={\code{*} và \code{.*} là hai phép khác nhau}]
+Trong Octave, \code{*} là \emph{nhân ma trận} (hàng gặp cột), \code{.*} là \emph{nhân từng phần tử}. Dấu chấm đứng trước nghĩa là ``từng phần tử'': \code{.*}, \code{./} và phép luỹ thừa từng phần tử (dấu chấm đặt trước dấu mũ). Lỗi \code{nonconformant arguments} nghĩa là ``cỡ không khớp'': muốn nhân $A$ ($m\times n$) với $B$ thì $B$ phải có đúng $n$ hàng. Gặp lỗi này, việc đầu tiên là gõ \code{size} cả hai ma trận.
+\end{luuy}
+
+\subsection{Giải hệ phương trình: toán tử \code{\textbackslash}}
+
+Đây là lệnh quan trọng nhất của cả môn. Giải lại bài toán 3 căn nhà ở mục~\ref{sec:motuyentinh}:
+\begin{lstlisting}
+X = [50 2; 80 3; 60 3];     % 3 căn nhà: diện tích (m2), số phòng
+y = [2.4; 3.5; 2.9];        % giá (tỷ đồng)
+A = [ones(3,1), X]          % thêm cột 1 cho hệ số chặn
+w = A \ y                   % giải hệ A*w = y
+\end{lstlisting}
+\begin{ketqua}
+A =
+    1   50    2
+    1   80    3
+    1   60    3
+w =
+   0.500000
+   0.030000
+   0.200000
+\end{ketqua}
+\begin{lstlisting}
+A * w                       % kiểm tra: phải ra đúng y
+[1 70 2] * w                % dự đoán căn nhà 70 m2, 2 phòng
+\end{lstlisting}
+\begin{ketqua}
+ans =
+   2.4000
+   3.5000
+   2.9000
+ans = 3.0000
+\end{ketqua}
+Octave in \code{3.0000} chứ không in \code{3}: nó đang ngầm báo kết quả \emph{không phải} số nguyên chính xác (như \code{3.0000000000000004} của Python ở trên).
+
+\begin{ynghia}[title={Đọc \code{A \textbackslash{} y} thế nào?}]
+Hãy đọc là ``$A$ \emph{chia trái} $y$'', tức là nghiệm của $A\mathbf w=\by$ --- giống như giải $3w=6$ bằng cách ``chia 6 cho 3''. Bên trong, \code{\textbackslash} không tính nghịch đảo $A^{-1}$; nó nhìn cấu trúc của $A$ rồi chọn thuật toán: tam giác thì thế ngược, đối xứng xác định dương thì Cholesky, vuông tổng quát thì LU, chữ nhật thì bình phương tối thiểu bằng QR. Bài 04, 05, 06 lần lượt mở từng ``ngăn kéo'' đó.
+\end{ynghia}
+
+\subsection{Script và hàm}
+
+\textbf{Script} là file \code{.m} chứa một dãy lệnh, chạy bằng cách gõ tên file (không có đuôi). \textbf{Hàm} là file \code{.m} bắt đầu bằng từ khoá \code{function}; \emph{tên file phải trùng tên hàm}. Thư mục \code{code/} của bài này có hai hàm, mô phỏng \code{fit} và \code{predict}:
+
+\lstinputlisting[title={\small\code{code/khop\_tuyen\_tinh.m}}]{code/khop_tuyen_tinh.m}
+\lstinputlisting[title={\small\code{code/du\_doan.m}}]{code/du_doan.m}
+
+Dùng hai hàm (lệnh \code{addpath} cho Octave biết tìm hàm ở đâu; hoặc \code{cd} vào thư mục \code{code}):
+\begin{lstlisting}
+addpath('code')
+w = khop_tuyen_tinh(X, y)
+y_moi = du_doan([70 2; 100 4], w)
+\end{lstlisting}
+\begin{ketqua}
+w =
+   0.500000
+   0.030000
+   0.200000
+y_moi =
+   3.0000
+   4.3000
+\end{ketqua}
+Thêm căn thứ 4: hệ có 4 phương trình, 3 ẩn. Cùng hàm, cùng toán tử \code{\textbackslash}, nhưng giờ nó trả về nghiệm bình phương tối thiểu (khớp với kết quả \code{LinearRegression} ở mục~\ref{sec:motuyentinh}):
+\begin{lstlisting}
+X4 = [X; 100 4];  y4 = [y; 4.0];     % thêm căn thứ 4
+w4 = khop_tuyen_tinh(X4, y4)
+phan_du = du_doan(X4, w4) - y4       % sai lệch từng căn
+\end{lstlisting}
+\begin{ketqua}
+w4 =
+   0.866667
+   0.026667
+   0.133333
+phan_du =
+   0.066667
+  -0.100000
+  -0.033333
+   0.066667
+\end{ketqua}
+Hàm tự kiểm tra cỡ và báo lỗi dễ hiểu khi bạn truyền sai:
+\begin{lstlisting}
+du_doan([70 2 1], w)
+\end{lstlisting}
+\begin{ketqua}
+error: du_doan: X có 3 cột nên w phải có 4 phần tử
+\end{ketqua}
+
+\begin{thuchanh}[title={Thực hành ngay}]
+\begin{enumerate}
+  \item Thêm cột ``tuổi nhà'' từ bảng ở mục 1 (căn 1--4: 10, 5, 20, 2 năm). Dùng \code{khop\_tuyen\_tinh} với 4 căn và 3 đặc trưng. Hệ giờ là vuông $4\times4$; phần dư có bằng 0 không?
+  \item Dùng \code{du\_doan} để dự đoán căn 5 (45 m$^2$, 1 phòng, 30 năm). So với giá thật 1{,}8 tỷ.
+\end{enumerate}
+\end{thuchanh}
+
+\subsection{\texorpdfstring{Bảng đổi Octave $\leftrightarrow$ NumPy}{Bảng đổi Octave - NumPy}}
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}p{0.3\linewidth}>{\raggedright\arraybackslash}p{0.35\linewidth}@{}}
+\toprule
+\textbf{Việc cần làm} & \textbf{Octave} & \textbf{NumPy} (\code{import numpy as np}) \\
+\midrule
+\endhead
+Nhập ma trận & \code{A = [1 2; 3 4]} & \code{A = np.array([[1, 2], [3, 4]])} \\
+Vector cột & \code{v = [1; 2]} & \code{v = np.array([1, 2])} (mảng 1 chiều) \\
+Cỡ & \code{size(A)}, \code{size(A,1)} & \code{A.shape}, \code{A.shape[0]} \\
+Phần tử đầu tiên & \code{A(1,1)} & \code{A[0, 0]} \\
+Phần tử cuối & \code{A(end,end)} & \code{A[-1, -1]} \\
+Cả hàng $i$ / cột $j$ & \code{A(i,:)}, \code{A(:,j)} & \code{A[i-1, :]}, \code{A[:, j-1]} \\
+Dải số & \code{0:0.25:1} (gồm cả 1) & \code{np.arange(0, 1.25, 0.25)} (không gồm đầu mút phải) \\
+Ma trận 0, 1, đơn vị & \code{zeros(m,n)}, \code{ones(m,n)}, \code{eye(n)} & \code{np.zeros((m,n))}, \code{np.ones((m,n))}, \code{np.eye(n)} \\
+Chuyển vị & \code{A'} & \code{A.T} \\
+Nhân ma trận & \code{A * B} & \code{A @ B} \\
+Nhân từng phần tử & \code{A .* B} & \code{A * B} \\
+Giải $A\bx=\bb$ & \code{A \textbackslash{} b} & \code{np.linalg.solve(A, b)} (vuông), \code{np.linalg.lstsq(A, b)} (chữ nhật) \\
+Ghép ngang / dọc & \code{[A, B]}, \code{[A; B]} & \code{np.hstack([A, B])}, \code{np.vstack([A, B])} \\
+Số ngẫu nhiên có seed & \code{rand("seed", 1); rand(3)} & \code{rng = np.random.default\_rng(0); rng.random((3,3))} \\
+Đo thời gian & \code{tic; ...; toc} & \code{t = time.perf\_counter(); ...} \\
+\bottomrule
+\end{longtable}}
+
+\begin{luuy}[title={Bẫy lớn nhất khi chuyển qua lại}]
+\begin{itemize}
+  \item \textbf{Dấu \code{*}}: Octave \code{*} là nhân ma trận; NumPy \code{*} là nhân \emph{từng phần tử}. Viết nhầm \code{A * B} trong NumPy với hai ma trận vuông cùng cỡ sẽ \emph{không báo lỗi} mà ra kết quả sai.
+  \item \textbf{Chỉ số}: Octave đếm từ 1, NumPy đếm từ 0. Công thức trong sách (và trong tài liệu này) đếm từ 1.
+  \item \textbf{Vector}: trong Octave vector luôn là ma trận $n\times1$ hoặc $1\times n$; trong NumPy mảng 1 chiều không phân biệt hàng/cột.
+\end{itemize}
+\end{luuy}
+
+% =====================================================================
+\section{Cách học tài liệu này}
+
+\begin{enumerate}
+  \item \textbf{Đọc theo thứ tự trong mỗi mục}: câu hỏi thực tế $\to$ ví dụ số nhỏ $\to$ hình vẽ $\to$ định nghĩa $\to$ vì sao đúng $\to$ code $\to$ bẫy và ứng dụng. Nếu thấy định nghĩa khó, quay lại ví dụ số; nếu ví dụ quá dễ, đọc lướt sang định nghĩa.
+  \item \textbf{Làm tay trước, máy sau.} Ví dụ $3\times3$ làm tay mất 5 phút nhưng cho bạn ``cảm giác'' về thuật toán mà không lượng code nào cho được. Sau đó dùng Octave để kiểm tra.
+  \item \textbf{Gõ lại code, không dán.} Gõ lại giúp bạn để ý từng ký tự (\code{'} hay \code{.'}, \code{*} hay \code{.*}). Đổi số liệu, xem kết quả đổi thế nào.
+  \item \textbf{Hộp ``Đọc thêm: chứng minh''} có thể bỏ qua lần đầu; quay lại khi đã quen ví dụ.
+  \item \textbf{Cuối mỗi bài}: trả lời \emph{Câu hỏi tự kiểm tra} \emph{bằng lời} (nói to hoặc viết ra). Câu nào không trả lời được, đọc lại mục tương ứng.
+  \item \textbf{Bài tập}: phần A (khái niệm), B (tính tay), C (code + dữ liệu). Tự làm trước, xem \emph{Gợi ý} khi bí, đối chiếu \emph{Lời giải} cuối file.
+  \item \textbf{Giữ bản đồ môn học} (mục~\ref{sec:bando}) bên cạnh. Sau mỗi bài, đánh dấu dòng nào bạn đã hiểu ``bên trong''.
+\end{enumerate}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.5cm, b/.style={draw, rounded corners, fill=teal!6, align=center, font=\small, minimum height=1cm, text width=2.6cm}]
+  \node[b] (1) {Đọc\\\code{ly\_thuyet}};
+  \node[b, right=of 1] (2) {Gõ lại code\\(Octave, Python)};
+  \node[b, right=of 2] (3) {Làm\\\code{bai\_tap}};
+  \node[b, right=of 3] (4) {Đối chiếu\\lời giải};
+  \node[b, below=0.7cm of 4] (5) {Tự kiểm tra\\bằng lời};
+  \draw[-{Stealth}, thick] (1)--(2); \draw[-{Stealth}, thick] (2)--(3);
+  \draw[-{Stealth}, thick] (3)--(4); \draw[-{Stealth}, thick] (4)--(5);
+  \draw[-{Stealth}, thick, dashed] (5.west) -| node[pos=0.25, below, font=\footnotesize]{chưa nói được thì đọc lại} (1.south);
+\end{tikzpicture}
+\end{center}
+
+% =====================================================================
+\section*{Tổng kết, tự kiểm tra, thuật ngữ}
+\addcontentsline{toc}{section}{Tổng kết, tự kiểm tra, thuật ngữ}
+
+\begin{tongket}[title={Tổng kết bài 1}]
+\begin{itemize}
+  \item Dữ liệu là \textbf{ma trận}: hàng = quan sát, cột = đặc trưng. Một hàng hay một cột là một \textbf{vector}.
+  \item Mô hình tuyến tính: \code{predict} = nhân ma trận với vector ($A\mathbf w$); \code{fit} = giải hệ $A\mathbf w=\by$ --- đúng khi hệ vuông và ``tốt'', gần đúng (bình phương tối thiểu) khi nhiều quan sát hơn hệ số.
+  \item Bên trong scikit-learn là các thuật toán ĐSTT số: LU, Cholesky, QR, SVD, trị riêng, phương pháp lặp. Chọn đúng thuật toán có thể nhanh hơn hàng trăm lần (thí nghiệm 2, 3) hoặc đúng hơn hẳn (thí nghiệm 1).
+  \item Mọi thuật toán được đánh giá bằng ba câu hỏi: \textbf{nhanh không, đúng không, tận dụng cấu trúc không}.
+  \item Octave: \code{[ ; ]} nhập ma trận, \code{A(i,j)} lấy phần tử (đếm từ 1), \code{'} chuyển vị, \code{*} nhân ma trận, \code{.*} nhân từng phần tử, \code{A\textbackslash b} giải hệ. NumPy: \code{A.T}, \code{@}, \code{*}, \code{np.linalg.solve}.
+\end{itemize}
+\end{tongket}
+
+\begin{tukiemtra}
+\begin{enumerate}
+  \item Bảng dữ liệu 1000 bệnh nhân, mỗi người 12 chỉ số. Ma trận $X$ có cỡ bao nhiêu? Một hàng của nó cho biết gì? Một cột cho biết gì?
+  \item Vì sao phải thêm một cột toàn số 1 vào ma trận dữ liệu khi viết mô hình tuyến tính dưới dạng $A\mathbf w$?
+  \item Viết hệ phương trình mà \code{fit} phải giải cho 3 căn nhà ở mục~\ref{sec:motuyentinh}. Vì sao khi có 1000 căn nhà thì nói chung hệ không có nghiệm đúng? Khi đó \code{fit} tìm gì?
+  \item Trong thí nghiệm 1, vì sao $R^2$ train giảm khi tăng bậc lại là dấu hiệu \emph{lỗi tính toán} chứ không phải dấu hiệu overfitting?
+  \item ``Số điều kiện $10^{25}$'' có ý nghĩa thực tế gì đối với kết quả \code{fit}? Chuẩn hoá dữ liệu đã giúp thế nào?
+  \item Trong thí nghiệm 2, vì sao \code{cholesky} nhanh với dữ liệu đặc $20000\times300$ nhưng rất chậm với dữ liệu thưa $50000\times20000$?
+  \item Vì sao \code{lsqr} và \code{sparse\_cg} cho hệ số lệch một chút so với \code{cholesky}? Đó có phải lỗi không?
+  \item Ma trận one-hot ở thí nghiệm 3 có bao nhiêu số 1 trên mỗi hàng? Từ đó giải thích con số 40 MB.
+  \item PCA tự viết khác PCA của scikit-learn ở dấu của một số cột. Vì sao điều đó không phải lỗi?
+  \item Kể ba câu hỏi dùng để đánh giá mọi thuật toán trong môn này, mỗi câu kèm một thí nghiệm minh hoạ.
+  \item Trong Octave, \code{A*B} và \code{A.*B} khác nhau thế nào? Lệnh tương ứng trong NumPy là gì?
+  \item \textbf{Giải thích cho bạn cùng lớp bằng lời} (không công thức, 4--5 câu): ``Tại sao người làm KHDL nên học Phương pháp số cho ĐSTT, khi scikit-learn đã làm hết?''
+\end{enumerate}
+\end{tukiemtra}
+
+\subsection*{Bảng thuật ngữ Việt -- Anh}
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.42\linewidth}>{\raggedright\arraybackslash}p{0.5\linewidth}@{}}
+\toprule
+\textbf{Tiếng Việt} & \textbf{Tiếng Anh} \\
+\midrule
+\endhead
+ma trận; vector & matrix; vector \\
+quan sát (mẫu); đặc trưng & observation (sample); feature \\
+hệ phương trình tuyến tính & system of linear equations, linear system \\
+hệ số chặn & intercept \\
+bình phương tối thiểu & least squares \\
+phần dư & residual \\
+chuyển vị & transpose \\
+nhân ma trận; nhân từng phần tử & matrix multiplication; element-wise (Hadamard) product \\
+số điều kiện & condition number \\
+sai số làm tròn & rounding error, round-off error \\
+ma trận thưa; ma trận đặc & sparse matrix; dense matrix \\
+phương pháp lặp; phương pháp trực tiếp (phân rã) & iterative method; direct method (factorization) \\
+phân rã giá trị kỳ dị & singular value decomposition (SVD) \\
+phân tích thành phần chính & principal component analysis (PCA) \\
+chuẩn hoá (đặc trưng) & (feature) standardization, scaling \\
+chi phí tính toán & computational cost \\
+ổn định (số) & (numerical) stability \\
+\bottomrule
+\end{longtable}}
+
+\begin{doichieu}[title={Đọc thêm từ sách}]
+\begin{itemize}
+  \item \sachmuc{Wendland ch.1} --- phần mở đầu: các bài toán thực tế dẫn tới hệ tuyến tính và vì sao cần thuật toán hiệu quả, chính xác.
+  \item \sach{GVL 1.1.1--1.1.4}{26--27} --- ký hiệu ma trận, vector, các phép toán cơ bản (cách sách viết thuật toán theo kiểu MATLAB bắt đầu ở 1.1.5, tr.~28).
+  \item \sach{GVL 1.1.15}{36} --- bảng ``đếm flop'' các phép toán cơ bản (sẽ dùng ở bài 02).
+  \item \sach{HJ 0.2.1}{24} --- ma trận như mảng chữ nhật các số, và như biến đổi tuyến tính (bài 02).
+\end{itemize}
+Bài này cố ý ít toán; các mục sách trên đọc \emph{sau} bài 02 sẽ dễ hơn.
+\end{doichieu}
+
+\end{document}

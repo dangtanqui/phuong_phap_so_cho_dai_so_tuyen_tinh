@@ -1,0 +1,141 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- LỘ TRÌNH HỌC}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Lộ trình học}
+\def\coversubtitle{Đọc trước tiên: môn học để làm gì, học theo thứ tự nào, cần cài gì}
+\input{../_template/preamble.tex}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+\section{Môn này để làm gì? (trả lời trong 1 trang)}
+
+\begin{dongco}[title={Câu hỏi bạn đang có}]
+``Mình đã biết \texttt{model.fit()}, scikit-learn chạy ngon. Sao phải học thêm một môn toán ma trận?''
+\end{dongco}
+
+Hãy nhìn một bảng dữ liệu bạn hay gặp --- 3 căn nhà, 2 đặc trưng, cần dự đoán giá:
+\[
+X=\begin{bmatrix}50 & 2\\ 80 & 3\\ 120 & 4\end{bmatrix}\ \text{(diện tích, số phòng)},\qquad
+\by=\begin{bmatrix}1.5\\ 2.4\\ 3.5\end{bmatrix}\ \text{(giá, tỉ đồng)}.
+\]
+Mô hình tuyến tính đoán: giá $\approx w_1\cdot\text{diện tích}+w_2\cdot\text{số phòng}$. Viết cho cả 3 căn một lúc, đó là $X\mathbf w\approx\by$.
+
+\begin{itemize}
+  \item \texttt{model.fit(X, y)} \textbf{chính là giải một hệ phương trình tuyến tính} (gần đúng) để tìm $\mathbf w$.
+  \item \texttt{model.predict(X\_new)} \textbf{chính là một phép nhân ma trận}.
+  \item \texttt{PCA()} là \textbf{phân rã SVD} của ma trận dữ liệu; PageRank là \textbf{vector riêng}; mỗi lớp mạng nơ-ron là \textbf{nhân ma trận}.
+\end{itemize}
+
+Môn \emph{Lập trình cho KHDL} dạy bạn \textbf{lái xe} (gọi hàm, chỉnh tham số). Môn này dạy \textbf{động cơ}: bạn cần nó khi
+\begin{itemize}
+  \item \texttt{fit} chạy mãi không xong $\to$ chọn sai thuật toán cho cấu trúc dữ liệu (bài 04, 05, 09, 10);
+  \item kết quả ra \texttt{NaN}, hệ số vô lý, đổi dữ liệu chút xíu mà mô hình đổi hẳn $\to$ \textbf{số điều kiện}, sai số làm tròn (bài 03);
+  \item tham số \texttt{solver=} có 6 lựa chọn (\texttt{'cholesky'}, \texttt{'svd'}, \texttt{'lsqr'}, \texttt{'sparse\_cg'},\dots) --- mỗi lựa chọn là \emph{một bài} của môn này;
+  \item đọc paper ML: toàn ngôn ngữ ``SVD, trị riêng, chuẩn, cond''.
+\end{itemize}
+Bài 01 sẽ cho bạn \emph{tận mắt thấy} tất cả những điều trên bằng các thí nghiệm Python chạy thật.
+
+\section{Bản đồ môn học}
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=0.55cm and 0.6cm,
+  bai/.style={draw, rounded corners, thick, fill=teal!8, align=center, font=\small, minimum width=3.6cm, minimum height=1.0cm},
+  ->, >=Stealth, thick]
+  \node[bai, fill=orange!15] (b1) {01 Vì sao học\\(KHDL $\leftrightarrow$ ĐSTT)};
+  \node[bai, below=of b1] (b2) {02 Ma trận \& vector\\từ gốc};
+  \node[bai, below=of b2] (b3) {03 Sai số \&\\số điều kiện};
+  \node[bai, below left=of b3] (b4) {04 Khử Gauss, LU};
+  \node[bai, below right=of b3] (b6) {06 QR \& hồi quy\\(bình phương tối thiểu)};
+  \node[bai, below=of b4] (b5) {05 Cholesky, băng,\\ma trận thưa};
+  \node[bai, below=of b6] (b7) {07 Trị riêng\\(PageRank, Markov)};
+  \node[bai, below=of b7] (b8) {08 SVD, PCA,\\nén ảnh, gợi ý};
+  \node[bai, below=of b5] (b9) {09 Phương pháp lặp\\Jacobi, Gauss--Seidel};
+  \node[bai, below=1.4cm of $(b9)!0.5!(b8)$, fill=orange!15] (b10) {10 CG, GMRES,\\tiền điều kiện};
+  \node[bai, below=of b10, fill=orange!15] (b11) {11 Tổng kết \& dự án};
+  \draw (b1) -- (b2); \draw (b2) -- (b3);
+  \draw (b3) -- (b4); \draw (b3) -- (b6);
+  \draw (b4) -- (b5); \draw (b6) -- (b7); \draw (b7) -- (b8);
+  \draw (b5) -- (b9); \draw (b7) -- (b9);
+  \draw (b9) -- (b10); \draw (b5) -- (b10);
+  \draw (b8) -- (b11); \draw (b10) -- (b11);
+\end{tikzpicture}
+\end{center}
+
+\noindent Mũi tên $A\to B$: học $A$ trước $B$. Thứ tự đơn giản nhất là $01\to02\to\dots\to11$.
+
+\begin{center}
+{\small
+\begin{tabular}{@{}p{0.07\linewidth}p{0.36\linewidth}p{0.49\linewidth}@{}}
+\toprule
+\textbf{Bài} & \textbf{Câu hỏi của bài} & \textbf{Bạn sẽ dùng được gì trong KHDL}\\
+\midrule
+01 & Học môn này để làm gì? & Nhận ra ĐSTT ẩn sau \texttt{fit}, \texttt{PCA}, \texttt{solver=}; dùng được Octave\\
+02 & $A\bx$ thực sự làm gì? Khi nào $A\bx=\bb$ có nghiệm? & Hiểu ma trận dữ liệu, tích vô hướng, cosine similarity, đa cộng tuyến, chi phí tính toán\\
+03 & Vì sao máy tính đôi khi sai be bét? & Biết khi nào kết quả không đáng tin; vì sao phải chuẩn hoá dữ liệu, vì sao Ridge ổn định\\
+04 & \texttt{A\textbackslash b} bên trong làm gì? & Giải hệ đúng cách; không bao giờ tính \texttt{inv(A)*b}\\
+05 & Ma trận có cấu trúc thì nhanh hơn bao nhiêu? & Cholesky (Ridge, Gaussian process), ma trận thưa (TF-IDF, user$\times$item)\\
+06 & \texttt{LinearRegression.fit} giải bài toán gì? & Hồi quy tuyến tính chuẩn chỉnh bằng QR; hiểu phần dư, phương trình chuẩn\\
+07 & Hướng nào ma trận không xoay? & PageRank, chuỗi Markov, ma trận hiệp phương sai, spectral clustering\\
+08 & Đâu là ``hướng quan trọng nhất'' của dữ liệu? & PCA tự viết, nén ảnh, hệ gợi ý, giả nghịch đảo\\
+09 & $n=10^6$ ẩn thì giải thế nào? & Phương pháp lặp, điều kiện hội tụ, bài toán trên lưới/đồ thị lớn\\
+10 & \texttt{sparse\_cg}, \texttt{lsqr} hoạt động ra sao? & Nối giải hệ với tối ưu (gradient descent $\to$ CG), tiền điều kiện\\
+11 & Gặp bài toán mới thì chọn thuật toán nào? & Sơ đồ quyết định, 3 dự án nhỏ, đề ôn tập\\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+\begin{luuy}[title={Tài liệu này khác bài giảng trên lớp thế nào?}]
+Bộ tài liệu được \textbf{viết lại cho người mới học}, đi từ ví dụ và câu hỏi thực tế, không bám slide. Những phần slide buổi 1 có mà ít dùng về sau (phương trình tích phân/Galerkin, định lý chia để trị tổng quát) đã được lược bỏ; nội suy được đưa vào bài 03 (làm ví dụ về số điều kiện), bài toán truyền nhiệt vào bài 05 và 09. Bản chép đầy đủ slide buổi 1 (để đối chiếu khi lên lớp) nằm ở thư mục \texttt{phu\_luc\_slide\_buoi\_1/}, kèm bảng ``trang slide $\to$ bài nào trong tài liệu''.
+\end{luuy}
+
+\section{Mỗi bài gồm gì, học thế nào}
+Mỗi thư mục bài có:
+\begin{itemize}
+  \item \texttt{ly\_thuyet.pdf}: bài giảng. Mở đầu bằng \emph{câu hỏi của bài} và \emph{sau bài này bạn sẽ\dots}; mỗi khái niệm đi theo thứ tự \textbf{câu hỏi thực tế $\to$ ví dụ số nhỏ làm tay $\to$ hình vẽ $\to$ định nghĩa $\to$ vì sao đúng $\to$ code}.
+  \item \texttt{bai\_tap.pdf}: phần A (hiểu khái niệm), B (tính tay), C (Octave/Python); lời giải đầy đủ ở cuối.
+  \item \texttt{code/}: các hàm Octave (\texttt{.m}) cài thuật toán của bài --- mở trong Octave để chạy, sửa, thử.
+\end{itemize}
+
+\begin{phuongphap}[title={Chu trình học một bài (khoảng 1 tuần, 6--8 giờ)}]
+\begin{enumerate}
+  \item Đọc mục ``Cần nhớ từ bài trước''. Chỗ nào quên thì quay lại đúng mục được chỉ.
+  \item Đọc lý thuyết \textbf{với giấy bút}: tự làm lại từng ví dụ tay trước khi đọc lời giải trong bài.
+  \item Gõ lại code trong Octave (và Python nếu muốn), đổi số liệu, xem kết quả thay đổi ra sao.
+  \item Làm bài tập A $\to$ B $\to$ C. Bí quá 15 phút thì đọc gợi ý; xong mới xem lời giải.
+  \item Trả lời \emph{câu hỏi tự kiểm tra} \textbf{bằng lời} (nói to hoặc viết ra như giảng cho bạn cùng lớp). Không nói được $\Rightarrow$ đọc lại mục đó.
+\end{enumerate}
+\end{phuongphap}
+
+\begin{luuy}[title={Nếu thấy khó}]
+Khó là bình thường --- môn này nối toán với máy tính, hai thứ ít khi được dạy chung. Ba mẹo:
+(1) luôn thử với ma trận $2\times2$ trước; (2) vẽ hình; (3) khi gặp ký hiệu lạ, dừng lại đọc câu giải thích ký hiệu đó --- tài liệu luôn giải thích ký hiệu ở lần xuất hiện đầu tiên, và cuối mỗi bài có bảng thuật ngữ Việt--Anh.
+\end{luuy}
+
+\section{Cài đặt}
+\begin{phuongphap}[title={GNU Octave --- đã cài sẵn trên máy này}]
+\begin{itemize}
+  \item Mở: Start Menu $\to$ gõ \textbf{GNU Octave 11.3.0}. (Bản portable tại \texttt{\%LOCALAPPDATA\%\textbackslash Programs\textbackslash octave-11.3.0-w64}.)
+  \item Ba cửa sổ hay dùng: \emph{Command Window} (gõ lệnh), \emph{Editor} (viết file \texttt{.m}), \emph{Workspace} (xem biến).
+  \item Để chạy hàm của một bài: đặt \emph{Current Directory} vào thư mục \texttt{code/} của bài đó (hoặc gõ \texttt{addpath('đường\_dẫn\_tới\_code')}).
+  \item Tra cứu: \texttt{help eig}, \texttt{doc svd}.
+\end{itemize}
+Vì sao lớp dùng Octave mà không dùng Python? Cú pháp Octave gần với cách viết toán ($A\backslash b$, $A'$, $A(:,j)$) và giống MATLAB --- ngôn ngữ của hầu hết sách phương pháp số. Tài liệu luôn kèm bản Python/NumPy để bạn mang sang công việc KHDL.
+\end{phuongphap}
+
+\section{Sách tham khảo}
+\begin{doichieu}[title={Dùng sách khi nào}]
+\begin{enumerate}
+  \item \textbf{G. H. Golub, C. F. Van Loan}, \emph{Matrix Computations}, 4th ed., 2013 --- \emph{có trong thư mục môn} (ký hiệu GVL). Sách tra cứu thuật toán chuẩn: đếm flop, phân tích sai số. Khó đọc từ đầu; dùng để tra mục được trích trong từng bài.
+  \item \textbf{R. A. Horn, C. R. Johnson}, \emph{Matrix Analysis}, 2nd ed., 2013 --- \emph{có trong thư mục môn} (HJ). Sách lý thuyết: chứng minh đầy đủ. Tra khi muốn biết ``vì sao đúng'' sâu hơn tài liệu.
+  \item \textbf{H. Wendland}, \emph{Numerical Linear Algebra: An Introduction}, Cambridge, 2017 (ISBN 978-1-316-60117-4) --- sách thầy dùng soạn slide; trình độ vừa phải, rất hợp để đọc thêm. Chưa có file.
+  \item \textbf{W. Ford}, \emph{Numerical Linear Algebra with Applications: Using MATLAB} (ISBN 978-0-12-394435-1; bản 2 \emph{\dots Using MATLAB and Octave}, 2025, ISBN 978-0-443-13476-0) --- nhiều ứng dụng và code, dễ đọc nhất trong bốn cuốn. Chưa có file.
+\end{enumerate}
+Ký hiệu trích dẫn trong tài liệu: \sach{GVL 2.4}{100} = mục 2.4, \emph{trang PDF} 100 (số trang trình xem PDF hiển thị); \sachmuc{Wendland ch.3} = chương 3.
+\end{doichieu}
+
+\end{document}

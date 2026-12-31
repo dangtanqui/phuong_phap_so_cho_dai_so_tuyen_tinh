@@ -1,0 +1,852 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 8: SVD, PCA VÀ XẤP XỈ HẠNG THẤP}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 8. SVD, PCA và xấp xỉ hạng thấp}
+\def\coversubtitle{Mọi ma trận = xoay, co giãn, xoay. Hạng, chuẩn, giả nghịch đảo, nén ảnh, PCA trên dữ liệu chữ số viết tay, hệ gợi ý phim}
+\input{../_template/preamble.tex}
+\newcommand{\sacht}[2]{{\normalfont\small[#1, tr.~#2]}}
+\providecommand{\bv}{\mathbf{v}}
+\providecommand{\bq}{\mathbf{q}}
+\providecommand{\bw}{\mathbf{w}}
+\providecommand{\bz}{\mathbf{z}}
+\providecommand{\Null}{\operatorname{Null}}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+% =====================================================================
+\section*{Mở đầu}
+\addcontentsline{toc}{section}{Mở đầu}
+
+\begin{dongco}[title={Câu hỏi của bài này}]
+\textbf{Làm sao tìm ``hướng quan trọng nhất'' trong dữ liệu, nén một bức ảnh, hay đoán bạn sẽ chấm phim chưa xem mấy sao?}
+
+Ba bài toán nghe rất khác nhau, nhưng đều là \emph{một} câu hỏi về ma trận: ma trận dữ liệu (1797 ảnh $\times$ 64 điểm ảnh), ma trận ảnh ($427\times640$ độ sáng), ma trận đánh giá (người dùng $\times$ phim) --- ma trận nào trong số đó là ``gần như đơn giản'', và phần đơn giản ấy là gì? Công cụ trả lời là \textbf{phân rã giá trị kỳ dị (SVD)} --- theo nhiều người, phân rã ma trận hữu ích nhất trong toàn bộ đại số tuyến tính số.
+\end{dongco}
+
+\noindent\textbf{Sau bài này bạn sẽ:}
+\begin{enumerate}
+  \item Giải thích bằng hình vì sao mọi ma trận là ``xoay $\to$ co giãn $\to$ xoay'', và tính tay SVD của ma trận $2\times2$.
+  \item Dùng SVD đọc ra hạng, ảnh, hạch, $\|A\|_2$, $\kappa_2(A)$, và tính nghiệm bình phương tối thiểu có chuẩn nhỏ nhất khi ma trận thiếu hạng.
+  \item Phát biểu định lý Eckart--Young và nén một bức ảnh thật, đo năng lượng giữ lại và dung lượng.
+  \item Làm PCA từng bước (trung tâm hoá, SVD, thành phần chính, tỉ lệ phương sai) và ra cùng kết quả với \code{sklearn.decomposition.PCA}.
+  \item Dựng một hệ gợi ý phim nhỏ bằng SVD cắt cụt và hiểu các giới hạn của nó.
+  \item Giải thích vì sao bỏ các giá trị kỳ dị nhỏ giúp lọc nhiễu và ổn định bài toán xấu.
+\end{enumerate}
+
+\noindent\textbf{Cần nhớ từ bài trước:}
+\begin{itemize}
+  \item Ma trận đối xứng $S=Q\Lambda Q^\top$ với $Q$ trực giao, $\lambda_i$ thực (bài 07, mục ``Ma trận đối xứng: định lý phổ''). Vector riêng của ma trận hiệp phương sai là hướng dữ liệu trải rộng (bài 07, mục ``Ma trận hiệp phương sai: trị riêng = phương sai theo hướng'').
+  \item Ma trận trực giao giữ nguyên độ dài: $\|Q\bx\|_2=\|\bx\|_2$ (bài 06). Bình phương tối thiểu $\min\|A\bx-\bb\|_2$ và nghiệm duy nhất khi các cột độc lập (bài 06).
+  \item Số điều kiện $\kappa(A)=\|A\|\|A^{-1}\|$; bài 03 đã hứa $\|A\|_2=\sigma_{\max}$ --- bài này chứng minh. $\kappa(A^\top A)=\kappa(A)^2$ (bài 06).
+  \item Hạng, ảnh $\Range(A)$, hạch $\Null(A)$; cột trùng lặp gây đa cộng tuyến (bài 02).
+\end{itemize}
+
+% =====================================================================
+\section{Vì sao cần thêm một phân rã nữa?}
+
+\begin{dongco}
+Bài 07 cho ta $A=V\Lambda V^{-1}$ --- rất mạnh, nhưng có ba hạn chế khi gặp dữ liệu thật:
+\begin{itemize}
+  \item Chỉ cho ma trận \textbf{vuông}. Ma trận dữ liệu $X$ có $m$ quan sát, $n$ đặc trưng, $m\ne n$.
+  \item Có thể \textbf{không tồn tại} (ma trận khuyết) hoặc có trị riêng phức.
+  \item $V$ có thể rất xa trực giao, nên đổi toạ độ làm méo hình và khuếch đại sai số.
+\end{itemize}
+SVD khắc phục cả ba: \emph{mọi} ma trận $m\times n$ đều có SVD, và cả hai phép đổi toạ độ đều là ma trận trực giao. Cái giá: dùng \emph{hai} hệ toạ độ (một ở không gian đầu vào $\R^n$, một ở không gian đầu ra $\R^m$) thay vì một.
+\end{dongco}
+
+% =====================================================================
+\section{Hình học: mọi ma trận là xoay, co giãn, xoay}
+
+\subsection{Thí nghiệm: ảnh của đường tròn đơn vị}
+Lấy $A=\begin{bmatrix}3&0\\4&5\end{bmatrix}$ và nhân với mọi vector $\bx$ trên đường tròn đơn vị $\|\bx\|_2=1$. Ảnh là một \textbf{ellipse}. Hai bán trục của ellipse có độ dài $\sigma_1\approx6{,}71$ và $\sigma_2\approx2{,}24$ --- đó là hai \textbf{giá trị kỳ dị} của $A$. Hai vector đơn vị $\bv_1,\bv_2$ \emph{vuông góc} trên đường tròn được đưa tới hai bán trục \emph{vuông góc} $\sigma_1\bu_1$, $\sigma_2\bu_2$.
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth, scale=0.95]
+  % Panel 1: đường tròn
+  \begin{scope}
+    \draw[->, gray] (-1.5,0) -- (1.6,0); \draw[->, gray] (0,-1.5) -- (0,1.6);
+    \draw[thick, blue!60!black] (0,0) circle (1);
+    \draw[->, very thick, teal!70!black] (0,0) -- (0.707,0.707) node[above right=-2pt] {$\bv_1$};
+    \draw[->, very thick, purple!70!black] (0,0) -- (-0.707,0.707) node[above left=-2pt] {$\bv_2$};
+    \node[font=\small] at (0,-2.0) {$\|\bx\|_2=1$};
+  \end{scope}
+  \draw[->, thick] (1.8,0.3) -- node[above, font=\small] {$V^\top$: xoay} (3.4,0.3);
+  % Panel 2: sau V^T: trục toạ độ
+  \begin{scope}[xshift=4.9cm]
+    \draw[->, gray] (-1.5,0) -- (1.6,0); \draw[->, gray] (0,-1.5) -- (0,1.6);
+    \draw[thick, blue!60!black] (0,0) circle (1);
+    \draw[->, very thick, teal!70!black] (0,0) -- (1,0) node[below right=-2pt] {$\be_1$};
+    \draw[->, very thick, purple!70!black] (0,0) -- (0,1) node[above right=-2pt] {$\be_2$};
+  \end{scope}
+  \draw[->, thick] (6.7,0.3) -- node[above, font=\small] {$\Sigma$: co giãn} (8.3,0.3);
+  % Panel 3: ellipse theo trục (scale 0.3)
+  \begin{scope}[xshift=10.6cm, scale=0.3]
+    \draw[->, gray] (-7.5,0) -- (7.6,0); \draw[->, gray] (0,-3.5) -- (0,3.6);
+    \draw[thick, blue!60!black] (0,0) ellipse ({sqrt(45)} and {sqrt(5)});
+    \draw[->, very thick, teal!70!black] (0,0) -- ({sqrt(45)},0) node[right] {$\sigma_1\be_1$};
+    \draw[->, very thick, purple!70!black] (0,0) -- (0,{sqrt(5)}) node[above right=-2pt] {$\sigma_2\be_2$};
+  \end{scope}
+\end{tikzpicture}
+
+\medskip
+\begin{tikzpicture}[>=Stealth, scale=0.95]
+  \draw[->, thick] (-5.4,0.3) -- node[above, font=\small] {$U$: xoay} (-3.4,0.3);
+  \begin{scope}[scale=0.3]
+    \draw[->, gray] (-7,0) -- (7,0); \draw[->, gray] (0,-7) -- (0,7.4);
+    \draw[thick, blue!60!black] plot[domain=0:360, samples=120, smooth] ({3*cos(\x)}, {4*cos(\x)+5*sin(\x)});
+    \draw[->, very thick, teal!70!black] (0,0) -- ({3/sqrt(2)},{9/sqrt(2)}) node[right] {$A\bv_1=\sigma_1\bu_1$};
+    \draw[->, very thick, purple!70!black] (0,0) -- ({-3/sqrt(2)},{1/sqrt(2)}) node[above left=-1pt] {$A\bv_2=\sigma_2\bu_2$};
+  \end{scope}
+  \node[font=\small, align=left, anchor=west] at (3.2,0.2) {Kết quả: $A\bx$ với mọi $\|\bx\|_2=1$\\ là ellipse bán trục $\sigma_1\approx6{,}71$, $\sigma_2\approx2{,}24$.};
+\end{tikzpicture}
+\end{center}
+
+Đọc hình: $A\bx=U\Sigma V^\top\bx$ làm ba việc nối tiếp:
+\begin{enumerate}
+  \item $V^\top$ (trực giao): xoay $\bx$ sao cho hai hướng đặc biệt $\bv_1,\bv_2$ trùng với hai trục toạ độ. Không làm méo.
+  \item $\Sigma=\diag(\sigma_1,\sigma_2)$: kéo dãn trục 1 gấp $\sigma_1$, trục 2 gấp $\sigma_2$. \emph{Đây là phần duy nhất thay đổi độ dài.}
+  \item $U$ (trực giao): xoay kết quả về các hướng $\bu_1,\bu_2$ trong không gian đầu ra.
+\end{enumerate}
+So với trị riêng (bài 07): vector riêng là hướng \emph{không bị xoay}; còn ở đây $\bv_i$ \emph{có} bị xoay (thành $\bu_i$), nhưng một hệ \emph{vuông góc} vẫn được đưa tới một hệ \emph{vuông góc}. Hướng như vậy luôn tồn tại, với mọi ma trận.
+
+\subsection{Tính tay SVD của $A=\begin{bmatrix}3&0\\4&5\end{bmatrix}$}
+Mẹo: $A^\top A$ ``khử'' phép xoay $U$. Thật vậy, nếu $A=U\Sigma V^\top$ thì
+\[
+A^\top A=V\Sigma^\top U^\top U\Sigma V^\top=V\Sigma^2V^\top ,
+\]
+chính là phân rã phổ của ma trận đối xứng $A^\top A$ (bài 07). Vậy: \emph{$\bv_i$ là vector riêng của $A^\top A$, $\sigma_i^2$ là trị riêng của nó}.
+
+\begin{phuongphap}[title={Quy trình tay (chỉ dùng cho ví dụ nhỏ!)}]
+\begin{enumerate}
+  \item Tính $A^\top A$, tìm trị riêng $\lambda_1\ge\lambda_2\ge0$ và vector riêng trực chuẩn $\bv_1,\bv_2$.
+  \item $\sigma_i=\sqrt{\lambda_i}$.
+  \item $\bu_i=A\bv_i/\sigma_i$ (với $\sigma_i>0$).
+\end{enumerate}
+\end{phuongphap}
+
+\textbf{Bước 1.} $A^\top A=\begin{bmatrix}3&4\\0&5\end{bmatrix}\begin{bmatrix}3&0\\4&5\end{bmatrix}=\begin{bmatrix}25&20\\20&25\end{bmatrix}$. Vết $50$, định thức $625-400=225$: $\lambda^2-50\lambda+225=(\lambda-45)(\lambda-5)$. Vector riêng: $\lambda=45$: $\bv_1=\frac1{\sqrt2}(1,1)^\top$; $\lambda=5$: $\bv_2=\frac1{\sqrt2}(-1,1)^\top$.
+
+\textbf{Bước 2.} $\sigma_1=\sqrt{45}=3\sqrt5\approx6{,}7082$, $\sigma_2=\sqrt5\approx2{,}2361$.
+
+\textbf{Bước 3.} $A\bv_1=\frac1{\sqrt2}(3,9)^\top$, nên $\bu_1=\frac{(3,9)}{\sqrt2\cdot3\sqrt5}=\frac{1}{\sqrt{10}}(1,3)^\top$. $A\bv_2=\frac1{\sqrt2}(-3,1)^\top$, nên $\bu_2=\frac{(-3,1)}{\sqrt2\cdot\sqrt5}=\frac1{\sqrt{10}}(-3,1)^\top$. Kiểm tra $\bu_1^\top\bu_2=(-3+3)/10=0$.
+\[
+A=\underbrace{\frac1{\sqrt{10}}\begin{bmatrix}1&-3\\3&1\end{bmatrix}}_{U}
+\underbrace{\begin{bmatrix}3\sqrt5&0\\0&\sqrt5\end{bmatrix}}_{\Sigma}
+\underbrace{\frac1{\sqrt2}\begin{bmatrix}1&1\\-1&1\end{bmatrix}}_{V^\top}.
+\]
+\begin{lstlisting}
+A = [3 0; 4 5];
+[U, S, V] = svd(A)
+U * S * V'
+\end{lstlisting}
+\begin{ketqua}
+U =
+  -0.3162  -0.9487
+  -0.9487   0.3162
+
+S =
+Diagonal Matrix
+   6.7082        0
+        0   2.2361
+
+V =
+  -0.7071  -0.7071
+  -0.7071   0.7071
+
+ans =
+   3.0000e+00   8.8818e-16
+   4.0000e+00   5.0000e+00
+\end{ketqua}
+Octave đổi dấu cả $\bu_1$ lẫn $\bv_1$ so với ta ($-\bu_1$, $-\bv_1$): tích $\sigma_1\bu_1\bv_1^\top$ không đổi nên vẫn đúng. Số $8{,}9\cdot10^{-16}$ thay cho $0$ là sai số làm tròn.
+
+\begin{pycode}
+import numpy as np
+np.set_printoptions(precision=4, suppress=True)
+A = np.array([[3., 0.], [4., 5.]])
+U, s, Vt = np.linalg.svd(A)        # chú ý: NumPy trả về V^T, không phải V
+print(s)
+print(U)
+print(Vt)
+print(np.allclose(U @ np.diag(s) @ Vt, A))
+\end{pycode}
+\begin{ketqua}
+[6.7082 2.2361]
+[[-0.3162 -0.9487]
+ [-0.9487  0.3162]]
+[[-0.7071 -0.7071]
+ [-0.7071  0.7071]]
+True
+\end{ketqua}
+
+\begin{luuy}[title={Bẫy Octave và NumPy}]
+Octave \code{[U,S,V] = svd(A)} trả về $V$; NumPy \code{np.linalg.svd} trả về \code{Vt} $=V^\top$ (hàng của \code{Vt} là $\bv_i$) và \code{s} là \emph{vector} giá trị kỳ dị, không phải ma trận. Quên điều này là lỗi số một khi chuyển code giữa hai môi trường.
+\end{luuy}
+
+% =====================================================================
+\section{Định nghĩa SVD và các dạng của nó}
+
+\begin{dinhly}[title={Phân rã giá trị kỳ dị \sacht{GVL Thm 2.4.1}{100} \sacht{HJ Thm 2.6.3}{169}}]
+Mọi $A\in\R^{m\times n}$ ($m$ hàng, $n$ cột) đều viết được dưới dạng
+\[
+A=U\Sigma V^\top,
+\]
+trong đó $U\in\R^{m\times m}$ và $V\in\R^{n\times n}$ trực giao, $\Sigma\in\R^{m\times n}$ ``đường chéo'' (chỉ $\Sigma_{ii}$ có thể khác 0) với
+\[
+\sigma_1\ge\sigma_2\ge\dots\ge\sigma_p\ge0,\qquad p=\min(m,n).
+\]
+$\sigma_i$: \textbf{giá trị kỳ dị}; cột $\bu_i$ của $U$: \textbf{vector kỳ dị trái}; cột $\bv_i$ của $V$: \textbf{vector kỳ dị phải}. Chúng thoả $A\bv_i=\sigma_i\bu_i$ và $A^\top\bu_i=\sigma_i\bv_i$.
+\end{dinhly}
+
+\paragraph{Ba dạng viết, dùng ba việc khác nhau.} Gọi $r$ là số giá trị kỳ dị dương. Với $m>n$ (dữ liệu: nhiều hàng hơn cột):
+
+\begin{center}
+\begin{tikzpicture}[scale=0.42, every node/.style={font=\small}]
+  % Dạng đầy đủ
+  \node at (2,7.2) {\textbf{Đầy đủ}};
+  \draw[fill=blue!10] (0,0) rectangle (2.4,6); \node at (1.2,3) {$A$};
+  \node at (3,3) {$=$};
+  \draw[fill=teal!15] (3.6,0) rectangle (9.6,6); \node at (6.6,3) {$U$};
+  \node at (6.6,-0.8) {$m\times m$};
+  \draw[fill=orange!12] (10.2,0) rectangle (12.6,6); \draw (10.2,6) -- (12.6,3.6); \node[font=\scriptsize] at (11.4,1.8) {$0$}; \node at (11.4,-0.8) {$m\times n$};
+  \draw[fill=purple!12] (13.2,3.6) rectangle (15.6,6); \node at (14.4,4.8) {$V^\top$}; \node at (14.4,2.8) {$n\times n$};
+  % Dạng rút gọn
+  \begin{scope}[xshift=18.5cm]
+  \node at (4.5,7.2) {\textbf{Rút gọn} (\code{'econ'})};
+  \draw[fill=blue!10] (0,0) rectangle (2.4,6); \node at (1.2,3) {$A$};
+  \node at (3,3) {$=$};
+  \draw[fill=teal!15] (3.6,0) rectangle (6,6); \node at (4.8,3) {$U_1$}; \node at (4.8,-0.8) {$m\times n$};
+  \draw[fill=orange!12] (6.6,3.6) rectangle (9,6); \draw (6.6,6) -- (9,3.6); \node at (7.8,2.8) {$n\times n$};
+  \draw[fill=purple!12] (9.6,3.6) rectangle (12,6); \node at (10.8,4.8) {$V^\top$};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+
+\begin{enumerate}
+  \item \textbf{Đầy đủ} $A=U\Sigma V^\top$: dùng trong chứng minh, và khi cần cơ sở cho \emph{toàn bộ} $\R^m$.
+  \item \textbf{Rút gọn} $A=U_1\Sigma_1V^\top$ với $U_1=U(:,1{:}n)$, $\Sigma_1=\diag(\sigma_1,\dots,\sigma_n)$: các cột $n+1,\dots,m$ của $U$ chỉ nhân với số 0 nên bỏ được. Với dữ liệu $m=10^6$, $n=50$, dạng đầy đủ cần $U$ cỡ $10^6\times10^6$ (không thể), dạng rút gọn chỉ $10^6\times50$. Octave: \code{svd(A, 'econ')}; NumPy: \code{np.linalg.svd(A, full\_matrices=False)}.
+  \item \textbf{Tổng hạng 1}:
+  \[
+  \boxed{\ A=\sigma_1\bu_1\bv_1^\top+\sigma_2\bu_2\bv_2^\top+\dots+\sigma_r\bu_r\bv_r^\top\ }
+  \]
+  Mỗi $\bu_i\bv_i^\top$ là một ma trận hạng 1 (mọi hàng tỉ lệ với $\bv_i^\top$). SVD xếp các ``lớp'' này theo độ quan trọng giảm dần $\sigma_1\ge\sigma_2\ge\dots$. Đây là dạng dùng cho nén, PCA, gợi ý.
+\end{enumerate}
+
+\begin{vidu}[title={Dạng tổng hạng 1 của ví dụ trên}]
+\[
+\sigma_1\bu_1\bv_1^\top=3\sqrt5\cdot\frac{1}{\sqrt{10}}\begin{bmatrix}1\\3\end{bmatrix}\frac1{\sqrt2}\begin{bmatrix}1&1\end{bmatrix}=\frac{3\sqrt5}{\sqrt{20}}\begin{bmatrix}1&1\\3&3\end{bmatrix}=\begin{bmatrix}1{,}5&1{,}5\\4{,}5&4{,}5\end{bmatrix},
+\]
+\[
+\sigma_2\bu_2\bv_2^\top=\sqrt5\cdot\frac{1}{\sqrt{10}}\begin{bmatrix}-3\\1\end{bmatrix}\frac1{\sqrt2}\begin{bmatrix}-1&1\end{bmatrix}=\frac{\sqrt5}{\sqrt{20}}\begin{bmatrix}3&-3\\-1&1\end{bmatrix}=\begin{bmatrix}1{,}5&-1{,}5\\-0{,}5&0{,}5\end{bmatrix}.
+\]
+Cộng lại: $\begin{bmatrix}1{,}5+1{,}5&1{,}5-1{,}5\\4{,}5-0{,}5&4{,}5+0{,}5\end{bmatrix}=\begin{bmatrix}3&0\\4&5\end{bmatrix}=A$. Lớp thứ nhất một mình đã ``giống'' $A$ nhất trong mọi ma trận hạng 1 (mục 5).
+\end{vidu}
+
+\begin{ynghia}[title={Đọc thêm: vì sao SVD luôn tồn tại}]
+$A^\top A$ đối xứng, nửa xác định dương ($\bx^\top A^\top A\bx=\|A\bx\|^2\ge0$), nên theo định lý phổ $A^\top A=V\Lambda V^\top$ với $\lambda_1\ge\dots\ge\lambda_n\ge0$. Đặt $\sigma_i=\sqrt{\lambda_i}$. Với $\sigma_i>0$ ($i\le r$) đặt $\bu_i=A\bv_i/\sigma_i$; chúng trực chuẩn vì $\bu_i^\top\bu_j=\frac{\bv_i^\top A^\top A\bv_j}{\sigma_i\sigma_j}=\frac{\lambda_j\bv_i^\top\bv_j}{\sigma_i\sigma_j}=\delta_{ij}$. Bổ sung $\bu_{r+1},\dots,\bu_m$ thành cơ sở trực chuẩn của $\R^m$. Với $i>r$, $\|A\bv_i\|^2=\lambda_i=0$ nên $A\bv_i=\bzero$. Vậy $A\bv_i=\sigma_i\bu_i$ với mọi $i$, tức $AV=U\Sigma$, hay $A=U\Sigma V^\top$. Tương tự, $AA^\top=U\Sigma\Sigma^\top U^\top$: \emph{$\bu_i$ là vector riêng của $AA^\top$}.
+\end{ynghia}
+
+\subsection{Máy tính SVD thế nào --- và vì sao KHÔNG qua $A^\top A$}
+Chứng minh trên gợi ý một thuật toán: lập $A^\top A$, gọi \code{eig}, lấy căn. \textbf{Đừng làm thế.} Bài 06 đã cảnh báo $\kappa(A^\top A)=\kappa(A)^2$; ở đây hậu quả rõ hơn nữa: giá trị kỳ dị cỡ $10^{-8}$ có bình phương $10^{-16}$, \emph{nhỏ hơn} sai số làm tròn của các phần tử cỡ 1 trong $A^\top A$, nên bị xoá sạch. Ví dụ Läuchli với $\varepsilon=10^{-8}$:
+\[
+A=\begin{bmatrix}1&1\\ \varepsilon&0\\0&\varepsilon\end{bmatrix},\qquad
+A^\top A=\begin{bmatrix}1+\varepsilon^2&1\\1&1+\varepsilon^2\end{bmatrix}\ \xrightarrow{\ \text{máy}\ }\ \begin{bmatrix}1&1\\1&1\end{bmatrix}\ \ (\text{vì } 1+10^{-16}=1).
+\]
+\begin{lstlisting}
+e = 1e-8;
+A = [1 1; e 0; 0 e];
+s_svd = svd(A)'
+s_ata = sqrt(eig(A' * A))'
+\end{lstlisting}
+\begin{ketqua}
+s_svd =
+   1.4142e+00   1.0000e-08
+
+s_ata =
+        0   1.4142
+\end{ketqua}
+\code{svd} cho đúng $\sigma_2=10^{-8}$; đường vòng qua $A^\top A$ cho $0$ --- kết luận sai rằng $A$ có hạng 1. Thư viện thật (LAPACK, bên dưới \code{svd} của Octave/NumPy) làm việc trực tiếp với $A$: dùng phản xạ Householder (bài 06) đưa $A$ về dạng \emph{hai đường chéo} $U_0^\top AV_0=B$, rồi chạy một biến thể của thuật toán QR (bài 07) trên $B$ (thuật toán Golub--Kahan--Reinsch, \sach{GVL 8.6.3}{512}). Chi phí cỡ $O(mn^2)$ với $m\ge n$, cùng bậc với QR nhưng hằng số lớn hơn vài lần.
+
+% =====================================================================
+\section{SVD trả lời mọi thứ}
+
+\begin{dongco}
+Một khi có SVD, gần như mọi câu hỏi về ma trận ở các bài trước đều đọc ra ngay từ $\sigma_i$, $\bu_i$, $\bv_i$ --- và đọc ra một cách \emph{ổn định số}. Đó là lý do khi nghi ngờ (ma trận có thể thiếu hạng, có thể gần suy biến), người ta dùng SVD.
+\end{dongco}
+
+\begin{congthuc}[title={Bảng tra: SVD cho bạn biết gì \sacht{GVL Cor 2.4.3, 2.4.6}{101--102}}]
+Cho $A=U\Sigma V^\top\in\R^{m\times n}$, $\sigma_1\ge\dots\ge\sigma_r>0=\sigma_{r+1}=\dots$
+\begin{center}
+{\small
+\begin{tabular}{@{}p{0.30\linewidth}p{0.62\linewidth}@{}}
+\toprule
+\textbf{Đại lượng} & \textbf{Đọc từ SVD} \\
+\midrule
+Hạng & $r$ = số giá trị kỳ dị dương (trên máy: $>$ ngưỡng) \\
+Ảnh $\Range(A)$ & $\Span\{\bu_1,\dots,\bu_r\}$ (cơ sở trực chuẩn) \\
+Hạch $\Null(A)$ & $\Span\{\bv_{r+1},\dots,\bv_n\}$ \\
+Chuẩn 2 & $\|A\|_2=\sigma_1$ \\
+Chuẩn Frobenius & $\|A\|_F=\sqrt{\sigma_1^2+\dots+\sigma_r^2}$ \\
+Số điều kiện ($A$ vuông khả nghịch, hoặc cột độc lập) & $\kappa_2(A)=\sigma_1/\sigma_n$ \\
+Khoảng cách tới ma trận suy biến gần nhất & $\sigma_n$ (theo $\|\cdot\|_2$) \\
+Giả nghịch đảo & $A^+=V\Sigma^+U^\top=\sum_{i\le r}\frac1{\sigma_i}\bv_i\bu_i^\top$ \\
+\bottomrule
+\end{tabular}}
+\end{center}
+\end{congthuc}
+
+\subsection{Hạng, ảnh, hạch --- và hạng số}
+Vì $A\bv_i=\sigma_i\bu_i$: với $i\le r$, $A$ đưa $\bv_i$ tới bội khác 0 của $\bu_i$, nên mọi $\bu_i$ ($i\le r$) nằm trong ảnh; với $i>r$, $A\bv_i=\bzero$, nên $\bv_i$ nằm trong hạch. Đếm chiều: $\dim\Range(A)=r$, $\dim\Null(A)=n-r$ --- đúng công thức chiều của bài 02.
+
+\begin{vidu}[title={Ma trận $4\times3$ có cột 3 = cột 1 + cột 2}]
+\begin{lstlisting}
+A = [1 2 3; 2 4 6; 1 0 1; 0 1 1];
+s = svd(A)'
+rank(A)
+[U, S, V] = svd(A);
+null_A = V(:, 3)'
+A * V(:, 3)
+\end{lstlisting}
+\begin{ketqua}
+s =
+   8.5399e+00   1.0342e+00   2.5640e-16
+
+ans = 2
+null_A =
+  -0.5774  -0.5774   0.5774
+
+ans =
+   4.4409e-16
+   8.8818e-16
+            0
+   2.2204e-16
+\end{ketqua}
+$\sigma_3\approx2{,}6\cdot10^{-16}$: ``bằng 0 trên máy''. $\bv_3\propto(1,1,-1)$ --- đúng quan hệ cột 1 + cột 2 $-$ cột 3 $=\bzero$.
+\end{vidu}
+
+\begin{luuy}[title={Hạng trên máy tính là ``hạng số''}]
+Trên máy, $\sigma_3$ hiếm khi đúng bằng 0. \code{rank(A)} đếm số $\sigma_i>\text{tol}$, với ngưỡng mặc định $\text{tol}=\max(m,n)\cdot\sigma_1\cdot\varepsilon_{\mathrm{mach}}$. Chỉ cần nhiễu cỡ $10^{-10}$ (sai số đo, làm tròn dữ liệu) là hạng ``nhảy'':
+\begin{lstlisting}
+randn("seed", 3);
+An = A + 1e-10 * randn(4, 3);
+svd(An)'
+rank(An)
+\end{lstlisting}
+\begin{ketqua}
+ans =
+   8.5399e+00   1.0342e+00   6.0454e-11
+
+ans = 3
+\end{ketqua}
+Về mặt toán, \code{An} có hạng 3; về mặt dữ liệu, nó ``thực chất'' hạng 2. SVD cho bạn thấy \emph{khoảng trống} giữa $\sigma_2\approx1$ và $\sigma_3\approx6\cdot10^{-11}$ để tự quyết định ngưỡng hợp lý với độ chính xác của dữ liệu. Không phép tính nào khác (định thức, khử Gauss) cho thông tin này một cách tin cậy.
+\end{luuy}
+
+\subsection{$\|A\|_2=\sigma_1$ và $\kappa_2=\sigma_1/\sigma_n$ (khép lại bài 03)}
+\begin{dinhly}[title={Chuẩn 2 bằng giá trị kỳ dị lớn nhất}]
+$\displaystyle\|A\|_2=\max_{\|\bx\|_2=1}\|A\bx\|_2=\sigma_1$, đạt tại $\bx=\bv_1$. Tương tự, với $m\ge n$: $\min_{\|\bx\|_2=1}\|A\bx\|_2=\sigma_n$.
+\end{dinhly}
+\textit{Chứng minh.} Đặt $\by=V^\top\bx$; vì $V$ trực giao nên $\|\by\|_2=\|\bx\|_2=1$, và vì $U$ trực giao nên
+\[
+\|A\bx\|_2^2=\|U\Sigma V^\top\bx\|_2^2=\|\Sigma\by\|_2^2=\sigma_1^2y_1^2+\dots+\sigma_n^2y_n^2\le\sigma_1^2(y_1^2+\dots+y_n^2)=\sigma_1^2 .
+\]
+Dấu bằng khi $\by=\be_1$, tức $\bx=\bv_1$. Chặn dưới tương tự với $\sigma_n^2$. \hfill$\square$
+
+Hình học: $\|A\|_2$ là bán trục \emph{dài nhất} của ellipse. Với $A$ vuông khả nghịch, $A^{-1}=V\Sigma^{-1}U^\top$ có giá trị kỳ dị $1/\sigma_i$, lớn nhất là $1/\sigma_n$, nên
+\[
+\kappa_2(A)=\|A\|_2\|A^{-1}\|_2=\frac{\sigma_1}{\sigma_n}=\frac{\text{bán trục dài nhất}}{\text{bán trục ngắn nhất}}.
+\]
+Ellipse càng dẹt, bài toán càng xấu. Hệ quả (lời hứa của bài 06): $A^\top A=V\Sigma^\top\Sigma V^\top$ là một SVD của $A^\top A$, với các giá trị kỳ dị $\sigma_i^2$; nên khi các cột của $A$ độc lập, $\kappa_2(A^\top A)=\sigma_1^2/\sigma_n^2=\kappa_2(A)^2$. Với ví dụ $A=\begin{bmatrix}3&0\\4&5\end{bmatrix}$: $\kappa_2=3\sqrt5/\sqrt5=3$. Kiểm tra trên máy với ma trận khác:
+\begin{lstlisting}
+printf("norm(A) = %.6f   sigma_1 = %.6f\n", norm(A), s(1));
+B = [1 2; 3 4];  sB = svd(B);
+printf("cond(B) = %.6f   s1/s2 = %.6f\n", cond(B), sB(1)/sB(2));
+\end{lstlisting}
+\begin{ketqua}
+norm(A) = 8.539935   sigma_1 = 8.539935
+cond(B) = 14.933034   s1/s2 = 14.933034
+\end{ketqua}
+Thực ra \code{norm(A)} và \code{cond(B)} trong Octave tính đúng bằng SVD.
+
+\subsection{Giả nghịch đảo và nghiệm bình phương tối thiểu chuẩn nhỏ nhất}
+
+\begin{dongco}
+Bài 02 nêu ví dụ đa cộng tuyến: cột ``giá VND'' bằng hằng số lần cột ``giá USD''; bài 05 và bài tập của bài 06 dùng một ví dụ cùng loại: cột ``diện tích (m$^2$)'' và cột ``diện tích (feet$^2$)'' $=10{,}764\times$ cột kia. Khi đó các cột của $X$ phụ thuộc tuyến tính, $X^\top X$ suy biến, bài toán $\min\|X\bw-\by\|$ có \emph{vô số} nghiệm (bài 06 chỉ xử lý trường hợp cột độc lập). Chọn nghiệm nào? Câu trả lời tự nhiên: nghiệm có $\|\bw\|_2$ nhỏ nhất --- ``đơn giản nhất''. SVD tìm nó trong một dòng.
+\end{dongco}
+
+\begin{dinhly}[title={Nghiệm chuẩn nhỏ nhất \sacht{GVL Thm 5.5.1}{313}}]
+Cho $A\in\R^{m\times n}$ hạng $r$, SVD $A=\sum_{i\le r}\sigma_i\bu_i\bv_i^\top$. Trong mọi nghiệm của $\min_\bx\|A\bx-\bb\|_2$, nghiệm có chuẩn 2 nhỏ nhất là
+\[
+\bx^+=\sum_{i=1}^r\frac{\bu_i^\top\bb}{\sigma_i}\,\bv_i=A^+\bb,\qquad A^+=V\Sigma^+U^\top,
+\]
+với $\Sigma^+$ có $1/\sigma_i$ tại vị trí $\sigma_i>0$ và 0 ở chỗ khác. $A^+$ gọi là \textbf{giả nghịch đảo Moore--Penrose} \sach{GVL 5.5}{314}; khi $A$ vuông khả nghịch, $A^+=A^{-1}$; khi cột độc lập, $A^+=(A^\top A)^{-1}A^\top$.
+\end{dinhly}
+\textit{Chứng minh.} Đặt $\by=V^\top\bx$ và $\mathbf c=U^\top\bb$. Do $U$ trực giao,
+\[
+\|A\bx-\bb\|_2^2=\|\Sigma\by-\mathbf c\|_2^2=\sum_{i\le r}(\sigma_iy_i-c_i)^2+\sum_{i>r}c_i^2 .
+\]
+Tổng thứ hai không phụ thuộc $\bx$. Tổng thứ nhất bằng 0 khi $y_i=c_i/\sigma_i$ ($i\le r$); các $y_i$ với $i>r$ \emph{tuỳ ý} (đó là phần hạch --- vô số nghiệm). Vì $\|\bx\|_2=\|\by\|_2$, chuẩn nhỏ nhất khi $y_i=0$ với $i>r$. \hfill$\square$
+
+\lstinputlisting{code/tsvd_solve.m}
+
+\begin{vidu}[title={Giá nhà với cột diện tích trùng lặp}]
+\begin{lstlisting}
+dt   = [50; 70; 80; 100; 120; 150];          % diện tích (m2)
+ft2  = 10.764 * dt;                           % diện tích (feet vuông) -- trùng lặp!
+phong= [2; 3; 3; 4; 4; 5];
+gia  = [1.5; 2.1; 2.4; 3.0; 3.5; 4.4];        % giá (tỷ đồng)
+X = [ones(6,1) dt phong ft2];
+svd(X)'
+w_pinv = pinv(X) * gia;
+disp(w_pinv')
+w_tsvd = tsvd_solve(X, gia, 3);
+disp(w_tsvd')
+printf("chuan: pinv %.4f   phan du %.6f\n", norm(w_pinv), norm(X*w_pinv - gia));
+w_khac = w_pinv + 5 * [0; 10.764; 0; -1] / norm([0; 10.764; 0; -1]);
+printf("chuan: khac %.4f   phan du %.6f\n", norm(w_khac), norm(X*w_khac - gia));
+\end{lstlisting}
+\begin{ketqua}
+ans =
+   2.6634e+03   1.0985e+00   3.8398e-01   1.8563e-14
+
+   5.5556e-03   2.2343e-04   9.4444e-02   2.4050e-03
+   5.5556e-03   2.2343e-04   9.4444e-02   2.4050e-03
+chuan: pinv 0.0946   phan du 0.033333
+chuan: khac 5.0009   phan du 0.033333
+\end{ketqua}
+\begin{itemize}
+  \item $\sigma_4\approx1{,}9\cdot10^{-14}$: SVD ``phát hiện'' cột trùng lặp (hạng 3).
+  \item \code{pinv} và \code{tsvd\_solve(X, gia, 3)} cho cùng nghiệm chuẩn nhỏ nhất. Hệ số diện tích được \emph{chia} giữa hai cột; giá trị hiệu dụng $2{,}2343\cdot10^{-4}+10{,}764\cdot2{,}4050\cdot10^{-3}\approx0{,}0261$ tỷ/m$^2$ (khoảng 26 triệu/m$^2$) --- con số này mới có nghĩa, còn từng hệ số riêng lẻ thì không.
+  \item \code{w\_khac} = nghiệm trên cộng một vector trong hạch ($(0;\,10{,}764;\,0;\,-1)$, vì $10{,}764\cdot\text{dt}-\text{ft2}=0$): phần dư y hệt, chuẩn lớn hơn nhiều. Đó là ``vô số nghiệm'' mà ta nói.
+\end{itemize}
+\end{vidu}
+
+\begin{luuy}[title={\code{X\textbackslash y} với ma trận thiếu hạng}]
+Octave (và \code{np.linalg.lstsq}) với ma trận chữ nhật dùng thủ tục LAPACK dựa trên SVD, nên \code{X\textbackslash gia} ở đây cũng trả về nghiệm chuẩn nhỏ nhất (bạn thử sẽ thấy cùng 4 số). MATLAB thì dùng QR có chọn cột và trả về một nghiệm ``cơ bản'' (có một hệ số bằng 0) kèm cảnh báo \emph{rank deficient}. Bài học: khi ma trận có thể thiếu hạng, \emph{gọi SVD/\code{pinv} một cách chủ động} để biết mình đang nhận nghiệm nào. \code{sklearn.linear\_model.LinearRegression} dùng \code{scipy.linalg.lstsq} --- cũng là nghiệm chuẩn nhỏ nhất.
+\end{luuy}
+
+% =====================================================================
+\section{Eckart--Young: xấp xỉ hạng thấp tốt nhất và nén ảnh}
+
+\begin{dongco}
+Một bức ảnh xám $427\times640$ là ma trận $273\,280$ số. Nếu ta chỉ được lưu ít số hơn nhiều, ma trận ``đơn giản'' nào gần bức ảnh nhất? ``Đơn giản'' ở đây là \emph{hạng thấp}: ma trận hạng $k$ lưu được bằng $k(m+n+1)$ số (các $\bu_i,\bv_i,\sigma_i$). Câu hỏi tương tự xuất hiện ở PCA (dữ liệu gần một không gian con) và hệ gợi ý (sở thích do vài ``gu'' quyết định).
+\end{dongco}
+
+\begin{dinhly}[title={Eckart--Young \sacht{GVL Thm 2.4.8}{103} \sacht{HJ 7.4.2}{480}}]
+Cho $A=\sum_{i=1}^r\sigma_i\bu_i\bv_i^\top$ và $k<r$. Đặt $A_k=\sum_{i=1}^k\sigma_i\bu_i\bv_i^\top$ (cắt SVD sau $k$ số hạng). Khi đó với mọi ma trận $B$ có hạng $\le k$:
+\[
+\|A-A_k\|_2=\sigma_{k+1}\le\|A-B\|_2,\qquad
+\|A-A_k\|_F=\sqrt{\sigma_{k+1}^2+\dots+\sigma_r^2}\le\|A-B\|_F .
+\]
+Nói cách khác: \textbf{giữ $k$ lớp lớn nhất của SVD là cách tốt nhất} để xấp xỉ $A$ bằng ma trận hạng $k$.
+\end{dinhly}
+
+\begin{ynghia}[title={Đọc thêm: ý chứng minh (chuẩn 2)}]
+$A-A_k=\sum_{i>k}\sigma_i\bu_i\bv_i^\top$ có giá trị kỳ dị lớn nhất $\sigma_{k+1}$, nên $\|A-A_k\|_2=\sigma_{k+1}$. Với $B$ hạng $\le k$, hạch của $B$ có chiều $\ge n-k$; không gian $\Span\{\bv_1,\dots,\bv_{k+1}\}$ có chiều $k+1$; tổng hai chiều $>n$ nên chúng cắt nhau tại một $\bz$ đơn vị. Khi đó $\|(A-B)\bz\|_2=\|A\bz\|_2\ge\sigma_{k+1}$ (vì $\bz$ là tổ hợp của $\bv_1..\bv_{k+1}$, xem chứng minh $\|A\|_2=\sigma_1$). Vậy $\|A-B\|_2\ge\sigma_{k+1}$.
+\end{ynghia}
+
+\begin{tinhchat}[title={``Năng lượng'' giữ lại}]
+Vì $\|A\|_F^2=\sum\sigma_i^2$, tỉ lệ $\dfrac{\sigma_1^2+\dots+\sigma_k^2}{\sigma_1^2+\dots+\sigma_r^2}$ đo phần ``năng lượng'' (tổng bình phương phần tử) mà $A_k$ giữ lại, và sai số tương đối $\|A-A_k\|_F/\|A\|_F=\sqrt{1-\text{năng lượng}}$. Không cần tính $A-A_k$: chỉ cần các $\sigma_i$.
+\end{tinhchat}
+
+\lstinputlisting{code/xap_xi_hang_k.m}
+
+\subsection{Nén ảnh thật}
+Ảnh mẫu \code{china.jpg} có sẵn trong scikit-learn (không cần mạng), chuyển sang ảnh xám và lưu thành \code{code/anh\_xam.png}. Chạy trong thư mục bài:
+\begin{lstlisting}
+A = double(imread('code/anh_xam.png'));     % ảnh xám 427 x 640, giá trị 0..255
+[m, n] = size(A)
+s = svd(A);
+s([1 2 5 10 20 50 100 200])'
+for k = [5 20 50 100]
+  [Ak, nl, ss] = xap_xi_hang_k(A, k);
+  printf("k = %3d: nang luong %.4f, sai so %.4f, luu %6d so (%.1f%%)\n", ...
+         k, nl, ss, k*(m+n+1), 100*k*(m+n+1)/(m*n));
+end
+\end{lstlisting}
+\begin{ketqua}
+m = 427
+n = 640
+ans =
+ Columns 1 through 6:
+   8.3308e+04   1.5365e+04   4.7392e+03   3.0460e+03   1.9554e+03   1.1233e+03
+ Columns 7 and 8:
+   7.4824e+02   4.0556e+02
+
+k =   5: nang luong 0.9652, sai so 0.1867, luu   5340 so (2.0%)
+k =  20: nang luong 0.9808, sai so 0.1386, luu  21360 so (7.8%)
+k =  50: nang luong 0.9892, sai so 0.1041, luu  53400 so (19.5%)
+k = 100: nang luong 0.9945, sai so 0.0742, luu 106800 so (39.1%)
+\end{ketqua}
+
+\begin{center}
+\includegraphics[width=0.92\linewidth]{hinh/nen_anh.png}
+\end{center}
+
+\begin{center}
+\includegraphics[width=0.58\linewidth]{hinh/gia_tri_ky_di_anh.png}
+\end{center}
+
+\paragraph{Đọc kết quả.}
+\begin{itemize}
+  \item $\sigma_1\approx83\,000$ lớn gấp 5 lần $\sigma_2$: lớp thứ nhất là ``độ sáng trung bình theo hàng $\times$ theo cột''. Riêng 5 lớp đã giữ $96{,}5\%$ năng lượng nhưng ảnh còn nhoè --- năng lượng đo theo bình phương, bị chi phối bởi vùng sáng lớn; mắt người nhạy với \emph{cạnh}, nằm ở các lớp sau.
+  \item $k=50$ (lưu $19{,}5\%$): nhận ra rõ ngôi chùa; $k=100$ gần như ảnh gốc.
+  \item Giá trị kỳ dị giảm dần đều trên thang log, không có ``khoảng trống'': ảnh tự nhiên không có hạng thấp thật sự, chỉ \emph{xấp xỉ được} bằng hạng thấp.
+\end{itemize}
+
+\begin{pycode}
+from sklearn.datasets import load_sample_image
+im = load_sample_image("china.jpg").astype(float)
+A = 0.299 * im[:, :, 0] + 0.587 * im[:, :, 1] + 0.114 * im[:, :, 2]   # ảnh xám
+A = np.round(A)
+U, s, Vt = np.linalg.svd(A, full_matrices=False)
+print(A.shape, s[:3])
+k = 20
+A20 = (U[:, :k] * s[:k]) @ Vt[:k]        # xấp xỉ hạng 20
+\end{pycode}
+\begin{ketqua}
+(427, 640) [83308.1232 15365.4394  9869.3509]
+\end{ketqua}
+
+\begin{luuy}[title={SVD không phải là JPEG}]
+Ví dụ này để \emph{hiểu} xấp xỉ hạng thấp, không phải để nén ảnh trong thực tế: JPEG dùng biến đổi cosine trên khối $8\times8$ và nén tốt hơn nhiều với cùng chất lượng. Chỗ SVD thực sự mạnh là dữ liệu \emph{có} cấu trúc hạng thấp: bảng dữ liệu nhiều đặc trưng tương quan, ma trận đánh giá, ma trận từ--văn bản (LSA), ma trận trọng số mạng nơ-ron (nén mô hình, LoRA).
+\end{luuy}
+
+% =====================================================================
+\section{PCA từng bước}
+
+\begin{dongco}
+Bộ \code{load\_digits} có 1797 ảnh chữ số viết tay, mỗi ảnh $8\times8=64$ điểm ảnh, tức một điểm trong $\R^{64}$. Bạn không vẽ được $\R^{64}$. \textbf{PCA} (phân tích thành phần chính) tìm vài hướng mà dữ liệu \emph{trải rộng nhất}, chiếu dữ liệu lên đó: để vẽ, để giảm chiều trước khi huấn luyện, để khử tương quan giữa các đặc trưng. Bài 07 đã thấy: các hướng đó là vector riêng của ma trận hiệp phương sai. Ở đây ta làm đúng điều đó --- nhưng bằng SVD.
+\end{dongco}
+
+\subsection{Ví dụ làm tay: 5 điểm trong $\R^2$}
+Dữ liệu (mỗi hàng một quan sát): $X=\begin{bmatrix}5&7\\1&3\\4&4\\2&6\\3&5\end{bmatrix}$.
+
+\textbf{Bước 1 --- Trung tâm hoá.} Trung bình cột $\boldsymbol\mu=(3,5)$. Trừ đi: $X_c=\begin{bmatrix}2&2\\-2&-2\\1&-1\\-1&1\\0&0\end{bmatrix}$.
+
+\textbf{Bước 2 --- SVD của $X_c$.} Tính qua $X_c^\top X_c$ (chỉ vì làm tay; máy gọi \code{svd} trực tiếp):
+\[
+X_c^\top X_c=\begin{bmatrix}4+4+1+1&4+4-1-1\\ \cdot&4+4+1+1\end{bmatrix}=\begin{bmatrix}10&6\\6&10\end{bmatrix},
+\]
+trị riêng $16$ và $4$ (vết $20$, định thức $64$), vector riêng $\bv_1=\frac1{\sqrt2}(1,1)$, $\bv_2=\frac1{\sqrt2}(-1,1)$. Vậy $\sigma_1=4$, $\sigma_2=2$.
+
+\textbf{Bước 3 --- Thành phần chính} là các $\bv_i$: hướng thứ nhất $(1,1)/\sqrt2$ (đường chéo), hướng thứ hai vuông góc.
+
+\textbf{Bước 4 --- Toạ độ mới (điểm số).} $Z=X_c V$: điểm thứ nhất $(2,2)\cdot\frac{(1,1)}{\sqrt2}=\frac4{\sqrt2}=2\sqrt2\approx2{,}83$; điểm thứ ba $(1,-1)\cdot\frac{(1,1)}{\sqrt2}=0$, nhưng toạ độ thứ hai $(1,-1)\cdot\frac{(-1,1)}{\sqrt2}=-\sqrt2$.
+
+\textbf{Bước 5 --- Tỉ lệ phương sai giải thích.} Phương sai theo hướng $i$ là $\sigma_i^2/(m-1)$: $16/4=4$ và $4/4=1$. Tỉ lệ $\frac{4}{5}=80\%$ và $20\%$.
+
+\begin{lstlisting}
+X = [5 7; 1 3; 4 4; 2 6; 3 5];
+[W, Z, ti_le, mu] = pca_svd(X, 2)
+\end{lstlisting}
+\begin{ketqua}
+W =
+  -0.7071  -0.7071
+  -0.7071   0.7071
+
+Z =
+  -2.8284  -0.0000
+   2.8284  -0.0000
+  -0.0000  -1.4142
+   0.0000   1.4142
+        0        0
+
+ti_le =
+   0.8000   0.2000
+
+mu =
+   3   5
+\end{ketqua}
+Khớp (\code{W(:,1)} đổi dấu nên cột 1 của \code{Z} cũng đổi dấu --- không sao). Hàm \code{code/pca\_svd.m}:
+\lstinputlisting{code/pca_svd.m}
+
+\subsection{Vì sao SVD của $X_c$ chính là PCA}
+Ma trận hiệp phương sai mẫu là $S=\frac{1}{m-1}X_c^\top X_c$. Thay $X_c=U\Sigma V^\top$:
+\[
+S=\frac1{m-1}V\Sigma^\top U^\top U\Sigma V^\top=V\,\frac{\Sigma^\top\Sigma}{m-1}\,V^\top .
+\]
+Đây là phân rã phổ của $S$ (bài 07): \textbf{vector riêng của $S$ = vector kỳ dị phải $\bv_i$ của $X_c$}, \textbf{trị riêng $=\sigma_i^2/(m-1)$}. Và toạ độ mới $Z=X_cV=U\Sigma$ --- không cần nhân thêm. Lợi ích của đường SVD: không lập $X_c^\top X_c$ (tránh bình phương số điều kiện, mục 3.1), và khi $n$ lớn hơn $m$ (ví dụ ảnh $10^4$ điểm ảnh, $500$ ảnh) thì SVD rút gọn rẻ hơn nhiều so với \code{eig} của ma trận $n\times n$. \code{sklearn.decomposition.PCA} làm đúng như vậy.
+
+\begin{tinhchat}[title={Vì sao hướng $\bv_1$ là hướng ``trải rộng nhất''}]
+Phương sai của dữ liệu chiếu lên hướng đơn vị $\bw$ là $\frac1{m-1}\|X_c\bw\|_2^2$. Theo mục 4.2, $\|X_c\bw\|_2$ lớn nhất khi $\bw=\bv_1$, giá trị $\sigma_1$. Trong các hướng vuông góc với $\bv_1$, lớn nhất là $\bv_2$, v.v. PCA cũng là bài toán Eckart--Young: $Z_kV_k^\top=U_k\Sigma_kV_k^\top$ là ma trận hạng $k$ gần $X_c$ nhất --- tức không gian con $k$ chiều làm \emph{tổng bình phương khoảng cách} từ điểm dữ liệu tới nó nhỏ nhất.
+\end{tinhchat}
+
+\subsection{PCA trên chữ số viết tay}
+\begin{lstlisting}
+D = csvread('code/digits.csv');      % 1797 hàng: 64 điểm ảnh + nhãn ở cột cuối
+X = D(:, 1:64);  y = D(:, 65);
+[W, Z, ti_le, mu] = pca_svd(X, 5);
+ti_le
+\end{lstlisting}
+\begin{ketqua}
+ti_le =
+   0.148906   0.136188   0.117946   0.084100   0.057824
+\end{ketqua}
+(Tệp \code{digits.csv} là \code{load\_digits} của sklearn xuất ra để dùng trong Octave.) Python, tự viết và so với sklearn:
+\begin{pycode}
+from sklearn.datasets import load_digits
+from sklearn.decomposition import PCA
+X, y = load_digits(return_X_y=True)       # 1797 ảnh 8x8 -> 64 đặc trưng
+print(X.shape)
+mu = X.mean(axis=0)
+Xc = X - mu                               # 1. trung tâm hoá
+U, s, Vt = np.linalg.svd(Xc, full_matrices=False)   # 2. SVD
+W = Vt[:2].T                              # 3. hai thành phần chính (64 x 2)
+Z = Xc @ W                                # 4. toạ độ mới (1797 x 2)
+ti_le = s**2 / np.sum(s**2)               # 5. tỉ lệ phương sai giải thích
+print(ti_le[:5])
+pca = PCA(n_components=2).fit(X)
+print(pca.explained_variance_ratio_)
+Z_sk = pca.transform(X)
+print(np.allclose(np.abs(Z), np.abs(Z_sk)))   # giống nhau, có thể khác dấu
+tl = np.cumsum(ti_le)
+print("so thanh phan cho 50/80/90/95%:",
+      [int(np.searchsorted(tl, p) + 1) for p in (0.5, 0.8, 0.9, 0.95)])
+\end{pycode}
+\begin{ketqua}
+(1797, 64)
+[0.1489 0.1362 0.1179 0.0841 0.0578]
+[0.1489 0.1362]
+True
+so thanh phan cho 50/80/90/95%: [5, 13, 21, 29]
+\end{ketqua}
+Năm dòng tự viết cho đúng kết quả của sklearn. Hình dưới (trái) vẽ 6 chữ số trên hai thành phần chính đầu: dù chỉ giữ $28{,}5\%$ phương sai, các chữ số 0, 3, 4, 6 đã tách thành những đám riêng --- PCA không hề biết nhãn. Hình phải: cần $k=21$ thành phần (trên 64) để giữ $90\%$ phương sai.
+
+\begin{center}
+\includegraphics[width=0.56\linewidth]{hinh/pca_digits.png}\hfill
+\includegraphics[width=0.42\linewidth]{hinh/phuong_sai_tich_luy.png}
+\end{center}
+
+\paragraph{Tái tạo.} Từ toạ độ $k$ chiều quay về ảnh: $\hat\bx=\boldsymbol\mu+\bz W_k^\top$. Ảnh chữ số 0 đầu tiên tái tạo với $k=2,5,10,20$ thành phần:
+\begin{center}
+\includegraphics[width=0.8\linewidth]{hinh/tai_tao_chu_so.png}
+\end{center}
+
+\begin{luuy}[title={Bẫy khi dùng PCA}]
+\begin{itemize}
+  \item \textbf{Quên trung tâm hoá}: SVD của $X$ (không trừ trung bình) cho hướng $\bv_1$ chỉ về \emph{trung bình dữ liệu}, không phải hướng trải rộng. \code{TruncatedSVD} của sklearn cố ý không trung tâm hoá (để giữ ma trận thưa) --- đó là LSA, không phải PCA.
+  \item \textbf{Đơn vị khác nhau}: đặc trưng đo bằng đồng (cỡ $10^9$) sẽ ``nuốt'' đặc trưng đo bằng mét. Chuẩn hoá (\code{StandardScaler}) trước PCA, trừ khi mọi đặc trưng cùng đơn vị (như điểm ảnh).
+  \item \textbf{Dấu tuỳ ý}: thành phần chính $\bv$ và $-\bv$ như nhau; đừng diễn giải dấu tuyệt đối, và cố định dấu nếu cần so sánh giữa các lần chạy.
+  \item \textbf{Phương sai lớn $\ne$ hữu ích cho dự đoán}: hướng tách lớp tốt có thể có phương sai nhỏ. PCA là không giám sát.
+  \item \textbf{Fit trên tập train}, rồi dùng cùng $\boldsymbol\mu$ và $W$ cho tập test (\code{pca.transform}); fit lại trên test là rò rỉ dữ liệu.
+\end{itemize}
+\end{luuy}
+
+\begin{ungdung}[title={PCA trong KHDL}]
+Trực quan hoá dữ liệu nhiều chiều; giảm chiều trước k-means/hồi quy (nhanh hơn, bớt nhiễu); khử đa cộng tuyến (hồi quy trên thành phần chính --- PCR); nén đặc trưng (eigenfaces); phát hiện bất thường (điểm có sai số tái tạo lớn); \code{whiten=True} làm đặc trưng không tương quan, phương sai 1.
+\end{ungdung}
+
+% =====================================================================
+\section{Hệ gợi ý: đoán điểm phim chưa xem}
+
+\begin{dongco}
+Một dịch vụ xem phim có ma trận đánh giá: hàng = người dùng, cột = phim, phần tử = số sao (1--5). Phần lớn ô \emph{trống} (người dùng chưa xem). Muốn gợi ý, ta cần \emph{đoán} các ô trống. Giả thuyết then chốt: sở thích do \emph{vài ``gu'' ẩn} quyết định (thích hành động, thích tình cảm, \dots), nên ma trận đánh giá ``thật'' gần \textbf{hạng thấp}. Đây chính là ý tưởng đoạt giải Netflix Prize (2009).
+\end{dongco}
+
+\paragraph{Dữ liệu nhỏ.} 6 người dùng, 5 phim (3 phim hành động: \emph{Fast \& Furious, John Wick, Avengers}; 2 phim tình cảm: \emph{Titanic, La La Land}). Mỗi người bị giấu một ô (số 0 = chưa xem); ta biết đáp án thật để chấm.
+
+\lstinputlisting{code/goi_y_svd.m}
+
+\begin{phuongphap}[title={Thuật toán (SVD cắt cụt lặp)}]
+\begin{enumerate}
+  \item Điền tạm ô trống bằng điểm trung bình của phim.
+  \item Lặp: tính xấp xỉ hạng $k$ (Eckart--Young) của ma trận đã điền; \emph{chỉ} thay các ô trống bằng giá trị của xấp xỉ, giữ nguyên ô đã biết.
+\end{enumerate}
+Mỗi vòng, ô trống được ``kéo'' về cấu trúc hạng $k$ của các ô đã biết.
+\end{phuongphap}
+
+\begin{lstlisting}
+% hàng: An, Bình, Chi, Dũng, Em, Phương
+% cột : Fast&Furious, John Wick, Avengers, Titanic, La La Land
+R_that = [5 5 4 1 1;
+          4 5 5 2 1;
+          1 1 2 5 5;
+          2 1 1 4 5;
+          4 4 4 4 4;
+          5 4 5 2 2];
+co_diem = true(6, 5);
+co_diem(1,3) = false; co_diem(2,4) = false; co_diem(3,1) = false;
+co_diem(4,4) = false; co_diem(5,5) = false; co_diem(6,2) = false;
+R = R_that;  R(~co_diem) = 0;      % 0 = chưa xem
+R
+[R_hat, ls] = goi_y_svd(R, co_diem, 2, 100);
+du_doan = R_hat(~co_diem)';
+that    = R_that(~co_diem)';
+disp([du_doan; that])
+tb_cot = zeros(1, 5);
+for j = 1:5, tb_cot(j) = mean(R(co_diem(:,j), j)); end
+[ii, jj] = find(~co_diem);
+co_so = tb_cot(jj);
+printf("RMSE SVD hang 2: %.3f   RMSE trung binh phim: %.3f\n", ...
+       sqrt(mean((du_doan - that).^2)), sqrt(mean((co_so - that).^2)));
+printf("thay doi vong 1, 10, 100: %.2e %.2e %.2e\n", ls(1), ls(10), ls(100));
+[U, S, V] = svd(R_hat, 'econ');
+diag(S)'
+V(:, 1:2)
+\end{lstlisting}
+\begin{ketqua}
+R =
+   5   5   0   1   1
+   4   5   5   0   1
+   0   1   2   5   5
+   2   1   1   0   5
+   4   4   4   4   0
+   5   0   5   2   2
+
+   2.3143   5.0805   5.2310   0.9017   5.0400   3.9419
+   1.0000   4.0000   4.0000   2.0000   4.0000   4.0000
+RMSE SVD hang 2: 1.057   RMSE trung binh phim: 1.497
+thay doi vong 1, 10, 100: 2.91e+00 4.35e-02 8.50e-12
+ans =
+   1.8846e+01   8.4495e+00   1.4282e-15   5.5234e-16   3.4578e-16
+
+ans =
+  -0.5001  -0.1772
+  -0.4847  -0.3765
+  -0.5057  -0.3205
+  -0.3600   0.6057
+  -0.3600   0.5977
+\end{ketqua}
+
+\paragraph{Đọc kết quả.} Thứ tự các ô trống (Octave duyệt theo cột): Chi--F\&F, Phương--John Wick, An--Avengers, Bình--Titanic, Dũng--Titanic, Em--La La Land.
+\begin{itemize}
+  \item \textbf{Đoán đúng ``thích hay không''} ở cả 6 ô: Chi (fan tình cảm) chấm F\&F thấp ($2{,}3$; thật $1$); An, Phương (fan hành động) chấm Avengers, John Wick cao; Bình chấm Titanic thấp ($0{,}9$; thật $2$); Dũng chấm Titanic cao; Em (thích tất cả) $3{,}94$ (thật $4$).
+  \item RMSE $1{,}06$ so với $1{,}50$ nếu chỉ đoán bằng điểm trung bình phim. Nhưng dự đoán hơi ``quá tay'' (5,2 sao; 0,9 sao): với dữ liệu quá ít, mô hình hạng 2 khớp quá sát các ô đã biết.
+  \item Thuật toán hội tụ: mức thay đổi giảm từ $2{,}9$ xuống $10^{-11}$ sau 100 vòng; $\sigma_3,\sigma_4,\dots\approx10^{-15}$: \code{R\_hat} đúng là hạng 2.
+  \item Hai cột của $V$ là hai ``gu'': cột 1 có mọi phần tử cùng dấu --- ``thích phim nói chung''; cột 2 âm với 3 phim hành động, dương với 2 phim tình cảm --- trục ``hành động $\leftrightarrow$ tình cảm''. Không ai đặt tên các gu này; SVD tự tìm ra từ dữ liệu.
+\end{itemize}
+
+\begin{luuy}[title={Từ ví dụ đồ chơi đến hệ gợi ý thật}]
+\begin{itemize}
+  \item Ma trận thật có hàng triệu người dùng, $>99\%$ ô trống: không điền rồi SVD dày đặc được. Người ta tìm trực tiếp $R\approx PQ^\top$ ($P$: người dùng $\times k$, $Q$: phim $\times k$) bằng cách cực tiểu sai số \emph{chỉ trên ô đã biết} cộng phạt $\lambda(\|P\|_F^2+\|Q\|_F^2)$, giải bằng bình phương tối thiểu luân phiên (ALS --- mỗi bước là một bài Ridge, bài 06) hoặc SGD.
+  \item Bản ``mềm'' của thuật toán trên (soft-impute) thay vì cắt cứng ở hạng $k$ thì trừ mỗi $\sigma_i$ một lượng $\lambda$: giảm hiện tượng ``quá tay'' (bài tập C5).
+  \item Luôn trừ trung bình (của phim, của người dùng) trước: mỗi người có ``thang điểm'' riêng.
+\end{itemize}
+\end{luuy}
+
+% =====================================================================
+\section{Lọc nhiễu: SVD cắt cụt như một cách chỉnh hoá}
+
+\begin{dongco}
+Công thức nghiệm $\bx^+=\sum_i\frac{\bu_i^\top\bb}{\sigma_i}\bv_i$ có một quả bom: chia cho $\sigma_i$. Nếu $\bb$ có nhiễu $\boldsymbol\eta$ thì thành phần nhiễu $\frac{\bu_i^\top\boldsymbol\eta}{\sigma_i}$ được \emph{phóng đại} $1/\sigma_i$ lần --- với $\sigma_i=10^{-16}$, nhiễu $10^{-6}$ thành $10^{10}$. Đó là cơ chế bên trong quy tắc ``mất $\log_{10}\kappa$ chữ số'' của bài 03. Cách chữa đơn giản nhất: \textbf{bỏ các số hạng có $\sigma_i$ nhỏ} (SVD cắt cụt, TSVD).
+\end{dongco}
+
+\begin{vidu}[title={Ma trận Hilbert $12\times12$ với dữ liệu nhiễu $10^{-6}$}]
+\begin{lstlisting}
+n = 12;
+H = hilb(n);
+x_that = ones(n, 1);
+randn("seed", 5);
+b = H * x_that + 1e-6 * randn(n, 1);       % dữ liệu có nhiễu nhỏ
+s = svd(H);
+printf("sigma_1 = %.2e, sigma_12 = %.2e, cond = %.2e\n", s(1), s(end), s(1)/s(end));
+warning('off', 'all');   % tắt cảnh báo "singular to machine precision"
+x_bs = H \ b;
+printf("H\\b      : sai so %.2e\n", norm(x_bs - x_that));
+for k = [4 6 8 10 12]
+  x_k = tsvd_solve(H, b, k);
+  printf("TSVD k=%2d: sai so %.2e\n", k, norm(x_k - x_that));
+end
+printf("%.2e ", s([1 4 5 6 8 10 12])); printf("\n")
+\end{lstlisting}
+\begin{ketqua}
+sigma_1 = 1.80e+00, sigma_12 = 1.01e-16, cond = 1.78e+16
+H\b      : sai so 4.51e+09
+TSVD k= 4: sai so 5.22e-02
+TSVD k= 6: sai so 1.12e-01
+TSVD k= 8: sai so 9.79e+01
+TSVD k=10: sai so 1.34e+05
+TSVD k=12: sai so 5.06e+09
+1.80e+00 3.72e-03 2.33e-04 1.12e-05 1.12e-08 3.11e-12 1.01e-16
+\end{ketqua}
+\code{H\textbackslash b} cho nghiệm sai tới $4{,}5\cdot10^9$ (nghiệm đúng là toàn số 1). Giữ $k=4$ lớp ($\sigma_4\approx3{,}7\cdot10^{-3}\gg$ nhiễu $10^{-6}$): sai số chỉ $0{,}05$. Từ $k=8$ trở đi ($\sigma_8\approx10^{-8}$, nhỏ hơn mức nhiễu) sai số bùng nổ. \textbf{Quy tắc}: chỉ giữ $\sigma_i$ lớn hơn hẳn mức nhiễu của dữ liệu.
+\end{vidu}
+
+\begin{ynghia}[title={TSVD, Ridge và ``bộ lọc''}]
+Cả hai đều viết được dạng $\bx=\sum_i f_i\frac{\bu_i^\top\bb}{\sigma_i}\bv_i$ với \emph{hệ số lọc} $f_i$:
+\begin{itemize}
+  \item TSVD: $f_i=1$ nếu $i\le k$, $f_i=0$ nếu $i>k$ (cắt cứng).
+  \item Ridge, $\min\|A\bx-\bb\|^2+\alpha\|\bx\|^2$: $f_i=\dfrac{\sigma_i^2}{\sigma_i^2+\alpha}$ (cắt mềm: $\approx1$ khi $\sigma_i^2\gg\alpha$, $\approx0$ khi $\sigma_i^2\ll\alpha$). Bạn có thể kiểm tra bằng cách thay SVD vào $(A^\top A+\alpha I)\bx=A^\top\bb$.
+\end{itemize}
+Vậy Ridge (bài 03, 05, 06) và PCA-hồi quy là hai họ hàng gần: cả hai ``tắt'' các hướng có $\sigma_i$ nhỏ --- các hướng mà dữ liệu gần như không có thông tin, chỉ có nhiễu. Đây cũng là ý tưởng của lọc nhiễu ma trận: tín hiệu hạng thấp + nhiễu $\Rightarrow$ cắt SVD giữ phần tín hiệu (bài tập C4).
+\end{ynghia}
+
+% =====================================================================
+\section*{Tổng kết}
+\addcontentsline{toc}{section}{Tổng kết}
+\begin{tongket}
+\begin{itemize}
+  \item Mọi $A\in\R^{m\times n}$: $A=U\Sigma V^\top=\sum\sigma_i\bu_i\bv_i^\top$; hình học: xoay ($V^\top$) $\to$ co giãn ($\Sigma$) $\to$ xoay ($U$); đường tròn đơn vị $\to$ ellipse bán trục $\sigma_i$.
+  \item $\bv_i$, $\sigma_i^2$ là cặp riêng của $A^\top A$ --- dùng để tính tay và chứng minh, \emph{không} để tính trên máy (bình phương số điều kiện; Läuchli).
+  \item SVD đọc ra: hạng (số $\sigma_i>$ ngưỡng), ảnh ($\bu_{1..r}$), hạch ($\bv_{r+1..n}$), $\|A\|_2=\sigma_1$, $\|A\|_F=\sqrt{\sum\sigma_i^2}$, $\kappa_2=\sigma_1/\sigma_n$, giả nghịch đảo $A^+=V\Sigma^+U^\top$ và nghiệm bình phương tối thiểu chuẩn nhỏ nhất.
+  \item Eckart--Young: $A_k$ (giữ $k$ lớp đầu) là ma trận hạng $k$ gần $A$ nhất; sai số $\sigma_{k+1}$ (chuẩn 2), $\sqrt{\sum_{i>k}\sigma_i^2}$ (Frobenius). Nén ảnh, lưu $k(m+n+1)$ số.
+  \item PCA = trung tâm hoá + SVD: thành phần chính $=\bv_i$, điểm số $=U\Sigma$, phương sai $=\sigma_i^2/(m-1)$. Tự viết 5 dòng = sklearn.
+  \item Hệ gợi ý: ma trận đánh giá gần hạng thấp; điền ô trống bằng SVD cắt cụt lặp; các $\bv_i$ là ``gu'' ẩn.
+  \item Bỏ $\sigma_i$ nhỏ (TSVD) chặn khuếch đại nhiễu; Ridge là phiên bản ``mềm''.
+\end{itemize}
+\end{tongket}
+
+\begin{tukiemtra}
+\begin{enumerate}
+  \item Giải thích cho bạn cùng lớp \emph{bằng lời và một hình vẽ}: ``mọi ma trận là xoay, co giãn, xoay'' nghĩa là gì; giá trị kỳ dị là gì trên hình.
+  \item Khác nhau giữa trị riêng và giá trị kỳ dị? Với ma trận đối xứng xác định dương thì sao? Với ma trận đối xứng có trị riêng âm thì sao?
+  \item Vì sao không nên tính SVD bằng \code{eig(A'*A)}? Nêu ví dụ cụ thể.
+  \item Từ SVD, làm sao đọc ra hạng, cơ sở của ảnh và của hạch? Vì sao hạng trên máy tính cần một ngưỡng?
+  \item Chứng minh $\|A\|_2=\sigma_1$. Suy ra $\kappa_2(A)$ theo giá trị kỳ dị.
+  \item Khi các cột của $X$ phụ thuộc tuyến tính, bài toán bình phương tối thiểu có bao nhiêu nghiệm? \code{pinv} chọn nghiệm nào và vì sao đó là lựa chọn hợp lý?
+  \item Phát biểu định lý Eckart--Young. Ảnh $1000\times1000$ xấp xỉ hạng 50 tốn bao nhiêu phần trăm bộ nhớ?
+  \item Viết 5 bước PCA bằng SVD. Vì sao bắt buộc trung tâm hoá? Khi nào cần chuẩn hoá thêm?
+  \item Quan hệ giữa SVD của $X_c$ và phân rã phổ của ma trận hiệp phương sai?
+  \item Vì sao giả thuyết ``hạng thấp'' hợp lý cho ma trận đánh giá phim? Các cột của $V$ nghĩa là gì?
+  \item Vì sao giá trị kỳ dị nhỏ khuếch đại nhiễu? TSVD và Ridge giống, khác nhau thế nào?
+  \item NumPy \code{np.linalg.svd} trả về những gì, khác Octave \code{svd} ở điểm nào?
+\end{enumerate}
+\end{tukiemtra}
+
+\section*{Bảng thuật ngữ Việt -- Anh}
+\addcontentsline{toc}{section}{Bảng thuật ngữ Việt -- Anh}
+\begin{center}
+{\small
+\begin{longtable}{@{}p{0.42\linewidth}p{0.5\linewidth}@{}}
+\toprule
+\textbf{Tiếng Việt} & \textbf{Tiếng Anh} \\
+\midrule
+\endhead
+phân rã giá trị kỳ dị & singular value decomposition (SVD) \\
+giá trị kỳ dị; vector kỳ dị trái/phải & singular value; left/right singular vector \\
+SVD rút gọn / đầy đủ & thin (economy) / full SVD \\
+ma trận hạng 1, tích ngoài & rank-one matrix, outer product \\
+hạng số & numerical rank \\
+giả nghịch đảo (Moore--Penrose) & (Moore--Penrose) pseudoinverse \\
+nghiệm chuẩn nhỏ nhất & minimum-norm solution \\
+thiếu hạng & rank-deficient \\
+xấp xỉ hạng thấp & low-rank approximation \\
+định lý Eckart--Young & Eckart--Young(--Mirsky) theorem \\
+năng lượng giữ lại & retained energy \\
+phân tích thành phần chính & principal component analysis (PCA) \\
+trung tâm hoá & centering \\
+thành phần chính, điểm số & principal component, score \\
+tỉ lệ phương sai giải thích & explained variance ratio \\
+hệ gợi ý, lọc cộng tác & recommender system, collaborative filtering \\
+nhân tố ẩn & latent factor \\
+SVD cắt cụt & truncated SVD (TSVD) \\
+chỉnh hoá, hệ số lọc & regularization, filter factor \\
+dạng hai đường chéo & bidiagonal form \\
+\bottomrule
+\end{longtable}}
+\end{center}
+
+\begin{doichieu}[title={Đọc thêm từ sách}]
+\begin{itemize}
+  \item \textbf{SVD, tồn tại và tính chất}: \sach{GVL Thm 2.4.1}{100}; hệ quả về chuẩn, hạng, ảnh, hạch \sach{GVL Cor 2.4.3--2.4.6}{101--102}; \sach{HJ Thm 2.6.3}{169}; \sach{HJ 7.3}{467}.
+  \item \textbf{Eckart--Young}: \sach{GVL Thm 2.4.8}{103}; \sach{HJ 7.4.2}{480}.
+  \item \textbf{Bình phương tối thiểu thiếu hạng, giả nghịch đảo}: \sach{GVL 5.5.1}{312}, \sach{GVL Thm 5.5.1}{313}, \sach{GVL 5.5}{314}; Moore--Penrose \sach{HJ 7.3}{472}.
+  \item \textbf{Thuật toán tính SVD (Golub--Kahan--Reinsch)}: \sach{GVL 8.6.3}{512}.
+  \item \sachmuc{Wendland ch.3} (bình phương tối thiểu), \sachmuc{Wendland ch.5} (trị riêng, SVD).
+\end{itemize}
+\end{doichieu}
+
+\end{document}

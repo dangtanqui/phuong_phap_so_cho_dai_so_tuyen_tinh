@@ -1,0 +1,371 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 8 (BÀI TẬP)}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 8. SVD, PCA và xấp xỉ hạng thấp --- Bài tập}
+\def\coversubtitle{Hiểu khái niệm, tính tay SVD/PCA, Octave/Python với nén ảnh, PCA trên dữ liệu thật, lọc nhiễu, hệ gợi ý; có gợi ý và lời giải đầy đủ}
+\input{../_template/preamble.tex}
+\providecommand{\bv}{\mathbf{v}}
+\providecommand{\bz}{\mathbf{z}}
+\providecommand{\bw}{\mathbf{w}}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+\section*{Hướng dẫn}
+\addcontentsline{toc}{section}{Hướng dẫn}
+\begin{itemize}
+  \item Phần A: hiểu khái niệm. Phần B: tính tay. Phần C: Octave/Python với dữ liệu. Độ khó tăng dần.
+  \item Hàm \code{xap\_xi\_hang\_k.m}, \code{pca\_svd.m}, \code{goi\_y\_svd.m}, \code{goi\_y\_svd\_mem.m}, \code{tsvd\_solve.m} và dữ liệu \code{anh\_xam.png}, \code{digits.csv} nằm trong thư mục \code{code/}. Chạy Octave trong thư mục bài và gõ \code{addpath('code')} trước.
+  \item Tự làm trước; \textsf{Gợi ý} chỉ đọc khi bí. Lời giải ở mục cuối; mọi con số đã kiểm tra bằng máy.
+\end{itemize}
+
+% =====================================================================
+\section{Phần A --- Hiểu khái niệm}
+
+\begin{baitap}[title={Bài A1 (đúng hay sai? giải thích)}]
+\begin{enumerate}[label=(\alph*)]
+  \item Giá trị kỳ dị của mọi ma trận đều là số thực không âm.
+  \item Với mọi ma trận vuông $A$, các giá trị kỳ dị bằng trị tuyệt đối các trị riêng.
+  \item $A$ và $A^\top$ có cùng các giá trị kỳ dị.
+  \item Mọi giá trị kỳ dị của một ma trận trực giao đều bằng 1.
+  \item Nếu dùng SVD thì PCA không cần trung tâm hoá dữ liệu.
+\end{enumerate}
+\end{baitap}
+
+\begin{baitap}[title={Bài A2 (đọc SVD từ hình học)}]
+Không tính toán, cho biết các giá trị kỳ dị và mô tả ảnh của đường tròn đơn vị qua: (a) $\diag(3,-2)$; (b) phép quay góc $\theta$; (c) phép chiếu vuông góc lên đường thẳng $x_2=x_1$; (d) ma trận hạng 1 $A=\mathbf a\mathbf b^\top$ với $\mathbf a,\mathbf b\in\R^2$ khác $\bzero$.
+\end{baitap}
+
+\begin{baitap}[title={Bài A3 (PCA bằng lời)}]
+1000 điểm dữ liệu trong $\R^3$ nằm \emph{đúng} trên một mặt phẳng \emph{không} đi qua gốc toạ độ.
+(a) Sau khi trung tâm hoá, ma trận dữ liệu $1000\times3$ có mấy giá trị kỳ dị khác 0? Tỉ lệ phương sai của thành phần thứ ba bằng bao nhiêu?
+(b) Nếu quên trung tâm hoá thì sao?
+(c) Nếu ta đổi đơn vị một trục từ mét sang milimét thì thành phần chính có đổi không?
+\end{baitap}
+
+\begin{baitap}[title={Bài A4 (công thức qua SVD)}]
+Dùng $A=U\Sigma V^\top$, chứng minh: (a) $\|A\|_F^2=\sum_i\sigma_i^2$; (b) nếu $A$ vuông khả nghịch thì $A^+=A^{-1}$; (c) $AA^+$ là ma trận chiếu vuông góc lên $\Range(A)$.
+\end{baitap}
+\begin{goiy}
+(a) $\|A\|_F^2=\operatorname{tr}(A^\top A)$ và vết không đổi qua phép đồng dạng trực giao. (c) $AA^+=U_r U_r^\top$ với $U_r=[\bu_1\cdots\bu_r]$.
+\end{goiy}
+
+% =====================================================================
+\section{Phần B --- Tính tay}
+
+\begin{baitap}[title={Bài B1 (ma trận hạng 1)}]
+$A=\begin{bmatrix}2&2\\1&1\end{bmatrix}$. (a) Viết $A=\mathbf a\mathbf b^\top$ và suy ra SVD (dạng tổng hạng 1) mà không cần tính $A^\top A$. (b) Tính $A^+$. (c) Cơ sở của ảnh và hạch.
+\end{baitap}
+
+\begin{baitap}[title={Bài B2 (nghiệm chuẩn nhỏ nhất)}]
+Với $A$ ở B1: (a) Giải $A\bx=(4,2)^\top$: tập nghiệm là gì, nghiệm chuẩn nhỏ nhất là gì? Kiểm tra bằng $A^+\bb$. (b) Với $\bb=(1,3)^\top$ hệ vô nghiệm; tìm nghiệm bình phương tối thiểu chuẩn nhỏ nhất và kiểm tra phần dư vuông góc với ảnh của $A$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B3 (SVD của ma trận $3\times2$)}]
+$A=\begin{bmatrix}1&1\\0&1\\1&0\end{bmatrix}$. (a) Tìm SVD rút gọn. (b) Suy ra $\|A\|_2$, $\|A\|_F$, $\kappa_2(A)$; kiểm tra $\|A\|_F$ bằng tổng bình phương phần tử.
+\end{baitap}
+
+\begin{baitap}[title={Bài B4 (Eckart--Young bằng tay)}]
+Với $A=\begin{bmatrix}3&0\\4&5\end{bmatrix}$ (lý thuyết mục 2): (a) viết xấp xỉ hạng 1 tốt nhất $A_1$; (b) tính $\|A-A_1\|_2$ và $\|A-A_1\|_F$; (c) so với ma trận hạng 1 ``ngây thơ'' $B=\begin{bmatrix}0&0\\4&5\end{bmatrix}$ (xoá hàng nhỏ hơn).
+\end{baitap}
+
+\begin{baitap}[title={Bài B5 (PCA bằng tay: điểm Toán--Lý)}]
+Bốn học sinh có điểm (Toán, Lý): $(13,21)$, $(7,19)$, $(11,23)$, $(9,17)$ (thang điểm tuỳ ý). (a) Trung tâm hoá. (b) Tìm hai thành phần chính và tỉ lệ phương sai. (c) Tính toạ độ của 4 học sinh trên thành phần chính thứ nhất và diễn giải. (d) Tái tạo dữ liệu chỉ từ thành phần thứ nhất.
+\end{baitap}
+
+\begin{baitap}[title={Bài B6 (gợi ý với ma trận hạng 1)}]
+(a) Ma trận đánh giá $\begin{bmatrix}4&2\\2&?\end{bmatrix}$ được giả thiết có hạng 1. Điền dấu hỏi. (b) Tương tự với $\begin{bmatrix}4&2&?\\2&1&3\\?&3&9\end{bmatrix}$. (c) Vì sao giả thiết ``hạng 1'' quá đơn giản cho người dùng thật? Hạng 2 cho thêm điều gì?
+\end{baitap}
+
+\begin{baitap}[title={Bài B7 (TSVD và Ridge như bộ lọc)}]
+$A=\diag(1,\,10^{-6})$, nghiệm đúng $\bx=(1,1)^\top$, nhưng vế phải đo được $\bb=(1,\ 10^{-6}+10^{-4})^\top$ (nhiễu $10^{-4}$ ở thành phần 2). (a) Tính $A^{-1}\bb$. (b) Tính nghiệm TSVD với $k=1$. (c) Tính hệ số lọc Ridge $f_i=\sigma_i^2/(\sigma_i^2+\alpha)$ với $\alpha=10^{-10}$ và nghiệm Ridge. Nhận xét.
+\end{baitap}
+
+% =====================================================================
+\section{Phần C --- Octave/Python với dữ liệu}
+
+\begin{baitap}[title={Bài C1 (SVD trả lời mọi thứ: \code{magic(4)})}]
+Với $A=$\,\code{magic(4)}: tính các giá trị kỳ dị, hạng, một cơ sở của hạch, $\|A\|_2$, $\|A\|_F$ (so với \code{norm}) và \code{cond(A)}. Giải thích vì sao \code{cond} cho số khổng lồ.
+\end{baitap}
+
+\begin{baitap}[title={Bài C2 (bao nhiêu lớp là đủ cho bức ảnh?)}]
+Với \code{code/anh\_xam.png}: tìm $k$ nhỏ nhất để giữ $95\%$, $99\%$, $99{,}9\%$ năng lượng, và $k$ nhỏ nhất để sai số tương đối Frobenius $\le5\%$. So với dung lượng gốc. Vì sao ``$95\%$ năng lượng'' lại là tiêu chí tồi cho ảnh?
+\end{baitap}
+
+\begin{baitap}[title={Bài C3 (PCA trên \code{load\_wine}: có chuẩn hoá hay không)}]
+Bộ \code{load\_wine} (178 mẫu rượu, 13 đặc trưng hoá học). (a) In độ lệch chuẩn từng cột. (b) Chạy PCA 2 thành phần trên dữ liệu gốc: tỉ lệ phương sai và đặc trưng chi phối PC1. (c) Làm lại sau \code{StandardScaler}. Kết luận?
+\end{baitap}
+
+\begin{baitap}[title={Bài C4 (lọc nhiễu ma trận)}]
+Tạo tín hiệu hạng 3: $L=$\,\code{randn(100,3)*randn(3,80)} và dữ liệu $Y=L+0{,}5\,N$ với $N$ nhiễu Gauss (\code{randn("seed",7)}). In 6 giá trị kỳ dị lớn nhất của $Y$; với $k=1,2,3,5,10,80$ tính sai số $\|Y_k-L\|_F/\|L\|_F$. Chọn $k$ thế nào khi không biết $L$?
+\end{baitap}
+
+\begin{baitap}[title={Bài C5 (hệ gợi ý ``mềm'')}]
+Dùng ma trận đánh giá của lý thuyết mục 7. Hàm \code{goi\_y\_svd\_mem} trừ mỗi giá trị kỳ dị một lượng $\lambda$ trước khi dựng lại. Với $\lambda=0,1,2,3,4$ (hạng 2, 200 vòng), in dự đoán và RMSE. $\lambda$ nào tốt nhất? Vì sao $\lambda$ lớn lại tệ?
+\end{baitap}
+
+\begin{baitap}[title={Bài C6 (PCA trước khi phân loại)}]
+Trên \code{load\_digits}, dựng pipeline \code{StandardScaler} $\to$ \code{PCA(k)} $\to$ \code{LogisticRegression}, đo độ chính xác kiểm chứng chéo 5 phần với $k=2,5,10,20,40,64$. Từ $k$ nào thì thêm thành phần gần như không giúp gì? So với đường phương sai tích luỹ của lý thuyết.
+\end{baitap}
+
+% =====================================================================
+\section{Lời giải}
+
+\subsection*{Phần A}
+\begin{loigiai}[title={A1}]
+(a) \textbf{Đúng.} $\sigma_i=\sqrt{\lambda_i(A^\top A)}$ và $A^\top A$ nửa xác định dương nên $\lambda_i\ge0$.
+
+(b) \textbf{Sai.} Đúng cho ma trận đối xứng ($A=Q\Lambda Q^\top=Q|\Lambda|(\operatorname{sign}\Lambda\, Q^\top)$). Phản ví dụ: $S=\begin{bmatrix}1&1\\0&1\end{bmatrix}$ có trị riêng $1,1$ nhưng $\|S\|_2=\sigma_1=\frac{1+\sqrt5}2\approx1{,}618$.
+
+(c) \textbf{Đúng.} $A^\top=V\Sigma^\top U^\top$ cũng là một SVD.
+
+(d) \textbf{Đúng.} $Q=Q\cdot I\cdot I$ là một SVD; hình học: $Q$ đưa đường tròn thành chính nó.
+
+(e) \textbf{Sai.} SVD của $X$ chưa trung tâm hoá tìm hướng làm $\|X\bw\|$ lớn nhất tính từ \emph{gốc toạ độ}, nên $\bv_1$ chỉ về phía trung bình dữ liệu (xem A3(b)). PCA = SVD của $X-\boldsymbol\mu$.
+\end{loigiai}
+
+\begin{loigiai}[title={A2}]
+(a) $\diag(3,-2)=\underbrace{\diag(1,-1)}_{U}\diag(3,2)I$: $\sigma=3,2$; ảnh là ellipse trục ngang bán kính 3, trục dọc 2 (dấu trừ chỉ lật, không đổi hình). (b) Phép quay trực giao: $\sigma=1,1$, đường tròn thành chính nó. (c) Phép chiếu: $\sigma=1,0$; đường tròn bị ép thành \emph{đoạn thẳng} từ $-\frac{(1,1)}{\sqrt2}$ tới $\frac{(1,1)}{\sqrt2}$ (ellipse dẹt hẳn). (d) $A\bx=\mathbf a(\mathbf b^\top\bx)$ luôn cùng phương $\mathbf a$; $\sigma_1=\|\mathbf a\|\|\mathbf b\|$ (đạt tại $\bx=\mathbf b/\|\mathbf b\|$), $\sigma_2=0$; ảnh là đoạn thẳng dọc $\mathbf a$ dài $2\|\mathbf a\|\|\mathbf b\|$.
+\end{loigiai}
+
+\begin{loigiai}[title={A3}]
+(a) Sau trung tâm hoá, các điểm nằm trên một mặt phẳng \emph{đi qua gốc} (mặt phẳng 2 chiều), nên ma trận có hạng 2: hai giá trị kỳ dị khác 0, $\sigma_3=0$ (trên máy: cỡ $10^{-13}$). Tỉ lệ phương sai của thành phần thứ ba là $0$; hai thành phần đầu giữ $100\%$.
+(b) Không trung tâm hoá: mặt phẳng không qua gốc nên các điểm trải trên một không gian con \emph{3 chiều} tính từ gốc; $\sigma_3\ne0$ và $\bv_1$ chỉ về hướng ``vị trí trung bình'' --- ta mất thông tin ``dữ liệu thực chất 2 chiều''.
+(c) Có. Trục đổi sang milimét có phương sai lớn gấp $10^6$, nên PC1 gần như trùng trục đó. Đây là lý do cần chuẩn hoá khi các đặc trưng khác đơn vị (bài C3).
+\end{loigiai}
+
+\begin{loigiai}[title={A4}]
+(a) $\|A\|_F^2=\sum_{ij}a_{ij}^2=\operatorname{tr}(A^\top A)=\operatorname{tr}(V\Sigma^\top\Sigma V^\top)=\operatorname{tr}(\Sigma^\top\Sigma V^\top V)=\sum\sigma_i^2$ (dùng $\operatorname{tr}(XY)=\operatorname{tr}(YX)$).
+
+(b) $A$ vuông khả nghịch $\Rightarrow$ mọi $\sigma_i>0$, $\Sigma^+=\Sigma^{-1}$. $A^+A=V\Sigma^{-1}U^\top U\Sigma V^\top=VV^\top=I$, nên $A^+=A^{-1}$.
+
+(c) $AA^+=U\Sigma V^\top V\Sigma^+U^\top=U(\Sigma\Sigma^+)U^\top$, mà $\Sigma\Sigma^+=\diag(1,\dots,1,0,\dots,0)$ ($r$ số 1). Vậy $AA^+=U_rU_r^\top=\sum_{i\le r}\bu_i\bu_i^\top$: chiếu vuông góc lên $\Span\{\bu_1,\dots,\bu_r\}=\Range(A)$ (bài 06). Hệ quả: $A\bx^+=AA^+\bb$ là hình chiếu của $\bb$ lên ảnh --- đúng tinh thần bình phương tối thiểu.
+\end{loigiai}
+
+\subsection*{Phần B}
+\begin{loigiai}[title={B1}]
+(a) $A=\begin{bmatrix}2\\1\end{bmatrix}\begin{bmatrix}1&1\end{bmatrix}$. Chuẩn hoá: $\mathbf a=\sqrt5\,\bu_1$ với $\bu_1=\frac{(2,1)}{\sqrt5}$, $\mathbf b=\sqrt2\,\bv_1$ với $\bv_1=\frac{(1,1)}{\sqrt2}$. Vậy $A=\sqrt{10}\,\bu_1\bv_1^\top$: $\sigma_1=\sqrt{10}\approx3{,}1623$, $\sigma_2=0$ (khớp \code{svd([2 2; 1 1])}).
+
+(b) $A^+=\frac1{\sigma_1}\bv_1\bu_1^\top=\frac{1}{\sqrt{10}}\cdot\frac{1}{\sqrt{10}}\begin{bmatrix}1\\1\end{bmatrix}\begin{bmatrix}2&1\end{bmatrix}=\frac1{10}\begin{bmatrix}2&1\\2&1\end{bmatrix}=\begin{bmatrix}0{,}2&0{,}1\\0{,}2&0{,}1\end{bmatrix}$ (khớp \code{pinv}).
+
+(c) Ảnh: $\Span\{(2,1)\}$. Hạch: $\Span\{\bv_2\}=\Span\{(1,-1)\}$ (kiểm tra $A(1,-1)^\top=\bzero$).
+\end{loigiai}
+
+\begin{loigiai}[title={B2}]
+(a) Hai phương trình đều là $x_1+x_2=2$ (phương trình 1 gấp đôi phương trình 2). Tập nghiệm: đường thẳng $x_1+x_2=2$. Điểm gần gốc nhất trên đường thẳng đó là chân đường vuông góc: $(1,1)$, chuẩn $\sqrt2$. Kiểm tra $A^+\bb=\frac1{10}(2\cdot4+2,\ 2\cdot4+2)=(1,1)$. Nhận xét: $(1,1)\in\Span\{\bv_1\}$, vuông góc với hạch --- nghiệm chuẩn nhỏ nhất không có thành phần trong hạch.
+
+(b) $A^+\bb=\frac1{10}(2+3,\ 2+3)=(0{,}5;\,0{,}5)$. $A\bx^+=(2,1)$; phần dư $\bb-A\bx^+=(-1,2)$; $(-1,2)\cdot(2,1)=0$: vuông góc với ảnh. $(2,1)$ chính là hình chiếu của $(1,3)$ lên đường $\Span\{(2,1)\}$: $\frac{(1,3)\cdot(2,1)}{5}(2,1)=(2,1)$. Đúng.
+\end{loigiai}
+
+\begin{loigiai}[title={B3}]
+(a) $A^\top A=\begin{bmatrix}2&1\\1&2\end{bmatrix}$, trị riêng $3,1$ (bài 07), $\bv_1=\frac{(1,1)}{\sqrt2}$, $\bv_2=\frac{(1,-1)}{\sqrt2}$. $\sigma_1=\sqrt3$, $\sigma_2=1$.
+$\bu_1=\frac{A\bv_1}{\sqrt3}=\frac{(2,1,1)}{\sqrt2\sqrt3}=\frac{(2,1,1)}{\sqrt6}$, $\bu_2=\frac{A\bv_2}{1}=\frac{(0,-1,1)}{\sqrt2}$.
+\[
+A=\begin{bmatrix}2/\sqrt6&0\\1/\sqrt6&-1/\sqrt2\\1/\sqrt6&1/\sqrt2\end{bmatrix}\begin{bmatrix}\sqrt3&0\\0&1\end{bmatrix}\frac1{\sqrt2}\begin{bmatrix}1&1\\1&-1\end{bmatrix}.
+\]
+Octave cho $\sigma=1{,}7321;\ 1$ và $\bu_1=-(0{,}8165;\,0{,}4082;\,0{,}4082)$, $\bu_2=(0;\,-0{,}7071;\,0{,}7071)$ --- khớp (đổi dấu $\bu_1,\bv_1$). Cột thứ ba của $U$ đầy đủ $\propto(-1,1,1)$ vuông góc với ảnh.
+
+(b) $\|A\|_2=\sqrt3$, $\|A\|_F=\sqrt{3+1}=2$, $\kappa_2=\sqrt3/1\approx1{,}732$. Tổng bình phương phần tử: $1+1+0+1+1+0=4=2^2$. Đúng.
+\end{loigiai}
+
+\begin{loigiai}[title={B4}]
+(a) Từ lý thuyết: $A_1=\sigma_1\bu_1\bv_1^\top=\begin{bmatrix}1{,}5&1{,}5\\4{,}5&4{,}5\end{bmatrix}$.
+
+(b) $A-A_1=\sigma_2\bu_2\bv_2^\top=\begin{bmatrix}1{,}5&-1{,}5\\-0{,}5&0{,}5\end{bmatrix}$, hạng 1 nên $\|\cdot\|_2=\|\cdot\|_F=\sigma_2=\sqrt5\approx2{,}236$ (kiểm tra Frobenius: $\sqrt{2{,}25\cdot2+0{,}25\cdot2}=\sqrt5$).
+
+(c) $A-B=\begin{bmatrix}3&0\\0&0\end{bmatrix}$: sai số $3>2{,}236$. Xoá hàng ``nhỏ'' không tối ưu; Eckart--Young bảo đảm không ma trận hạng 1 nào thắng $A_1$.
+\end{loigiai}
+
+\begin{loigiai}[title={B5}]
+(a) Trung bình $(10,20)$. $X_c=\begin{bmatrix}3&1\\-3&-1\\1&3\\-1&-3\end{bmatrix}$.
+
+(b) $X_c^\top X_c=\begin{bmatrix}9+9+1+1&3+3+3+3\\12&1+1+9+9\end{bmatrix}=\begin{bmatrix}20&12\\12&20\end{bmatrix}$, trị riêng $32$, $8$ (vết 40, định thức 256), $\bv_1=\frac{(1,1)}{\sqrt2}$, $\bv_2=\frac{(1,-1)}{\sqrt2}$. Phương sai theo hướng: $32/3$ và $8/3$; tỉ lệ $80\%$, $20\%$.
+
+(c) $z_1=X_c\bv_1=\frac1{\sqrt2}(4,-4,4,-4)=(2\sqrt2,-2\sqrt2,2\sqrt2,-2\sqrt2)\approx(2{,}83;-2{,}83;\,2{,}83;-2{,}83)$. PC1 $\propto$ Toán + Lý: ``học lực chung''. HS 1 và 3 giỏi hơn trung bình như nhau, HS 2 và 4 kém hơn như nhau. PC2 $\propto$ Toán $-$ Lý: ``thiên Toán hay thiên Lý'' (HS 1 thiên Toán, HS 3 thiên Lý).
+
+(d) $\hat X=\boldsymbol\mu+z_1\bv_1^\top$: HS 1: $(10,20)+2\sqrt2\frac{(1,1)}{\sqrt2}=(12,22)$; HS 2: $(8,18)$; HS 3: $(12,22)$; HS 4: $(8,18)$. Mất thông tin ``thiên Toán/Lý''. Octave \code{pca\_svd(X,2)} cho \code{tl = 0.8 0.2} và cột 1 của \code{Z} là $\mp2{,}8284$ (đổi dấu).
+\end{loigiai}
+
+\begin{loigiai}[title={B6}]
+(a) Hạng 1 nghĩa là các hàng tỉ lệ: hàng 2 $=\frac12$ hàng 1, nên $?=1$.
+
+(b) Hàng 2 $=(2,1,3)$; hàng 1 có $4,2$ $=2\times(2,1)$ nên hàng 1 $=2\times$ hàng 2, $?_{13}=6$. Hàng 3 có $(\,?,3,9)=3\times(\,\cdot,1,3)$ nên hàng 3 $=3\times$ hàng 2, $?_{31}=6$.
+
+(c) Hạng 1 nghĩa là mọi người dùng ``cùng một gu'', chỉ khác mức độ hào phóng: không thể có người thích hành động ghét tình cảm và người ngược lại. Hạng 2 thêm một trục gu (như trục hành động--tình cảm ở lý thuyết).
+\end{loigiai}
+
+\begin{loigiai}[title={B7}]
+(a) $A^{-1}\bb=(1,\ (10^{-6}+10^{-4})/10^{-6})=(1;\,101)$: nhiễu $10^{-4}$ bị phóng đại $10^6$ lần (khớp \code{x\_inv} trong Octave).
+
+(b) TSVD $k=1$: chỉ giữ $\sigma_1=1$: $\bx=(1,0)$. Sai số $1$ ở thành phần 2 --- mất thông tin nhưng không bùng nổ.
+
+(c) $f_1=\frac{1}{1+10^{-10}}\approx1$, $f_2=\frac{10^{-12}}{10^{-12}+10^{-10}}=\frac1{101}$. Nghiệm Ridge: $x_1\approx1$, $x_2=f_2\cdot101=1$. Octave \code{(A'*A + 1e-10*eye(2)) \textbackslash (A'*b)} cho $(1;1)$. Ở ví dụ này Ridge ``may mắn'' khử đúng nhiễu (vì $\alpha$ được chọn khớp); nói chung Ridge làm \emph{mềm} hướng có $\sigma$ nhỏ thay vì bỏ hẳn như TSVD.
+\end{loigiai}
+
+\subsection*{Phần C}
+\begin{loigiai}[title={C1}]
+\begin{lstlisting}
+A = magic(4)
+s = svd(A)'
+r = rank(A)
+[U, S, V] = svd(A);
+co_so_hach = V(:, r+1:end)'
+printf("norm(A*v) = %.2e\n", norm(A * V(:, end)));
+printf("norm: %.4f %.4f | fro: %.4f %.4f\n", ...
+       norm(A), s(1), norm(A, 'fro'), sqrt(sum(s.^2)));
+printf("cond(A) = %.3e\n", cond(A));
+\end{lstlisting}
+\begin{ketqua}
+A =
+   16    2    3   13
+    5   11   10    8
+    9    7    6   12
+    4   14   15    1
+
+s =
+   3.4000e+01   1.7889e+01   4.4721e+00   1.4605e-15
+
+r = 3
+co_so_hach =
+   0.2236   0.6708  -0.6708  -0.2236
+
+norm(A*v) = 3.03e-15
+norm: 34.0000 34.0000 | fro: 38.6782 38.6782
+cond(A) = 2.328e+16
+\end{ketqua}
+$\sigma_1=34$ đúng bằng ``hằng số ma phương'' (tổng mỗi hàng): $\bv=\frac12(1,1,1,1)$ cho $A\bv=34\bv$. $\sigma_4\approx1{,}5\cdot10^{-15}$: \code{magic(4)} suy biến (hạng 3), hạch $\propto(1,3,-3,-1)$. \code{cond} $=\sigma_1/\sigma_4\approx2{,}3\cdot10^{16}\approx1/\varepsilon_{\mathrm{mach}}$: dấu hiệu ma trận suy biến \emph{về mặt toán}, chỉ có $\sigma_4$ do làm tròn.
+\end{loigiai}
+
+\begin{loigiai}[title={C2}]
+\begin{lstlisting}
+A = double(imread('code/anh_xam.png'));
+s = svd(A);
+nl = cumsum(s.^2) / sum(s.^2);
+for muc = [0.95 0.99 0.999]
+  k = find(nl >= muc, 1);
+  printf("nang luong %.3f: k = %3d, luu %.1f%%\n", muc, k, 100*k*(427+640+1)/(427*640));
+end
+ss = sqrt(1 - nl);
+k5 = find(ss <= 0.05, 1);
+printf("sai so tuong doi <= 5%%: k = %d\n", k5);
+\end{lstlisting}
+\begin{ketqua}
+nang luong 0.950: k =   3, luu 1.2%
+nang luong 0.990: k =  56, luu 21.9%
+nang luong 0.999: k = 217, luu 84.8%
+sai so tuong doi <= 5%: k = 159
+\end{ketqua}
+Chỉ 3 lớp đã ``giữ $95\%$ năng lượng'' --- nhưng ảnh hạng 3 gần như không nhận ra (hình hạng 5 ở lý thuyết đã rất nhoè). Lý do: năng lượng $=\sum$ bình phương độ sáng, bị chi phối bởi nền sáng (lớp 1 là ``độ sáng trung bình''); sai số tương đối $=\sqrt{1-\text{năng lượng}}$, nên $95\%$ năng lượng vẫn là sai số $22\%$. Muốn sai số $\le5\%$ cần $k=159$, tức lưu khoảng $62\%$ số --- ảnh tự nhiên không thực sự hạng thấp.
+\end{loigiai}
+
+\begin{loigiai}[title={C3}]
+\begin{pycode}
+import numpy as np
+np.set_printoptions(precision=3, suppress=True)
+from sklearn.datasets import load_wine
+from sklearn.decomposition import PCA
+from sklearn.preprocessing import StandardScaler
+data = load_wine()
+X, ten = data.data, data.feature_names       # 178 mẫu rượu x 13 đặc trưng
+print(np.round(X.std(axis=0), 2))
+p1 = PCA(n_components=2).fit(X)
+print("khong chuan hoa:", p1.explained_variance_ratio_)
+print("  dac trung lon nhat cua PC1:", ten[np.argmax(np.abs(p1.components_[0]))])
+Z = StandardScaler().fit_transform(X)
+p2 = PCA(n_components=2).fit(Z)
+print("co chuan hoa   :", p2.explained_variance_ratio_)
+print("  |PC1|:", np.round(np.abs(p2.components_[0]), 2))
+\end{pycode}
+\begin{ketqua}
+[  0.81   1.11   0.27   3.33  14.24   0.62   1.     0.12   0.57   2.31
+   0.23   0.71 314.02]
+khong chuan hoa: [0.998 0.002]
+  dac trung lon nhat cua PC1: proline
+co chuan hoa   : [0.362 0.192]
+  |PC1|: [0.14 0.25 0.   0.24 0.14 0.39 0.42 0.3  0.31 0.09 0.3  0.38 0.29]
+\end{ketqua}
+Không chuẩn hoá: \code{proline} có độ lệch chuẩn 314, lớn hơn mọi cột khác hàng chục đến hàng nghìn lần, nên PC1 gần như \emph{chính là} cột proline và ``giải thích $99{,}8\%$'' --- một con số vô nghĩa, chỉ phản ánh đơn vị đo. Sau chuẩn hoá: PC1 giữ $36\%$, trọng số trải đều trên nhiều đặc trưng (flavanoids $0{,}42$, total phenols $0{,}39$,\dots) --- một ``trục hoá học'' thật. Kết luận: với đặc trưng khác đơn vị, luôn \code{StandardScaler} trước PCA.
+\end{loigiai}
+
+\begin{loigiai}[title={C4}]
+\begin{lstlisting}
+randn("seed", 7);
+m = 100; n = 80; r = 3;
+L = randn(m, r) * randn(r, n);          % tín hiệu hạng 3
+N = 0.5 * randn(m, n);                  % nhiễu
+Y = L + N;                              % dữ liệu quan sát
+s = svd(Y); s(1:6)'
+for k = [1 2 3 5 10 80]
+  Yk = xap_xi_hang_k(Y, k);
+  printf("k = %2d: ||Yk - L||_F / ||L||_F = %.4f\n", k, ...
+         norm(Yk - L, 'fro') / norm(L, 'fro'));
+end
+\end{lstlisting}
+\begin{ketqua}
+ans =
+   96.7739   83.3239   68.9293    8.9902    8.7991    8.7543
+
+k =  1: ||Yk - L||_F / ||L||_F = 0.7477
+k =  2: ||Yk - L||_F / ||L||_F = 0.4802
+k =  3: ||Yk - L||_F / ||L||_F = 0.0782
+k =  5: ||Yk - L||_F / ||L||_F = 0.1170
+k = 10: ||Yk - L||_F / ||L||_F = 0.1739
+k = 80: ||Yk - L||_F / ||L||_F = 0.3103
+\end{ketqua}
+Dữ liệu thô ($k=80$, tức $Y$) sai $31\%$ so với tín hiệu; cắt ở $k=3$ chỉ còn $7{,}8\%$ --- lọc bỏ khoảng $3/4$ nhiễu. $k$ nhỏ hơn mất tín hiệu, $k$ lớn hơn giữ lại nhiễu. Khi không biết $L$: nhìn các giá trị kỳ dị --- có một \emph{khoảng trống} rõ giữa $\sigma_3\approx69$ và $\sigma_4\approx9$, sau đó các $\sigma_i$ giảm rất chậm (``sàn nhiễu''). Chọn $k$ ngay trước khoảng trống (phương pháp ``khuỷu tay''/scree plot).
+\end{loigiai}
+
+\begin{loigiai}[title={C5}]
+\lstinputlisting{code/goi_y_svd_mem.m}
+\begin{lstlisting}
+R_that = [5 5 4 1 1; 4 5 5 2 1; 1 1 2 5 5; 2 1 1 4 5; 4 4 4 4 4; 5 4 5 2 2];
+co_diem = true(6, 5);
+co_diem(1,3) = false; co_diem(2,4) = false; co_diem(3,1) = false;
+co_diem(4,4) = false; co_diem(5,5) = false; co_diem(6,2) = false;
+R = R_that;  R(~co_diem) = 0;
+that = R_that(~co_diem)';
+for lam = [0 1 2 3 4]
+  R_hat = goi_y_svd_mem(R, co_diem, 2, lam, 200);
+  du_doan = R_hat(~co_diem)';
+  printf("lambda = %d: du doan = %s, RMSE = %.3f\n", lam, ...
+         mat2str(du_doan, 3), sqrt(mean((du_doan - that).^2)));
+end
+\end{lstlisting}
+\begin{ketqua}
+lambda = 0: du doan = [2.31 5.08 5.23 0.902 5.04 3.94], RMSE = 1.057
+lambda = 1: du doan = [2.24 4.55 4.58 1.25 3.87 3.48], RMSE = 0.710
+lambda = 2: du doan = [2.18 4.03 4 1.49 3.06 2.95], RMSE = 0.779
+lambda = 3: du doan = [2.14 3.55 3.48 1.64 2.42 2.49], RMSE = 1.054
+lambda = 4: du doan = [2.1 3.1 3.02 1.72 1.89 2.14], RMSE = 1.352
+\end{ketqua}
+(Thật: \code{[1 4 4 2 4 4]}.) $\lambda=1$ tốt nhất (RMSE $0{,}71$ so với $1{,}06$): co giá trị kỳ dị làm dự đoán bớt cực đoan ($5{,}23\to4{,}58$, $0{,}90\to1{,}25$). Nhưng co mạnh ($\lambda=4$) kéo mọi dự đoán về phía 0, làm \emph{cả} các ô đã biết bị khớp kém, dự đoán bị ``thu nhỏ'' quá mức (Em--La La Land $2{,}1$ thay vì 4). Đây là đánh đổi chệch--phương sai quen thuộc: $\lambda$ chọn bằng kiểm chứng (giấu thêm vài ô đã biết, đo RMSE).
+\end{loigiai}
+
+\begin{loigiai}[title={C6}]
+\begin{pycode}
+from sklearn.datasets import load_digits
+from sklearn.pipeline import make_pipeline
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_score
+X, y = load_digits(return_X_y=True)
+for k in [2, 5, 10, 20, 40, 64]:
+    mo_hinh = make_pipeline(StandardScaler(), PCA(n_components=k),
+                            LogisticRegression(max_iter=2000))
+    acc = cross_val_score(mo_hinh, X, y, cv=5).mean()
+    print(f"k = {k:2d}: do chinh xac CV = {acc:.3f}")
+\end{pycode}
+\begin{ketqua}
+k =  2: do chinh xac CV = 0.535
+k =  5: do chinh xac CV = 0.771
+k = 10: do chinh xac CV = 0.840
+k = 20: do chinh xac CV = 0.899
+k = 40: do chinh xac CV = 0.914
+k = 64: do chinh xac CV = 0.920
+\end{ketqua}
+Độ chính xác tăng nhanh tới $k\approx20$ (khoảng $90\%$ phương sai, khớp đường tích luỹ ở lý thuyết), sau đó gần như phẳng: $k=20$ đạt $0{,}899$, dùng hết 64 chỉ thêm $2$ điểm phần trăm. Giảm từ 64 xuống 20 chiều: mô hình nhỏ hơn 3 lần, huấn luyện nhanh hơn, ít nhạy nhiễu. PCA nằm \emph{trong} pipeline nên được fit lại trên từng fold train --- không rò rỉ dữ liệu.
+\end{loigiai}
+
+\end{document}

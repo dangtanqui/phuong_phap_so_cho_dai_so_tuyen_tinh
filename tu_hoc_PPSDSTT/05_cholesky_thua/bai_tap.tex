@@ -1,0 +1,499 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 5 (BÀI TẬP)}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 5. Cholesky, ma trận băng, ma trận thưa --- Bài tập}
+\def\coversubtitle{17 bài: hiểu khái niệm, tính tay, Octave/Python với tình huống khoa học dữ liệu; có gợi ý và lời giải đầy đủ}
+\input{../_template/preamble.tex}
+\providecommand{\bv}{\mathbf{v}}
+\providecommand{\bw}{\mathbf{w}}
+\providecommand{\bz}{\mathbf{z}}
+\providecommand{\nnz}{\operatorname{nnz}}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+\section*{Hướng dẫn}
+\addcontentsline{toc}{section}{Hướng dẫn}
+\begin{itemize}
+  \item Phần A: hiểu khái niệm (không cần máy). Phần B: tính tay với số nhỏ. Phần C: Octave/Python, gắn với dữ liệu. Độ khó tăng dần trong mỗi phần.
+  \item Các hàm \code{cholesky\_tay}, \code{giai\_cholesky}, \code{thomas}, \code{lam\_tron\_whittaker} nằm trong thư mục \code{code/} của bài 5 --- gõ \code{addpath('code')} trước khi làm phần C.
+  \item Tự làm trước, chỉ đọc \textsf{Gợi ý} khi bí. Lời giải ở mục cuối; mọi con số đã được chạy lại bằng máy. Thời gian chạy phụ thuộc máy.
+\end{itemize}
+
+% =====================================================================
+\section{Phần A --- Hiểu khái niệm}
+
+\begin{baitap}[title={Bài A1 (đúng hay sai? giải thích)}]
+\begin{enumerate}
+  \item[(a)] Ma trận đối xứng có mọi phần tử đường chéo dương thì xác định dương.
+  \item[(b)] Nếu $A$ xác định dương thì mọi phần tử đường chéo của $A$ dương.
+  \item[(c)] Nếu $A$ và $B$ xác định dương thì $A+B$ xác định dương.
+  \item[(d)] Nếu $A$ xác định dương thì $A^{-1}$ tồn tại và cũng xác định dương.
+  \item[(e)] Với mọi ma trận dữ liệu $X$, $X^\top X$ xác định dương.
+  \item[(f)] Nếu $A$ thưa thì thừa số Cholesky $L$ của nó cũng thưa.
+\end{enumerate}
+\end{baitap}
+\begin{goiy}
+(d): với $\bx\ne\bzero$, đặt $\by=A^{-1}\bx$ rồi viết $\bx^\top A^{-1}\bx$ theo $\by$.
+\end{goiy}
+
+\begin{baitap}[title={Bài A2 (nhận diện xác định dương)}]
+Ma trận nào xác định dương? Dùng cách nhanh nhất cho từng ma trận (điều kiện cần, tổng bình phương, hoặc tiêu chuẩn Sylvester).
+\[
+M_1=\begin{bmatrix}2&-1\\-1&2\end{bmatrix},\quad
+M_2=\begin{bmatrix}1&3\\3&1\end{bmatrix},\quad
+M_3=\begin{bmatrix}0&1\\1&5\end{bmatrix},\quad
+M_4=\begin{bmatrix}4&2&0\\2&5&3\\0&3&10\end{bmatrix}.
+\]
+\end{baitap}
+
+\begin{baitap}[title={Bài A3 (vẽ hình: bát, yên ngựa, máng)}]
+Phác hoạ các đường đồng mức $f(\bx)=\bx^\top A\bx=c$ (với $c=1,4$, và $c=-1$ nếu có) cho
+\[
+A_1=\begin{bmatrix}1&0\\0&4\end{bmatrix},\qquad A_2=\begin{bmatrix}1&0\\0&-1\end{bmatrix},\qquad A_3=\begin{bmatrix}1&1\\1&1\end{bmatrix}.
+\]
+Ma trận nào xác định dương, nửa xác định dương, hay không? Với $A_3$, hàm $f$ bằng 0 trên tập nào? Liên hệ với hồi quy có hai đặc trưng trùng nhau.
+\end{baitap}
+\begin{goiy}
+$A_3$: $f=x^2+2xy+y^2=(x+y)^2$.
+\end{goiy}
+
+\begin{baitap}[title={Bài A4 (đọc và viết CSR)}]
+(a) Viết ba mảng \code{data}, \code{indices}, \code{indptr} (đếm từ 0) của
+$M=\begin{bmatrix}0&2&0&0\\1&0&0&3\\0&0&0&0\\4&0&5&0\end{bmatrix}$.
+(b) Ma trận $4\times3$ có \code{data = [7,1,2,9]}, \code{indices = [2,0,1,2]}, \code{indptr = [0,1,1,3,4]}. Viết ma trận đầy đủ. Hàng nào trống? Làm sao nhận ra hàng trống chỉ từ \code{indptr}?
+\end{baitap}
+
+% =====================================================================
+\section{Phần B --- Tính tay}
+
+\begin{baitap}[title={Bài B1 (Cholesky $3\times3$)}]
+Cho $A=\begin{bmatrix}9&3&-6\\3&5&0\\-6&0&21\end{bmatrix}$. (a) Tìm $L$ tam giác dưới, đường chéo dương, với $A=LL^\top$. (b) Giải $A\bx=\bb$ với $\bb=(0,-2,15)^\top$ bằng thế xuôi rồi thế ngược. (c) Suy ra $\det A$ từ $L$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B2 (tham số)}]
+Với giá trị nào của $a$ thì $A=\begin{bmatrix}1&1&0\\1&a&1\\0&1&1\end{bmatrix}$ xác định dương? Tính Cholesky khi $a=3$. Khi $a=2$, thuật toán Cholesky dừng ở bước nào, vì sao?
+\end{baitap}
+
+\begin{baitap}[title={Bài B3 (thuật toán Thomas)}]
+Giải bằng thuật toán Thomas (ghi rõ $c'_i,d'_i$ dạng phân số):
+\[
+\begin{bmatrix}4&1&0&0\\1&4&1&0\\0&1&4&1\\0&0&1&4\end{bmatrix}\bx=\begin{bmatrix}5\\6\\6\\5\end{bmatrix}.
+\]
+Ma trận có chéo trội ngặt không? Điều đó bảo đảm gì?
+\end{baitap}
+
+\begin{baitap}[title={Bài B4 (Gram và Ridge)}]
+Cho $X=\begin{bmatrix}1&1\\1&2\\1&3\end{bmatrix}$ (cột 1: hệ số chặn, cột 2: một đặc trưng).
+(a) Tính $G=X^\top X$ và Cholesky của $G$.
+(b) Tính Cholesky của $G+I$ (Ridge với $\alpha=1$).
+(c) Với $\by=(1,2,2)^\top$, giải $(G+I)\bw=X^\top\by$ bằng thừa số ở (b).
+\end{baitap}
+
+\begin{baitap}[title={Bài B5 (điền đầy trên ma trận mũi tên)}]
+Cho $A=\begin{bmatrix}4&1&1&1\\1&4&0&0\\1&0&4&0\\1&0&0&4\end{bmatrix}$.
+(a) Tính cột 1 và phần tử $\ell_{32}$ của Cholesky. Có điền đầy không?
+(b) Đánh số ngược các ẩn ($x_1\leftrightarrow x_4$, $x_2\leftrightarrow x_3$), viết ma trận mới $B$ và tính Cholesky của $B$. Đếm số phần tử khác 0 của hai thừa số.
+\end{baitap}
+
+\begin{baitap}[title={Bài B6 (đếm phép tính)}]
+(a) Đếm chính xác số phép $+,-,\times,/$ của thuật toán Thomas cỡ $n$.
+(b) Một máy tính làm $10^{10}$ flop/giây. Ước lượng thời gian giải hệ $n=10^6$ bằng LU đầy đủ ($\tfrac23n^3$), bằng Cholesky đầy đủ, và bằng Thomas.
+(c) Ma trận băng độ rộng $p=5$, $n=10^6$: Cholesky băng ($\approx np^2$ flop) mất bao lâu?
+\end{baitap}
+
+\begin{baitap}[title={Bài B7 (phần tử ngoài đường chéo bị chặn --- biến tấu GVL 4.2.1)}]
+Cho $A$ đối xứng xác định dương. Chứng minh với mọi $i\ne j$:
+(a) $a_{ij}^2<a_{ii}a_{jj}$; \quad (b) $|a_{ij}|<\tfrac12(a_{ii}+a_{jj})$; \quad (c) phần tử có trị tuyệt đối lớn nhất của $A$ nằm trên đường chéo.
+\end{baitap}
+\begin{goiy}
+(a) Dùng $\bx=t\be_i+\be_j$ với $t$ thực tuỳ ý: $\bx^\top A\bx$ là tam thức bậc hai theo $t$ luôn dương. (b) Bất đẳng thức Cauchy (AM--GM).
+\end{goiy}
+
+% =====================================================================
+\section{Phần C --- Octave/Python}
+
+\begin{baitap}[title={Bài C1 (kiểm tra và đo thời gian \code{cholesky\_tay})}]
+Với $n=100,200,400$, sinh \code{X = rand(n)} (seed 2), \code{A = X'*X + n*eye(n)}. So sánh \code{cholesky\_tay(A)} với \code{chol(A)'} (sai lệch tương đối) và thời gian. Thời gian của \code{cholesky\_tay} có tăng gấp 8 lần khi $n$ gấp đôi như lý thuyết $n^3/3$ dự đoán không? Giải thích.
+\end{baitap}
+
+\begin{baitap}[title={Bài C2 (xác định dương về lý thuyết, thất bại trên máy)}]
+Ma trận Hilbert \code{hilb(n)} xác định dương với mọi $n$. Với $n=8,\dots,16$ in ra \code{p} của \code{[R,p] = chol(hilb(n))}, \code{cond(hilb(n))} và trị riêng nhỏ nhất. Từ $n$ nào \code{chol} thất bại? Giải thích bằng bài 03.
+\end{baitap}
+
+\begin{baitap}[title={Bài C3 (PolynomialFeatures và jitter)}]
+Lấy 50 điểm $x$ đều trên $[0,1]$, ma trận $X$ gồm các cột $1,x,\dots,x^d$ (\code{np.vander(x, d+1, increasing=True)}). Với $d=5,10,15,20$ và $\alpha\in\{0,10^{-8},10^{-3}\}$, thử Cholesky của $X^\top X+\alpha I$, in số điều kiện. Kết luận gì về \code{LinearRegression} trên \code{PolynomialFeatures} bậc cao giải bằng phương trình chuẩn, và về Ridge?
+\end{baitap}
+
+\begin{baitap}[title={Bài C4 (bộ lọc Hodrick--Prescott: thưa vs đầy)}]
+Sinh chuỗi \code{y = 100 + 0.02*t + 2*sin(2*pi*t/40) + randn(n,1)} (seed 3). Làm trơn với $\lambda=1600$, sai phân bậc 2, theo hai cách: (i) \code{lam\_tron\_whittaker} (thưa); (ii) dựng \code{D = diff(eye(n),2)} đầy và giải \code{A\textbackslash y}. So thời gian với $n=2000$ và $n=5000$.
+\end{baitap}
+
+\begin{baitap}[title={Bài C5 (hệ gợi ý với ma trận thưa)}]
+Có 11 lượt đánh giá (người dùng, sản phẩm, điểm), đếm từ 0:
+(0,0,5), (0,1,3), (0,3,4), (1,0,4), (1,2,5), (2,1,2), (2,3,5), (2,4,1), (3,0,5), (3,3,4), (3,4,2).
+Dựng ma trận thưa $R$ $4\times5$ (CSR). Tính bằng phép toán ma trận (không vòng lặp): (a) số lượt đánh giá của mỗi sản phẩm; (b) điểm trung bình mỗi người dùng (chỉ tính ô có đánh giá); (c) ma trận đồng xuất hiện $C=B^\top B$ với $B$ là ma trận 0/1 ``có đánh giá''. $C_{jk}$ nghĩa là gì? $C$ có đối xứng không, nửa xác định dương không?
+\end{baitap}
+\begin{goiy}
+\code{(R != 0)} cho ma trận Boolean thưa; \code{.sum(axis=0)} cộng theo cột. (c): bài lý thuyết mục 2.4.
+\end{goiy}
+
+\begin{baitap}[title={Bài C6 (kernel ridge / Gaussian process bằng Cholesky)}]
+Sinh 30 điểm $x_i\sim U(0,10)$ (\code{default\_rng(0)}), $y_i=\sin x_i+0.1\varepsilon_i$. Với nhân Gauss $k(a,b)=\exp(-(a-b)^2/2)$, dựng $K_{ij}=k(x_i,x_j)$ và giải $(K+0.01I)\mathbf a=\by$ bằng Cholesky. Dự đoán tại $x=2.5,5,7.5$ bằng $\hat y(x)=\sum_ik(x,x_i)a_i$. Tính $\log\det(K+0.01I)=2\sum\log\ell_{ii}$ và so với \code{slogdet}. So $\kappa(K)$ với $\kappa(K+0.01I)$ --- vì sao GP luôn thêm ``nhiễu'' hoặc ``jitter''?
+\end{baitap}
+
+% =====================================================================
+\newpage
+\section{Lời giải}
+
+\subsection*{Phần A}
+
+\begin{loigiai}[title={Lời giải A1}]
+(a) \textbf{Sai.} $\begin{bmatrix}1&2\\2&1\end{bmatrix}$: đường chéo dương nhưng $\bx=(1,-1)^\top$ cho $\bx^\top A\bx=-2$.
+
+(b) \textbf{Đúng.} $a_{ii}=\be_i^\top A\be_i>0$.
+
+(c) \textbf{Đúng.} $\bx^\top(A+B)\bx=\bx^\top A\bx+\bx^\top B\bx>0$, và $A+B$ đối xứng.
+
+(d) \textbf{Đúng.} $A$ khả nghịch vì $A\bx=\bzero$ kéo theo $\bx^\top A\bx=0$ nên $\bx=\bzero$. $A^{-1}$ đối xứng vì $(A^{-1})^\top=(A^\top)^{-1}=A^{-1}$. Với $\bx\ne\bzero$, đặt $\by=A^{-1}\bx\ne\bzero$: $\bx^\top A^{-1}\bx=(A\by)^\top\by=\by^\top A\by>0$.
+
+(e) \textbf{Sai.} Chỉ nửa xác định dương; xác định dương khi và chỉ khi các cột độc lập. Phản ví dụ: hai cột diện tích m$^2$ và feet$^2$ (lý thuyết mục 2.4).
+
+(f) \textbf{Sai.} Có thể điền đầy: ma trận mũi tên chĩa lên trái chỉ có $3n-2$ số khác 0 nhưng $L$ đầy cả tam giác dưới.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A2}]
+$M_1$: $2x^2-2xy+2y^2=x^2+y^2+(x-y)^2>0$ khi $(x,y)\ne\bzero$ $\Rightarrow$ \textbf{xđd}.
+$M_2$: $\det M_2=1-9=-8<0$ (tiêu chuẩn Sylvester bước 2 thất bại); cụ thể $\bx=(1,-1)$ cho $1-6+1=-4$ $\Rightarrow$ \textbf{không}.
+$M_3$: $m_{11}=0$, vi phạm điều kiện cần $a_{ii}>0$ ($\be_1^\top M_3\be_1=0$) $\Rightarrow$ \textbf{không}.
+$M_4$: định thức con chính $4>0$; $4\cdot5-2\cdot2=16>0$; $\det M_4=4(50-9)-2(20-0)+0=124>0$ $\Rightarrow$ \textbf{xđd}.
+
+Kiểm tra bằng máy (\code{p = 0} là xđd):
+\begin{lstlisting}
+for M = {[2 -1; -1 2], [1 3; 3 1], [0 1; 1 5], [4 2 0; 2 5 3; 0 3 10]}
+  [R, p] = chol(M{1}); printf("p = %d  eig = %s\n", p, mat2str(eig(M{1})', 4));
+end
+\end{lstlisting}
+\begin{ketqua}
+p = 0  eig = [1 3]
+p = 2  eig = [-2 4]
+p = 1  eig = [-0.1926 5.193]
+p = 0  eig = [1.941 5.553 11.51]
+\end{ketqua}
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A3}]
+\begin{center}
+\begin{tikzpicture}[scale=0.8]
+  \begin{scope}
+    \clip (-2.3,-2.3) rectangle (2.3,2.3);
+    \draw[blue!70!black, thick] (0,0) ellipse (1 and 0.5);
+    \draw[blue!70!black, thick] (0,0) ellipse (2 and 1);
+  \end{scope}
+  \draw[->, gray] (-2.4,0) -- (2.5,0) node[right, black] {$x$};
+  \draw[->, gray] (0,-2.4) -- (0,2.5) node[above, black] {$y$};
+  \node at (0,-2.9) {\small $A_1$: elip (bát)};
+  \begin{scope}[xshift=6cm]
+    \begin{scope}
+      \clip (-2.3,-2.3) rectangle (2.3,2.3);
+      \foreach \c in {1,2} {
+        \draw[blue!70!black, thick, domain=-1.6:1.6, smooth, variable=\t] plot ({\c*cosh(\t)}, {\c*sinh(\t)});
+        \draw[blue!70!black, thick, domain=-1.6:1.6, smooth, variable=\t] plot ({-\c*cosh(\t)}, {\c*sinh(\t)});
+      }
+      \draw[red!70!black, thick, dashed, domain=-1.6:1.6, smooth, variable=\t] plot ({sinh(\t)}, {cosh(\t)});
+      \draw[red!70!black, thick, dashed, domain=-1.6:1.6, smooth, variable=\t] plot ({sinh(\t)}, {-cosh(\t)});
+    \end{scope}
+    \draw[->, gray] (-2.4,0) -- (2.5,0) node[right, black] {$x$};
+    \draw[->, gray] (0,-2.4) -- (0,2.5) node[above, black] {$y$};
+    \node at (0,-2.9) {\small $A_2$: hyperbol (yên ngựa)};
+  \end{scope}
+  \begin{scope}[xshift=12cm]
+    \begin{scope}
+      \clip (-2.3,-2.3) rectangle (2.3,2.3);
+      \foreach \c in {1,2} {
+        \draw[blue!70!black, thick] (-3,{\c+3}) -- (3,{\c-3});
+        \draw[blue!70!black, thick] (-3,{-\c+3}) -- (3,{-\c-3});
+      }
+      \draw[red!70!black, very thick] (-3,3) -- (3,-3);
+    \end{scope}
+    \draw[->, gray] (-2.4,0) -- (2.5,0) node[right, black] {$x$};
+    \draw[->, gray] (0,-2.4) -- (0,2.5) node[above, black] {$y$};
+    \node at (0,-2.9) {\small $A_3$: đường thẳng (máng)};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+$A_1$: $x^2+4y^2=c$ là elip bán trục $\sqrt c$ (theo $x$) và $\sqrt c/2$ (theo $y$) $\Rightarrow$ \textbf{xđd}.
+$A_2$: $x^2-y^2=c$ là hyperbol; $c=-1$ cho hyperbol mở theo trục $y$ (nét đứt) $\Rightarrow$ \textbf{không xđd} (yên ngựa).
+$A_3$: $(x+y)^2=c$ là cặp đường thẳng $x+y=\pm\sqrt c$; $f=0$ trên cả đường thẳng $x+y=0$ (đỏ) $\Rightarrow$ \textbf{nửa xđd}, không xđd: mặt là một cái \emph{máng} có đáy là cả một đường thẳng.
+
+Liên hệ: nếu hai đặc trưng trùng nhau, $X=[\mathbf c,\mathbf c]$ thì $X^\top X=\|\mathbf c\|^2A_3$. Hàm mất mát có đáy là cả đường thẳng: mọi $(w_1,w_2)$ có cùng $w_1+w_2$ đều tốt như nhau --- vô số nghiệm, đó là đa cộng tuyến.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A4}]
+(a) Hàng 0: $(0,1)=2$. Hàng 1: $(1,0)=1$, $(1,3)=3$. Hàng 2: trống. Hàng 3: $(3,0)=4$, $(3,2)=5$.
+\code{data = [2,1,3,4,5]}, \code{indices = [1,0,3,0,2]}, \code{indptr = [0,1,3,3,5]}.
+
+(b) Hàng $i$ gồm vị trí \code{indptr[i]} đến \code{indptr[i+1]-1}. Hàng 0: vị trí 0 $\to$ $(0,2)=7$. Hàng 1: \code{indptr[1]=indptr[2]=1}: \textbf{trống}. Hàng 2: vị trí 1--2 $\to$ $(2,0)=1,(2,1)=2$. Hàng 3: vị trí 3 $\to$ $(3,2)=9$.
+\[
+\begin{bmatrix}0&0&7\\0&0&0\\1&2&0\\0&0&9\end{bmatrix}.
+\]
+Hàng $i$ trống $\iff$ \code{indptr[i] == indptr[i+1]}; số phần tử khác 0 của hàng $i$ là \code{indptr[i+1] - indptr[i]}. Kiểm tra bằng SciPy:
+\begin{pycode}
+import numpy as np, scipy.sparse as sp
+M = np.array([[0,2,0,0],[1,0,0,3],[0,0,0,0],[4,0,5,0.]])
+S = sp.csr_array(M); print(S.data, S.indices, S.indptr)
+\end{pycode}
+\begin{ketqua}
+[2. 1. 3. 4. 5.] [1 0 3 0 2] [0 1 3 3 5]
+\end{ketqua}
+\end{loigiai}
+
+\subsection*{Phần B}
+
+\begin{loigiai}[title={Lời giải B1}]
+(a) Theo cột:
+$\ell_{11}=\sqrt9=3$; $\ell_{21}=3/3=1$; $\ell_{31}=-6/3=-2$.
+$\ell_{22}=\sqrt{5-1^2}=2$; $\ell_{32}=(0-(-2)(1))/2=1$.
+$\ell_{33}=\sqrt{21-(-2)^2-1^2}=\sqrt{16}=4$.
+\[
+L=\begin{bmatrix}3&0&0\\1&2&0\\-2&1&4\end{bmatrix}.
+\]
+Kiểm tra: hàng 2 $\cdot$ hàng 3 của $L$: $1\cdot(-2)+2\cdot1+0=0=a_{23}$ \checkmark.
+
+(b) Thế xuôi $L\by=\bb$: $3y_1=0\Rightarrow y_1=0$; $y_1+2y_2=-2\Rightarrow y_2=-1$; $-2y_1+y_2+4y_3=15\Rightarrow 4y_3=16\Rightarrow y_3=4$.
+Thế ngược $L^\top\bx=\by$, $L^\top=\begin{bmatrix}3&1&-2\\0&2&1\\0&0&4\end{bmatrix}$: $x_3=1$; $2x_2+1=-1\Rightarrow x_2=-1$; $3x_1-1-2=0\Rightarrow x_1=1$. Vậy $\bx=(1,-1,1)^\top$.
+
+(c) $\det A=\det L\cdot\det L^\top=(3\cdot2\cdot4)^2=576$.
+
+Kiểm tra: \code{cholesky\_tay(A)} cho đúng $L$ ở trên và \code{giai\_cholesky(A,[0;-2;15])} cho $(1,-1,1)^\top$.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B2}]
+Sylvester: $1>0$; $\det\begin{bmatrix}1&1\\1&a\end{bmatrix}=a-1>0$; $\det A=1\cdot(a-1)-1\cdot(1-0)+0=a-2>0$. Vậy \textbf{xđd $\iff a>2$}.
+
+$a=3$: $\ell_{11}=1$, $\ell_{21}=1$, $\ell_{31}=0$; $\ell_{22}=\sqrt{3-1}=\sqrt2$; $\ell_{32}=(1-0)/\sqrt2=1/\sqrt2$; $\ell_{33}=\sqrt{1-0-\tfrac12}=1/\sqrt2$.
+\[
+L=\begin{bmatrix}1&0&0\\1&\sqrt2&0\\0&1/\sqrt2&1/\sqrt2\end{bmatrix}.
+\]
+$a=2$: $\ell_{22}=\sqrt{2-1}=1$, $\ell_{32}=1$, rồi $\ell_{33}^2=1-0-1=0$: dừng ở \textbf{bước 3} (số dưới căn bằng 0, ma trận suy biến, chỉ nửa xđd). Octave: \code{[R,p] = chol([1 1 0; 1 2 1; 0 1 1])} trả về \code{p = 3}.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B3}]
+$a_i=1$ ($i\ge2$), $b_i=4$, $c_i=1$ ($i\le3$).
+\begin{itemize}
+  \item $c'_1=\tfrac14$, $d'_1=\tfrac54$.
+  \item $m_2=4-1\cdot\tfrac14=\tfrac{15}4$; $c'_2=\tfrac{4}{15}$; $d'_2=(6-\tfrac54)/\tfrac{15}4=\tfrac{19}{4}\cdot\tfrac4{15}=\tfrac{19}{15}$.
+  \item $m_3=4-\tfrac4{15}=\tfrac{56}{15}$; $c'_3=\tfrac{15}{56}$; $d'_3=(6-\tfrac{19}{15})/\tfrac{56}{15}=\tfrac{71}{15}\cdot\tfrac{15}{56}=\tfrac{71}{56}$.
+  \item $m_4=4-\tfrac{15}{56}=\tfrac{209}{56}$; $d'_4=(5-\tfrac{71}{56})/\tfrac{209}{56}=\tfrac{209}{56}\cdot\tfrac{56}{209}=1$.
+\end{itemize}
+Thế ngược: $x_4=1$; $x_3=\tfrac{71}{56}-\tfrac{15}{56}=1$; $x_2=\tfrac{19}{15}-\tfrac4{15}=1$; $x_1=\tfrac54-\tfrac14=1$. Vậy $\bx=(1,1,1,1)^\top$ (\code{thomas([0;1;1;1],[4;4;4;4],[1;1;1;0],[5;6;6;5])} cho cùng kết quả).
+
+Chéo trội ngặt: $4>1+1$ \checkmark. Điều đó bảo đảm mọi $m_i\ne0$ (thực ra $|m_i|>|c_i|$, các $|c'_i|<1$), nên Thomas không chọn trụ vẫn chạy và ổn định. Ở đây $m_i=4,\tfrac{15}4,\tfrac{56}{15},\tfrac{209}{56}$ đều lớn hơn 3.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B4}]
+(a) $G=X^\top X=\begin{bmatrix}3&6\\6&14\end{bmatrix}$ (phần tử: $1+1+1$; $1+2+3$; $1+4+9$). $\ell_{11}=\sqrt3$, $\ell_{21}=6/\sqrt3=2\sqrt3\approx3.4641$, $\ell_{22}=\sqrt{14-12}=\sqrt2\approx1.4142$.
+
+(b) $G+I=\begin{bmatrix}4&6\\6&15\end{bmatrix}$: $\ell_{11}=2$, $\ell_{21}=3$, $\ell_{22}=\sqrt{15-9}=\sqrt6\approx2.4495$.
+
+(c) $X^\top\by=(1+2+2,\ 1+4+6)^\top=(5,11)^\top$. Thế xuôi: $2z_1=5\Rightarrow z_1=\tfrac52$; $3z_1+\sqrt6z_2=11\Rightarrow z_2=\tfrac{11-7.5}{\sqrt6}=\tfrac{3.5}{\sqrt6}$. Thế ngược: $w_2=z_2/\sqrt6=\tfrac{3.5}{6}=\tfrac7{12}$; $2w_1+3w_2=\tfrac52\Rightarrow w_1=\tfrac{2.5-1.75}{2}=\tfrac38$. Kiểm tra: $4\cdot\tfrac38+6\cdot\tfrac7{12}=1.5+3.5=5$ \checkmark; $6\cdot\tfrac38+15\cdot\tfrac7{12}=2.25+8.75=11$ \checkmark.
+
+(Lưu ý: ở đây cả hệ số chặn cũng bị phạt; \code{Ridge} của scikit-learn thì không --- xem \code{ridge\_cholesky.m}.)
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B5}]
+(a) Cột 1: $\ell_{11}=2$, $\ell_{21}=\ell_{31}=\ell_{41}=\tfrac12$. Cột 2: $\ell_{22}=\sqrt{4-\tfrac14}=\sqrt{3.75}\approx1.9365$; $\ell_{32}=\dfrac{a_{32}-\ell_{31}\ell_{21}}{\ell_{22}}=\dfrac{0-\tfrac14}{1.9365}\approx-0.1291\ne0$. \textbf{Có điền đầy}: $a_{32}=0$ nhưng $\ell_{32}\ne0$. Tương tự $\ell_{42},\ell_{43}\ne0$, $L$ đầy cả tam giác dưới: 10 số khác 0.
+
+(b) $B=\begin{bmatrix}4&0&0&1\\0&4&0&1\\0&0&4&1\\1&1&1&4\end{bmatrix}$. $\ell_{11}=\ell_{22}=\ell_{33}=2$ và các $\ell_{21},\ell_{31},\ell_{32}=0$ (vì $a=0$ và không có gì để trừ); $\ell_{41}=\ell_{42}=\ell_{43}=\tfrac12$; $\ell_{44}=\sqrt{4-3\cdot\tfrac14}=\sqrt{3.25}\approx1.8028$. Chỉ \textbf{7} số khác 0 (= số khác 0 trong nửa dưới của $B$), không điền đầy.
+Kiểm tra bằng máy:
+\begin{pycode}
+A = np.array([[4,1,1,1],[1,4,0,0],[1,0,4,0],[1,0,0,4.]])
+print(np.linalg.cholesky(A).round(4))
+print(np.linalg.cholesky(A[::-1,::-1]).round(4))   # đánh số ngược
+\end{pycode}
+\begin{ketqua}
+[[ 2.      0.      0.      0.    ]
+ [ 0.5     1.9365  0.      0.    ]
+ [ 0.5    -0.1291  1.9322  0.    ]
+ [ 0.5    -0.1291 -0.138   1.9272]]
+[[2.     0.     0.     0.    ]
+ [0.     2.     0.     0.    ]
+ [0.     0.     2.     0.    ]
+ [0.5    0.5    0.5    1.8028]]
+\end{ketqua} Quy tắc: \textbf{khử các ẩn ``ít liên kết'' trước, ẩn ``nhiều liên kết'' sau}.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B6}]
+(a) Bước đầu: 2 phép chia. Mỗi $i=2,\dots,n$: $m_i$ (1 nhân, 1 trừ), $c'_i$ (1 chia, trừ $i=n$), $d'_i$ (1 nhân, 1 trừ, 1 chia) $\Rightarrow$ 6 phép (5 ở $i=n$). Thế ngược mỗi $i=n-1,\dots,1$: 1 nhân, 1 trừ. Tổng: $2+6(n-2)+5+2(n-1)=8n-7\approx8n$.
+
+(b) $n=10^6$: LU $\tfrac23\cdot10^{18}/10^{10}\approx6.7\cdot10^7$ s $\approx2.1$ năm; Cholesky một nửa, $\approx1.06$ năm; Thomas $8\cdot10^6/10^{10}=0.0008$ s. (Chưa kể LU/Cholesky đầy cần $8000$ GB bộ nhớ.)
+
+(c) $np^2=10^6\cdot25=2.5\cdot10^7$ flop $\Rightarrow0.0025$ s.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B7}]
+(a) Với $t\in\R$, $\bx=t\be_i+\be_j\ne\bzero$:
+\[
+0<\bx^\top A\bx=a_{ii}t^2+2a_{ij}t+a_{jj}\quad\forall t.
+\]
+Tam thức bậc hai (hệ số đầu $a_{ii}>0$) luôn dương $\iff$ biệt thức âm: $4a_{ij}^2-4a_{ii}a_{jj}<0$, tức $a_{ij}^2<a_{ii}a_{jj}$.
+
+(b) $|a_{ij}|<\sqrt{a_{ii}a_{jj}}\le\tfrac12(a_{ii}+a_{jj})$ (bất đẳng thức trung bình cộng--trung bình nhân).
+
+(c) Từ (b), $|a_{ij}|<\max(a_{ii},a_{jj})$: mọi phần tử ngoài đường chéo nhỏ hơn hẳn một phần tử đường chéo. Ý nghĩa thực hành: một ma trận đối xứng có phần tử ngoài đường chéo lớn nhất thì chắc chắn không xđd. Đây cũng là lý do Cholesky không cần chọn trụ: ``trụ tự nhiên'' nằm sẵn trên đường chéo.
+\end{loigiai}
+
+\subsection*{Phần C}
+
+\begin{loigiai}[title={Lời giải C1}]
+\begin{lstlisting}
+addpath('code');
+rand("seed", 2);
+for n = [100 200 400]
+  X = rand(n); A = X'*X + n*eye(n);
+  tic; L = cholesky_tay(A); t1 = toc;
+  tic; R = chol(A); t2 = toc;
+  printf("n = %3d  cholesky_tay: %.3f s  chol: %.4f s  sai lech: %.1e\n", ...
+         n, t1, t2, norm(L - R', 1)/norm(R,1));
+end
+\end{lstlisting}
+\begin{ketqua}
+n = 100  cholesky_tay: 0.093 s  chol: 0.0002 s  sai lech: 7.0e-16
+n = 200  cholesky_tay: 0.329 s  chol: 0.0011 s  sai lech: 1.7e-15
+n = 400  cholesky_tay: 1.443 s  chol: 0.0089 s  sai lech: 3.5e-15
+\end{ketqua}
+\textbf{Đúng}: sai lệch cỡ $10^{-15}$ (sai số làm tròn). \textbf{Thời gian}: \code{cholesky\_tay} tăng $\approx3.5$ rồi $4.4$ lần, chưa tới 8. Lý do: với $n$ nhỏ, chi phí chủ yếu là \emph{số lần chạy lệnh} trong vòng lặp thông dịch ($\approx n^2/2$ lần, mỗi lần một tích vô hướng ngắn được tính bằng mã biên dịch), nên tăng gần $4\times$; khi $n$ lớn hơn, phần $n^3$ mới chiếm ưu thế. Đếm flop chỉ dự đoán đúng xu hướng tiệm cận. \code{chol} nhanh hơn hàng trăm lần vì là mã LAPACK biên dịch.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C2}]
+\begin{lstlisting}
+for n = 8:16
+  [R, p] = chol(hilb(n));
+  printf("n = %2d  p = %2d  cond = %.1e  min eig = %.1e\n", ...
+         n, p, cond(hilb(n)), min(eig(hilb(n))));
+end
+\end{lstlisting}
+\begin{ketqua}
+n =  8  p =  0  cond = 1.5e+10  min eig = 1.1e-10
+n =  9  p =  0  cond = 4.9e+11  min eig = 3.5e-12
+n = 10  p =  0  cond = 1.6e+13  min eig = 1.1e-13
+n = 11  p =  0  cond = 5.2e+14  min eig = 3.4e-15
+n = 12  p =  0  cond = 1.8e+16  min eig = 1.1e-16
+n = 13  p = 13  cond = 2.0e+18  min eig = 3.6e-18
+n = 14  p = 13  cond = 4.8e+17  min eig = -1.4e-17
+n = 15  p = 13  cond = 2.5e+17  min eig = -5.6e-17
+n = 16  p = 14  cond = 5.0e+17  min eig = -1.4e-17
+\end{ketqua}
+\code{chol} thất bại từ $n=13$. Khi đó trị riêng nhỏ nhất ($\approx3.6\cdot10^{-18}$) nhỏ hơn sai số làm tròn của các phần tử ($\approx\varepsilon_{\mathrm{mach}}\cdot\|H\|\approx10^{-16}$); ma trận \emph{lưu trên máy} không còn xđd nữa (với $n\ge14$, \code{eig} còn trả về trị riêng \emph{âm}). Số điều kiện $\ge10^{16}\approx1/\varepsilon_{\mathrm{mach}}$: theo bài 03 ta mất hết 16 chữ số. Các giá trị \code{cond} từ $n=13$ cũng không đáng tin (chúng không tăng đều nữa) vì chính \code{cond} cũng bị sai số làm tròn chi phối.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C3}]
+\begin{pycode}
+import numpy as np, scipy.linalg as sl, scipy.sparse as sp
+x = np.linspace(0, 1, 50)
+for bac in [5, 10, 15, 20]:
+    X = np.vander(x, bac + 1, increasing=True)   # cột 1, x, x^2, ..., x^bac
+    G = X.T @ X
+    for alpha in [0.0, 1e-8, 1e-3]:
+        try:
+            np.linalg.cholesky(G + alpha * np.eye(bac + 1)); kq = "được"
+        except np.linalg.LinAlgError:
+            kq = "LỖI"
+        print(f"bậc {bac:2d}, alpha = {alpha:g}: "
+              f"cond = {np.linalg.cond(G + alpha*np.eye(bac+1)):.1e}, chol {kq}")
+\end{pycode}
+\begin{ketqua}
+bậc  5, alpha = 0: cond = 1.3e+07, chol được
+bậc  5, alpha = 1e-08: cond = 1.3e+07, chol được
+bậc  5, alpha = 0.001: cond = 8.1e+04, chol được
+bậc 10, alpha = 0: cond = 4.1e+14, chol được
+bậc 10, alpha = 1e-08: cond = 9.1e+09, chol được
+bậc 10, alpha = 0.001: cond = 9.1e+04, chol được
+bậc 15, alpha = 0: cond = 2.6e+18, chol LỖI
+bậc 15, alpha = 1e-08: cond = 9.7e+09, chol được
+bậc 15, alpha = 0.001: cond = 9.7e+04, chol được
+bậc 20, alpha = 0: cond = 9.5e+18, chol LỖI
+bậc 20, alpha = 1e-08: cond = 1.0e+10, chol được
+bậc 20, alpha = 0.001: cond = 1.0e+05, chol được
+\end{ketqua}
+Nhận xét: (1) Không có $\alpha$, từ bậc 15 $X^\top X$ không còn xđd trên máy. Ở bậc 10, Cholesky vẫn ``được'' nhưng $\kappa\approx4\cdot10^{14}$: nghiệm chỉ còn 1--2 chữ số đúng. Giải hồi quy đa thức bậc cao bằng phương trình chuẩn là nguy hiểm --- bài 06 sẽ giải thích ($\kappa(X^\top X)=\kappa(X)^2$) và đưa ra cách đúng (QR). (2) Một chút $\alpha$ (Ridge, hay ``jitter'') kéo $\kappa$ về $\lesssim1/\alpha$ và Cholesky luôn chạy --- đúng như định lý ``$X^\top X+\alpha I$ luôn xđd''.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C4}]
+\begin{lstlisting}
+randn("seed", 3);
+for n = [2000 5000]
+  t = (1:n)'; y = 100 + 0.02*t + 2*sin(2*pi*t/40) + randn(n,1);
+  lam = 1600;
+  tic; z = lam_tron_whittaker(y, lam, 2); ts = toc;
+  D = diff(eye(n), 2); A = eye(n) + lam*(D'*D);       % ĐẦY: n x n
+  tic; zd = A \ y; td = toc;
+  printf("n = %d  thua: %.4f s   day: %.3f s   chenh lech: %.1e\n", ...
+         n, ts, td, norm(z - zd, inf));
+end
+\end{lstlisting}
+\begin{ketqua}
+n = 2000  thua: 0.0037 s   day: 0.646 s   chenh lech: 8.2e-13
+n = 5000  thua: 0.0028 s   day: 15.414 s   chenh lech: 1.1e-12
+\end{ketqua}
+Hai cách cho cùng kết quả (chênh lệch $\sim10^{-12}$). Cách thưa gần như không tốn thời gian (năm đường chéo, $O(n)$; với $n$ nhỏ như vậy thời gian chủ yếu là chi phí gọi hàm), còn cách đầy tăng rất nhanh theo $n$ ($O(n^3)$, trên máy soạn tài liệu với BLAS tham chiếu còn chậm hơn nữa). Với dữ liệu theo giây trong một năm ($n\approx3\cdot10^7$), chỉ cách thưa khả thi.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C5}]
+\begin{pycode}
+ds = [(0, 0, 5), (0, 1, 3), (0, 3, 4),
+      (1, 0, 4), (1, 2, 5),
+      (2, 1, 2), (2, 3, 5), (2, 4, 1),
+      (3, 0, 5), (3, 3, 4), (3, 4, 2)]
+u, i, r = map(np.array, zip(*ds))
+R = sp.csr_array(sp.coo_array((r.astype(float), (u, i)), shape=(4, 5)))
+print("số lượt đánh giá mỗi sản phẩm:", (R != 0).sum(axis=0))
+print("điểm TB mỗi người dùng:", np.round(R.sum(axis=1) / (R != 0).sum(axis=1), 2))
+B = (R != 0).astype(float)
+C = (B.T @ B).toarray()          # C[j,k] = số người dùng đánh giá cả j và k
+print("đồng xuất hiện sản phẩm:\n", C.astype(int))
+\end{pycode}
+\begin{ketqua}
+số lượt đánh giá mỗi sản phẩm: [3 2 1 3 2]
+điểm TB mỗi người dùng: [4.   4.5  2.67 3.67]
+đồng xuất hiện sản phẩm:
+ [[3 1 1 2 1]
+ [1 2 0 2 1]
+ [1 0 1 0 0]
+ [2 2 0 3 2]
+ [1 1 0 2 2]]
+\end{ketqua}
+$C_{jk}=\sum_u B_{uj}B_{uk}$ = số người dùng đã đánh giá \emph{cả} sản phẩm $j$ lẫn $k$; đường chéo $C_{jj}$ = số lượt đánh giá sản phẩm $j$. Đây là cơ sở của gợi ý ``người mua $j$ cũng mua $k$'' (ví dụ sản phẩm 3 hay đi cùng 1 và 4). $C=B^\top B$ là ma trận Gram nên \textbf{đối xứng nửa xác định dương} (lý thuyết mục 2.4). Với dữ liệu thật, $B$ cỡ triệu$\times$trăm nghìn nhưng thưa, \code{B.T @ B} vẫn tính được ở dạng thưa --- đừng gọi \code{.toarray()} trên $B$.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C6}]
+\begin{pycode}
+rng = np.random.default_rng(0)
+xt = np.sort(rng.uniform(0, 10, 30))
+yt = np.sin(xt) + 0.1 * rng.standard_normal(30)
+def nhan(a, b, l=1.0):
+    return np.exp(-(a[:, None] - b[None, :])**2 / (2 * l**2))
+s2 = 0.01
+K = nhan(xt, xt) + s2 * np.eye(30)
+L = np.linalg.cholesky(K)
+a = sl.cho_solve((L, True), yt)                 # (K + s2 I) a = y
+xm = np.array([2.5, 5.0, 7.5])
+du_doan = nhan(xm, xt) @ a
+print("dự đoán:", np.round(du_doan, 3), " sin thật:", np.round(np.sin(xm), 3))
+logdet = 2 * np.sum(np.log(np.diag(L)))
+print(f"log det(K) qua Cholesky = {logdet:.4f},  qua slogdet = {np.linalg.slogdet(K)[1]:.4f}")
+print(f"cond(K) = {np.linalg.cond(K):.1e}, "
+      f"cond(K không có nhiễu) = {np.linalg.cond(nhan(xt, xt)):.1e}")
+\end{pycode}
+\begin{ketqua}
+dự đoán: [ 0.524 -0.913  0.925]  sin thật: [ 0.598 -0.959  0.938]
+log det(K) qua Cholesky = -82.7759,  qua slogdet = -82.7759
+cond(K) = 9.1e+02, cond(K không có nhiễu) = 2.9e+17
+\end{ketqua}
+(Biến \code{K} trong code đã gồm cả $0.01I$.) Dự đoán khá sát $\sin x$. Vì $\det(LL^\top)=(\prod\ell_{ii})^2$ nên $\log\det=2\sum\log\ell_{ii}$ --- \emph{miễn phí} sau khi có $L$, và không bị tràn số như khi tính $\det$ trực tiếp ($\det K\approx e^{-82.8}\approx10^{-36}$). Ma trận nhân Gauss \emph{không} cộng nhiễu có $\kappa\approx3\cdot10^{17}$: về lý thuyết xđd, trên máy gần suy biến (các điểm gần nhau cho hàng gần giống nhau), Cholesky có thể thất bại. Cộng $\sigma^2I$ kéo $\kappa$ về $\approx900$ --- đây là lý do tham số \code{alpha} của \code{GaussianProcessRegressor} mặc định là $10^{-10}$ chứ không phải 0.
+\end{loigiai}
+
+\end{document}

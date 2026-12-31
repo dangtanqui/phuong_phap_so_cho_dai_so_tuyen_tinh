@@ -1,0 +1,423 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 7 (BÀI TẬP)}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 7. Trị riêng và vector riêng --- Bài tập}
+\def\coversubtitle{Hiểu khái niệm, tính tay, Octave/Python với Markov, PageRank, hiệp phương sai, phân cụm phổ; có gợi ý và lời giải đầy đủ}
+\input{../_template/preamble.tex}
+\providecommand{\bv}{\mathbf{v}}
+\providecommand{\bq}{\mathbf{q}}
+\providecommand{\bone}{\mathbf{1}}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+\section*{Hướng dẫn}
+\addcontentsline{toc}{section}{Hướng dẫn}
+\begin{itemize}
+  \item Phần A: hiểu khái niệm (đúng/sai, hình học). Phần B: tính tay với số nhỏ. Phần C: Octave/Python trên tình huống dữ liệu. Độ khó tăng dần trong mỗi phần.
+  \item Các hàm \code{power\_method.m}, \code{inverse\_iteration.m}, \code{pagerank.m}, \code{qr\_algorithm.m} nằm trong thư mục \code{code/} của bài; trước khi làm phần C, gõ \code{addpath('code')} trong Octave.
+  \item Tự làm trước; chỉ đọc \textsf{Gợi ý} khi bí. Lời giải ở mục cuối; mọi con số đã được kiểm tra bằng máy.
+\end{itemize}
+
+% =====================================================================
+\section{Phần A --- Hiểu khái niệm}
+
+\begin{baitap}[title={Bài A1 (đúng hay sai? giải thích)}]
+\begin{enumerate}[label=(\alph*)]
+  \item Nếu $\lambda$ là trị riêng của $A$ thì $\lambda^2$ là trị riêng của $A^2$.
+  \item Ma trận khả nghịch không bao giờ có trị riêng $0$.
+  \item Tổng hai vector riêng của $A$ luôn là một vector riêng của $A$.
+  \item Mọi ma trận thực $2\times2$ đều có ít nhất một trị riêng thực.
+  \item $A$ và $A^\top$ có cùng trị riêng và cùng vector riêng.
+\end{enumerate}
+\end{baitap}
+
+\begin{baitap}[title={Bài A2 (đọc trị riêng từ hình học, không tính định thức)}]
+Với mỗi phép biến đổi trong $\R^2$, vẽ hình và chỉ ra trị riêng, vector riêng:
+(a) phản xạ qua trục $x_1$; (b) phản xạ qua đường $x_2=x_1$, ma trận $\begin{bmatrix}0&1\\1&0\end{bmatrix}$; (c) $\diag(2,\tfrac12)$ (kéo giãn ngang, nén dọc); (d) quay $180^\circ$.
+\end{baitap}
+
+\begin{baitap}[title={Bài A3 (trị riêng của các ma trận ``họ hàng'')}]
+Cho $A\bv=\lambda\bv$. Chứng minh $\bv$ cũng là vector riêng của $A+cI$, $cA$, $A^k$ và (khi $A$ khả nghịch) $A^{-1}$; tìm trị riêng tương ứng. Từ đó giải thích vì sao luỹ thừa nghịch đảo có dịch chuyển tìm được trị riêng gần $\mu$ nhất.
+\end{baitap}
+
+\begin{baitap}[title={Bài A4 (Markov bằng lời)}]
+Trong ví dụ thời tiết của lý thuyết, mọi cột của $P^{50}$ gần như giống nhau. (a) Giải thích bằng lời ý nghĩa của điều này. (b) Dùng $P^k=V\Lambda^kV^{-1}$, giải thích vì sao nó xảy ra. (c) Một bạn viết ma trận chuyển trạng thái theo \emph{hàng} (tổng hàng bằng 1). Bạn ấy phải tìm vector riêng của ma trận nào để có phân phối dừng?
+\end{baitap}
+
+% =====================================================================
+\section{Phần B --- Tính tay}
+
+\begin{baitap}[title={Bài B1 (chéo hoá $2\times2$)}]
+Cho $A=\begin{bmatrix}4&1\\2&3\end{bmatrix}$. (a) Tìm trị riêng và vector riêng. (b) Viết $A=V\Lambda V^{-1}$. (c) Tính $A^3$ qua chéo hoá và kiểm tra bằng nhân trực tiếp.
+\end{baitap}
+
+\begin{baitap}[title={Bài B2 (định lý phổ và dạng toàn phương)}]
+Cho $A=\begin{bmatrix}5&2\\2&2\end{bmatrix}$. (a) Tìm $Q$ trực giao và $\Lambda$ với $A=Q\Lambda Q^\top$. (b) Viết $A=\lambda_1\bq_1\bq_1^\top+\lambda_2\bq_2\bq_2^\top$ và kiểm tra. (c) Viết $f(x,y)=5x^2+4xy+2y^2$ trong toạ độ riêng; $A$ có xác định dương không? (d) Vẽ phác đường mức $f=1$, ghi hướng và độ dài bán trục.
+\end{baitap}
+
+\begin{baitap}[title={Bài B3 (ma trận $3\times3$ của lý thuyết)}]
+Chứng minh đa thức đặc trưng của $A=\begin{bmatrix}4&1&0\\1&3&1\\0&1&2\end{bmatrix}$ là $p(\lambda)=-(\lambda-3)\big((\lambda-3)^2-3\big)$. Tìm cả ba vector riêng và kiểm tra chúng đôi một vuông góc.
+\end{baitap}
+\begin{goiy}
+Khai triển định thức theo hàng 1, rồi đặt $t=\lambda-3$.
+\end{goiy}
+
+\begin{baitap}[title={Bài B4 (khách hàng dịch vụ streaming)}]
+Mỗi tháng, $80\%$ người đang đăng ký tiếp tục đăng ký, $20\%$ huỷ; $30\%$ người đã huỷ quay lại đăng ký, $70\%$ vẫn không dùng. Tháng 0 có $100\%$ đang đăng ký.
+(a) Lập ma trận $P$ (quy ước cột). (b) Tìm trị riêng, vector riêng. (c) Tìm công thức $\bx_k$. (d) Sau bao nhiêu tháng tỉ lệ đăng ký cách giá trị dài hạn dưới $1$ điểm phần trăm?
+\end{baitap}
+
+\begin{baitap}[title={Bài B5 (phương pháp luỹ thừa bằng tay)}]
+Với $A=\begin{bmatrix}2&1\\1&2\end{bmatrix}$, $\bx_0=(1,0)^\top$, tính $\bx_1=A\bx_0$, $\bx_2$, $\bx_3$ (không cần chuẩn hoá), rồi thương Rayleigh $r(\bx_3)$. So sai số với dự đoán $|\lambda_2/\lambda_1|^{2k}$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B6 (Gershgorin và xác định dương)}]
+Cho $T=\begin{bmatrix}4&-1&0\\-1&4&-1\\0&-1&4\end{bmatrix}$. (a) Vẽ các đĩa Gershgorin. (b) Suy ra $T$ xác định dương và chặn trên $\kappa_2(T)$. (c) Kiểm tra $4$ và $4\pm\sqrt2$ là trị riêng; so sánh $\kappa_2$ thật với chặn ở (b).
+\end{baitap}
+
+\begin{baitap}[title={Bài B7 (một bước thuật toán QR)}]
+Với $A=\begin{bmatrix}2&1\\1&2\end{bmatrix}$: (a) tìm $A=QR$ bằng Gram--Schmidt (bài 06); (b) tính $A_1=RQ$; (c) kiểm tra $A_1$ có cùng vết và định thức với $A$; phần tử ngoài đường chéo đã giảm bao nhiêu?
+\end{baitap}
+\begin{goiy}
+$\bq_1=(2,1)^\top/\sqrt5$; $r_{12}=\bq_1^\top(1,2)^\top$.
+\end{goiy}
+
+\begin{baitap}[title={Bài B8 (Laplacian của đường thẳng 3 đỉnh)}]
+Đồ thị $1-2-3$ (hai cạnh). (a) Lập $L=D-W$. (b) Kiểm tra $(1,1,1)$, $(1,0,-1)$, $(1,-2,1)$ là vector riêng, tìm trị riêng. (c) Vector Fiedler chia đồ thị thế nào? Vì sao đỉnh 2 nhận giá trị 0?
+\end{baitap}
+
+% =====================================================================
+\section{Phần C --- Octave/Python với dữ liệu}
+
+\begin{baitap}[title={Bài C1 (thị phần ba nhà mạng --- ba cách)}]
+Ba nhà mạng X, Y, Z với ma trận chuyển (quy ước cột)
+$P=\begin{bmatrix}0{,}85&0{,}10&0{,}05\\0{,}10&0{,}80&0{,}15\\0{,}05&0{,}10&0{,}80\end{bmatrix}$.
+Tìm thị phần dài hạn bằng (a) lặp $\bx_{k+1}=P\bx_k$ tới khi thay đổi $<10^{-12}$; (b) \code{eig}; (c) giải hệ tuyến tính $(P-I)\boldsymbol\pi=\bzero$, $\sum\pi_i=1$ bằng \code{\textbackslash}. Giải thích số vòng lặp ở (a) qua $|\lambda_2|$.
+\end{baitap}
+\begin{goiy}
+Hệ $(P-I)\boldsymbol\pi=\bzero$ có hạng 2 (vì sao?). Thay một phương trình bằng $\pi_1+\pi_2+\pi_3=1$.
+\end{goiy}
+
+\begin{baitap}[title={Bài C2 (tốc độ phương pháp luỹ thừa)}]
+Tạo ma trận đối xứng $50\times50$ có trị riêng $10$, $10t$ và $48$ trị riêng trải đều trong $[1,5]$, với $t\in\{0{,}5;\ 0{,}9;\ 0{,}99\}$. Chạy \code{power\_method} (tol $10^{-8}$) và ghi số vòng. Số vòng tăng thế nào khi $t\to1$? So với ước lượng $\log(\text{tol})/\log t$.
+\end{baitap}
+
+\begin{baitap}[title={Bài C3 (PageRank: trang rác và hệ số giảm chấn)}]
+Dùng website 6 trang của lý thuyết. (a) Thêm 3 trang rác 7, 8, 9 trỏ vào nhau và cùng trỏ vào Blog (trang 4). Thứ hạng của Blog thay đổi thế nào? (b) Chạy lại website gốc với $\alpha=0{,}5;\ 0{,}85;\ 0{,}99$: số vòng lặp và PageRank thay đổi ra sao? Vì sao $\alpha=0{,}99$ không cần nhiều vòng hơn hẳn?
+\end{baitap}
+
+\begin{baitap}[title={Bài C4 (ma trận tương quan của bộ \code{iris})}]
+Với \code{load\_iris} (150 bông hoa, 4 đặc trưng), chuẩn hoá từng cột, lập ma trận tương quan $C$ ($4\times4$). (a) Tính trị riêng, vector riêng bằng \code{eigh}; kiểm tra tổng trị riêng bằng vết. (b) Bao nhiêu phần trăm ``phương sai'' nằm trên hướng riêng đầu tiên? Đọc vector riêng đó. (c) Gershgorin cho chặn nào? Có ích không?
+\end{baitap}
+
+\begin{baitap}[title={Bài C5 (trị riêng nhỏ nhất của ma trận truyền nhiệt)}]
+Ma trận ba đường chéo $T=\operatorname{tridiag}(-1,2,-1)$ cỡ $n$ (bài 05) có trị riêng $\lambda_j=2-2\cos\frac{j\pi}{n+1}$. Với $n=50,100,200$: dùng \code{inverse\_iteration} với $\mu=0$ tìm $\lambda_{\min}$, so với công thức, đếm số vòng, và tính $\kappa_2(T)=\lambda_{\max}/\lambda_{\min}$. $\kappa_2$ tăng theo $n$ như thế nào? Điều đó báo trước gì cho bài 09--10?
+\end{baitap}
+
+\begin{baitap}[title={Bài C6 (tự cài phân cụm phổ trên hai vòng tròn)}]
+Sinh \code{make\_circles(n\_samples=400, factor=0.4, noise=0.05, random\_state=0)}. Dựng đồ thị 8 láng giềng gần nhất (đối xứng hoá), Laplacian $L$, rồi chạy k-means trên 2 vector riêng nhỏ nhất của $L$. So sánh với k-means trên dữ liệu gốc bằng ARI. Có bao nhiêu trị riêng bằng 0, và điều đó nói gì về đồ thị?
+\end{baitap}
+\begin{goiy}
+\code{sklearn.neighbors.kneighbors\_graph}; \code{np.maximum(W, W.T)}; số trị riêng $0$ của Laplacian = số thành phần liên thông.
+\end{goiy}
+
+% =====================================================================
+\section{Lời giải}
+
+\subsection*{Phần A}
+\begin{loigiai}[title={A1}]
+(a) \textbf{Đúng.} $A^2\bv=A(\lambda\bv)=\lambda A\bv=\lambda^2\bv$.
+
+(b) \textbf{Đúng.} Trị riêng $0$ nghĩa là có $\bv\ne\bzero$ với $A\bv=\bzero$, tức $A$ suy biến. (Hoặc: $\det A=\prod\lambda_i\ne0$.)
+
+(c) \textbf{Sai.} Với $A=\diag(1,2)$: $\be_1,\be_2$ là vector riêng nhưng $A(\be_1+\be_2)=(1,2)^\top$ không cùng phương với $(1,1)^\top$. Chỉ đúng khi hai vector cùng ứng với \emph{một} trị riêng (và tổng khác $\bzero$).
+
+(d) \textbf{Sai.} Phép quay $90^\circ$ có trị riêng $\pm i$.
+
+(e) \textbf{Sai một nửa.} Cùng trị riêng (vì $\det(A^\top-\lambda I)=\det(A-\lambda I)$), nhưng vector riêng nói chung khác. Ví dụ $A=\begin{bmatrix}1&1\\0&2\end{bmatrix}$: $A$ có vector riêng $(1,0)^\top$ cho $\lambda=1$, còn $A^\top=\begin{bmatrix}1&0\\1&2\end{bmatrix}$ có $A^\top(1,0)^\top=(1,1)^\top$ --- không phải vector riêng; vector riêng của $A^\top$ cho $\lambda=1$ là $(1,-1)^\top$.
+\end{loigiai}
+
+\begin{loigiai}[title={A2}]
+(a) Phản xạ qua trục $x_1$: vector trên trục $x_1$ giữ nguyên ($\lambda=1$, $\bv=\be_1$), vector trên trục $x_2$ bị lật ($\lambda=-1$, $\bv=\be_2$).
+
+(b) Phản xạ qua $x_2=x_1$: $(1,1)$ nằm trên gương, $\lambda=1$; $(1,-1)$ vuông góc gương, bị lật, $\lambda=-1$. Kiểm tra: $\begin{bmatrix}0&1\\1&0\end{bmatrix}\begin{bmatrix}1\\-1\end{bmatrix}=\begin{bmatrix}-1\\1\end{bmatrix}$.
+
+(c) $\diag(2,\tfrac12)$: $\lambda=2$ với $\be_1$, $\lambda=\tfrac12$ với $\be_2$. Ma trận đường chéo: trị riêng là các phần tử chéo, vector riêng là các trục.
+
+(d) Quay $180^\circ$ = $-I$: mọi vector đều bị lật, $\lambda=-1$ (kép), \emph{mọi} vector khác $\bzero$ đều là vector riêng.
+\end{loigiai}
+
+\begin{loigiai}[title={A3}]
+\begin{itemize}
+  \item $(A+cI)\bv=A\bv+c\bv=(\lambda+c)\bv$: trị riêng $\lambda+c$.
+  \item $(cA)\bv=c\lambda\bv$: trị riêng $c\lambda$.
+  \item $A^k\bv=\lambda^k\bv$ (quy nạp như A1(a)).
+  \item $A$ khả nghịch nên $\lambda\ne0$ (A1(b)). Nhân $A^{-1}$ vào $A\bv=\lambda\bv$: $\bv=\lambda A^{-1}\bv$, tức $A^{-1}\bv=\frac1\lambda\bv$.
+\end{itemize}
+Gộp hai ý: $(A-\mu I)^{-1}$ có cùng vector riêng với $A$ và trị riêng $\frac1{\lambda_i-\mu}$. Trị riêng $\lambda_j$ gần $\mu$ nhất cho $\big|\frac1{\lambda_j-\mu}\big|$ lớn nhất, nên phương pháp luỹ thừa áp dụng cho $(A-\mu I)^{-1}$ hội tụ về $\bv_j$.
+\end{loigiai}
+
+\begin{loigiai}[title={A4}]
+(a) Cột $j$ của $P^{50}$ là phân phối thời tiết sau 50 ngày nếu hôm nay là trạng thái $j$. Các cột như nhau nghĩa là: sau 50 ngày, thời tiết hôm nay \emph{không còn ảnh hưởng}; chuỗi đã ``quên'' điểm xuất phát.
+
+(b) $P^k=V\Lambda^kV^{-1}$ với $\Lambda^k=\diag(1,\,0{,}4732^k,\,0{,}1268^k)\to\diag(1,0,0)$. Do đó $P^k\to\bv_1\mathbf w_1^\top$ với $\bv_1$ là cột 1 của $V$ và $\mathbf w_1^\top$ là hàng 1 của $V^{-1}$: ma trận hạng 1. Vì $\bone^\top P=\bone^\top$ nên $\bone^\top P^k=\bone^\top$, kéo theo (khi $\bv_1$ chuẩn hoá tổng 1) $\mathbf w_1=\bone$. Vậy $P^k\to\boldsymbol\pi\bone^\top$: mọi cột bằng $\boldsymbol\pi$.
+
+(c) Với quy ước hàng, $\boldsymbol\pi_{k+1}^\top=\boldsymbol\pi_k^\top P_{\text{hàng}}$, phân phối dừng thoả $\boldsymbol\pi^\top P_{\text{hàng}}=\boldsymbol\pi^\top$, tức $P_{\text{hàng}}^\top\boldsymbol\pi=\boldsymbol\pi$: vector riêng của $P_{\text{hàng}}^\top$ ứng với trị riêng $1$ (trong NumPy: \code{np.linalg.eig(P.T)}).
+\end{loigiai}
+
+\subsection*{Phần B}
+\begin{loigiai}[title={B1}]
+(a) Vết $7$, định thức $12-2=10$: $p(\lambda)=\lambda^2-7\lambda+10=(\lambda-5)(\lambda-2)$.\\
+$\lambda_1=5$: $A-5I=\begin{bmatrix}-1&1\\2&-2\end{bmatrix}$, hàng 1: $v_2=v_1$, $\bv_1=(1,1)^\top$.\\
+$\lambda_2=2$: $A-2I=\begin{bmatrix}2&1\\2&1\end{bmatrix}$, hàng 1: $v_2=-2v_1$, $\bv_2=(1,-2)^\top$.
+
+(b) $V=\begin{bmatrix}1&1\\1&-2\end{bmatrix}$, $\det V=-3$, $V^{-1}=\frac{1}{-3}\begin{bmatrix}-2&-1\\-1&1\end{bmatrix}=\frac13\begin{bmatrix}2&1\\1&-1\end{bmatrix}$, $\Lambda=\diag(5,2)$.
+
+(c) $V\Lambda^3=\begin{bmatrix}125&8\\125&-16\end{bmatrix}$, $A^3=\frac13\begin{bmatrix}250+8&125-8\\250-16&125+16\end{bmatrix}=\begin{bmatrix}86&39\\78&47\end{bmatrix}$.\\
+Trực tiếp: $A^2=\begin{bmatrix}18&7\\14&11\end{bmatrix}$, $A^3=A^2A=\begin{bmatrix}72+14&18+21\\56+22&14+33\end{bmatrix}=\begin{bmatrix}86&39\\78&47\end{bmatrix}$. Khớp. Octave: \code{eig([4 1; 2 3])'} cho \code{5 2}.
+\end{loigiai}
+
+\begin{loigiai}[title={B2}]
+(a) Vết $7$, định thức $6$: $\lambda^2-7\lambda+6=(\lambda-6)(\lambda-1)$. $\lambda_1=6$: $A-6I=\begin{bmatrix}-1&2\\2&-4\end{bmatrix}$, $v_1=2v_2$, $\bq_1=\frac1{\sqrt5}(2,1)^\top$. $\lambda_2=1$: $A-I=\begin{bmatrix}4&2\\2&1\end{bmatrix}$, $v_2=-2v_1$, $\bq_2=\frac1{\sqrt5}(1,-2)^\top$. $\bq_1^\top\bq_2=(2-2)/5=0$. $Q=[\bq_1\ \bq_2]$, $\Lambda=\diag(6,1)$.
+
+(b) $6\cdot\frac15\begin{bmatrix}4&2\\2&1\end{bmatrix}+1\cdot\frac15\begin{bmatrix}1&-2\\-2&4\end{bmatrix}=\frac15\begin{bmatrix}25&10\\10&10\end{bmatrix}=\begin{bmatrix}5&2\\2&2\end{bmatrix}$.
+
+(c) $f=\bx^\top A\bx$ (hệ số $xy$ là $2a_{12}=4$). Với $y_1=\bq_1^\top\bx=(2x+y)/\sqrt5$, $y_2=(x-2y)/\sqrt5$: $f=6y_1^2+y_2^2$. Hai trị riêng dương nên $A$ xác định dương.
+
+(d) Ellipse, trục ngắn theo $\bq_1$ dài $1/\sqrt6\approx0{,}41$, trục dài theo $\bq_2$ dài $1$. (Octave \code{eig} trả về thứ tự tăng dần $1, 6$, với vector riêng $(0{,}4472;-0{,}8944)$ và $(-0{,}8944;-0{,}4472)$ --- chính là $\bq_2$ và $-\bq_1$.)
+\end{loigiai}
+
+\begin{loigiai}[title={B3}]
+Khai triển theo hàng 1:
+\[
+\det(A-\lambda I)=(4-\lambda)\big[(3-\lambda)(2-\lambda)-1\big]-1\cdot\big[1\cdot(2-\lambda)-1\cdot 0\big].
+\]
+Đặt $t=\lambda-3$: $4-\lambda=1-t$, $3-\lambda=-t$, $2-\lambda=-1-t$. Khi đó
+\[
+(1-t)\big[t(1+t)-1\big]+(1+t)=(1-t)(t^2+t-1)+1+t=-t^3+3t=-t(t^2-3).
+\]
+Vậy $p(\lambda)=-(\lambda-3)\big((\lambda-3)^2-3\big)$, trị riêng $3$, $3\pm\sqrt3$.
+
+Vector riêng: giải $(A-\lambda I)\bv=\bzero$ từ hàng 1 và hàng 3: $(4-\lambda)v_1+v_2=0$, $v_2+(2-\lambda)v_3=0$, tức $v_2=(\lambda-4)v_1$ và $v_3=v_2/(\lambda-2)$.
+\begin{itemize}
+  \item $\lambda=3$: $v_2=-v_1$, $v_3=v_2/1=-v_1$. $\bv=(1,-1,-1)^\top$. Kiểm tra hàng 2: $1\cdot1+0\cdot(-1)+1\cdot(-1)=0$. Đúng.
+  \item $\lambda=3+\sqrt3$: $v_2=(\lambda-4)v_1=(\sqrt3-1)v_1$, $v_3=v_2/(\lambda-2)=\frac{\sqrt3-1}{1+\sqrt3}v_1=(2-\sqrt3)v_1$. $\bv=(1,\ \sqrt3-1,\ 2-\sqrt3)^\top\approx(1;\,0{,}732;\,0{,}268)$; chuẩn hoá được $(0{,}7887;\,0{,}5774;\,0{,}2113)$ như kết quả \code{power\_method} trong lý thuyết.
+  \item $\lambda=3-\sqrt3$: tương tự $\bv=(1,\ -\sqrt3-1,\ 2+\sqrt3)^\top$.
+\end{itemize}
+Tích vô hướng: $(1,-1,-1)\cdot(1,\sqrt3-1,2-\sqrt3)=1-\sqrt3+1-2+\sqrt3=0$; $(1,-1,-1)\cdot(1,-\sqrt3-1,2+\sqrt3)=1+\sqrt3+1-2-\sqrt3=0$; $(1,\sqrt3-1,2-\sqrt3)\cdot(1,-\sqrt3-1,2+\sqrt3)=1-(3-1)+(4-3)=0$. Đôi một vuông góc, đúng định lý phổ.
+\end{loigiai}
+
+\begin{loigiai}[title={B4}]
+(a) Trạng thái 1 = đăng ký, 2 = đã huỷ. $P=\begin{bmatrix}0{,}8&0{,}3\\0{,}2&0{,}7\end{bmatrix}$ (cột 1: người đang đăng ký đi đâu).
+
+(b) Vết $1{,}5$, định thức $0{,}56-0{,}06=0{,}5$: $\lambda^2-1{,}5\lambda+0{,}5=(\lambda-1)(\lambda-0{,}5)$. $\lambda=1$: $-0{,}2v_1+0{,}3v_2=0\Rightarrow\bv_1=(3,2)$, chuẩn hoá tổng 1: $(0{,}6;\,0{,}4)$. $\lambda=0{,}5$: $0{,}3v_1+0{,}3v_2=0\Rightarrow\bv_2=(1,-1)$.
+
+(c) $\bx_0=(1,0)=c_1(0{,}6;0{,}4)+c_2(1,-1)$: $1=0{,}6c_1+c_2$, $0=0{,}4c_1-c_2$. Cộng: $c_1=1$, $c_2=0{,}4$. Vậy
+\[
+\bx_k=\begin{bmatrix}0{,}6\\0{,}4\end{bmatrix}+0{,}4\cdot0{,}5^k\begin{bmatrix}1\\-1\end{bmatrix}.
+\]
+Kiểm tra $k=1$: $0{,}6+0{,}2=0{,}8$. Đúng.
+
+(d) Cần $0{,}4\cdot0{,}5^k<0{,}01$, tức $0{,}5^k<0{,}025$. $0{,}5^5=0{,}03125$ (chưa đủ: sai lệch $1{,}25\%$), $0{,}5^6=0{,}015625$ (sai lệch $0{,}625\%$). Đáp số: \textbf{6 tháng}. Dài hạn $60\%$ khách đăng ký.
+\end{loigiai}
+
+\begin{loigiai}[title={B5}]
+$\bx_1=(2,1)$, $\bx_2=A\bx_1=(5,4)$, $\bx_3=A\bx_2=(14,13)$. $A\bx_3=(41,40)$.
+\[
+r(\bx_3)=\frac{14\cdot41+13\cdot40}{14^2+13^2}=\frac{574+520}{365}=\frac{1094}{365}\approx2{,}997260 .
+\]
+Sai số $3-2{,}99726=2{,}74\cdot10^{-3}$. Tỉ số $|\lambda_2/\lambda_1|=1/3$, nên sai số Rayleigh giảm như $(1/3)^{2k}$: $(1/3)^6\approx1{,}37\cdot10^{-3}$ --- cùng bậc (hằng số phụ thuộc $\bx_0$). Thật vậy, $\bx_0=\frac12(1,1)+\frac12(1,-1)$ nên $\bx_3=\frac12(27,27)+\frac12(1,-1)$, tỉ lệ thành phần ``sai'' là $1/27$. (Kiểm tra máy: \code{(x'*A*x)/(x'*x)} cho \code{2.997260}.)
+\end{loigiai}
+
+\begin{loigiai}[title={B6}]
+(a) Đĩa hàng 1 và 3: tâm 4, bán kính 1, tức $[3,5]$ trên trục thực; hàng 2: tâm 4, bán kính 2, tức $[2,6]$. Hợp là đĩa tâm 4 bán kính 2.
+
+(b) $T$ đối xứng nên trị riêng thực, nằm trong $[2,6]$: đều dương, $T$ xác định dương. $\kappa_2=\lambda_{\max}/\lambda_{\min}\le6/2=3$.
+
+(c) $T-4I=\begin{bmatrix}0&-1&0\\-1&0&-1\\0&-1&0\end{bmatrix}$ có hàng 1 và hàng 3 bằng nhau nên $\det(T-4I)=0$: $\lambda=4$ là trị riêng, với vector riêng $(1,0,-1)$ (kiểm tra: $T(1,0,-1)^\top=(4,0,-4)^\top$). Hai trị riêng còn lại: vết $12=4+\lambda_2+\lambda_3$ và, khai triển theo hàng 1, $\det T=4(16-1)-(-1)\big((-1)\cdot4-0\big)=60-4=56=4\lambda_2\lambda_3$ cho $\lambda_2+\lambda_3=8$, $\lambda_2\lambda_3=14$, tức $\lambda^2-8\lambda+14=0$, $\lambda=4\pm\sqrt2\approx2{,}5858;\ 5{,}4142$ (khớp \code{eig(T)}). $\kappa_2=5{,}4142/2{,}5858\approx2{,}09<3$.
+\end{loigiai}
+
+\begin{loigiai}[title={B7}]
+(a) $\bq_1=(2,1)/\sqrt5$, $r_{11}=\sqrt5$. $r_{12}=\bq_1^\top(1,2)=4/\sqrt5$. $(1,2)-\frac45(2,1)=(-\frac35,\frac65)$, độ dài $\frac{3}{\sqrt5}=r_{22}$, $\bq_2=(-1,2)/\sqrt5$.
+\[
+Q=\tfrac1{\sqrt5}\begin{bmatrix}2&-1\\1&2\end{bmatrix},\qquad R=\begin{bmatrix}\sqrt5&4/\sqrt5\\0&3/\sqrt5\end{bmatrix}.
+\]
+(b) $RQ=\frac1{\sqrt5}\begin{bmatrix}2\sqrt5+\frac4{\sqrt5}&-\sqrt5+\frac8{\sqrt5}\\[2pt]\frac3{\sqrt5}&\frac6{\sqrt5}\end{bmatrix}=\begin{bmatrix}2{,}8&0{,}6\\0{,}6&1{,}2\end{bmatrix}$.
+
+(c) Vết $2{,}8+1{,}2=4$, định thức $3{,}36-0{,}36=3$: như $A$. Phần tử ngoài chéo giảm từ $1$ xuống $0{,}6$; đường chéo $(2{,}8;\,1{,}2)$ đã tiến về $(3;\,1)$. Octave \code{qr} chọn dấu khác nên in \code{A1 = [2.8 -0.6; -0.6 1.2]} --- tương đương (đổi dấu $\bq_2$).
+\end{loigiai}
+
+\begin{loigiai}[title={B8}]
+(a) Bậc: $d=(1,2,1)$. $L=\begin{bmatrix}1&-1&0\\-1&2&-1\\0&-1&1\end{bmatrix}$.
+
+(b) $L(1,1,1)^\top=(0,0,0)$: $\lambda=0$. $L(1,0,-1)^\top=(1,0,-1)$: $\lambda=1$. $L(1,-2,1)^\top=(1+2,\,-1-4-1,\,2+1)=(3,-6,3)$: $\lambda=3$. Octave: \code{0 1 3} (in ra $3{,}9\cdot10^{-17}$ thay cho 0).
+
+(c) Vector Fiedler $(1,0,-1)$: đỉnh 1 dương, đỉnh 3 âm, đỉnh 2 bằng 0 --- đỉnh 2 nằm chính giữa, đối xứng, nên ``không thuộc phe nào''. Trong thực tế đỉnh ở biên cụm có giá trị Fiedler gần 0 (như đỉnh 3, 4 trong ví dụ hai tam giác).
+\end{loigiai}
+
+\subsection*{Phần C}
+\begin{loigiai}[title={C1}]
+\begin{lstlisting}
+% 3 nhà mạng X, Y, Z; cột j = khách của mạng j tháng sau đi đâu
+P = [0.85 0.10 0.05;
+     0.10 0.80 0.15;
+     0.05 0.10 0.80];
+% (a) luỹ thừa
+x = [1/3; 1/3; 1/3];
+for k = 1:200
+  x_moi = P * x;
+  if norm(x_moi - x, 1) < 1e-12, break; end
+  x = x_moi;
+end
+printf("(a) luy thua: %d vong\n", k); disp(x_moi')
+% (b) eig
+[V, D] = eig(P); [~, i] = min(abs(diag(D) - 1));
+pi_b = V(:, i) / sum(V(:, i)); disp(pi_b')
+lam = sort(abs(diag(D)), 'descend')'
+% (c) giải hệ (P - I) pi = 0 thay một phương trình bằng sum(pi) = 1
+M = P - eye(3);  M(3, :) = 1;
+pi_c = M \ [0; 0; 1]; disp(pi_c')
+\end{lstlisting}
+\begin{ketqua}
+(a) luy thua: 96 vong
+   0.3448   0.3793   0.2759
+   0.3448   0.3793   0.2759
+lam =
+   1.0000   0.7809   0.6691
+
+   0.3448   0.3793   0.2759
+\end{ketqua}
+Ba cách cho cùng $\boldsymbol\pi=(10/29,\ 11/29,\ 8/29)\approx(34{,}5\%;\ 37{,}9\%;\ 27{,}6\%)$: mạng Y dẫn đầu dù giữ khách kém X, vì nhận nhiều khách từ Z. Hệ $(P-I)\boldsymbol\pi=\bzero$ có hạng 2 vì tổng ba hàng của $P-I$ bằng $\bzero^\top$ (mỗi cột của $P$ tổng 1), nên một phương trình thừa; thay nó bằng $\sum\pi_i=1$. Số vòng: sai lệch giảm như $|\lambda_2|^k=0{,}7809^k$; $0{,}7809^{96}\approx5\cdot10^{-11}$, cỡ ngưỡng sau khi nhân hằng số. Với ma trận nhỏ, cách (c) (một lần giải LU) là tốt nhất; với ma trận cực lớn và thưa, cách (a).
+\end{loigiai}
+
+\begin{loigiai}[title={C2}]
+\begin{lstlisting}
+rand("seed", 2); randn("seed", 2);
+[Q, ~] = qr(randn(50));
+for ti_so = [0.5 0.9 0.99]
+  d = [10; 10 * ti_so; linspace(1, 5, 48)'];
+  A = Q * diag(d) * Q';  A = (A + A') / 2;
+  [lam, v, k] = power_method(A, ones(50, 1), 1e-8, 100000);
+  printf("ti so %.2f : %6d vong, lambda = %.8f\n", ti_so, k, lam);
+end
+\end{lstlisting}
+\begin{ketqua}
+ti so 0.50 :     31 vong, lambda = 10.00000000
+ti so 0.90 :    187 vong, lambda = 10.00000000
+ti so 0.99 :   1731 vong, lambda = 10.00000000
+\end{ketqua}
+Phần dư giảm như $t^k$, nên số vòng $\approx\log(\text{tol}/\text{phần dư ban đầu})/\log t$. Với tol $=10^{-8}$ và phần dư ban đầu cỡ vài đơn vị: $t=0{,}5$: $\approx30$; $t=0{,}9$: $\approx190$; $t=0{,}99$: $\approx1900$. Khớp bậc độ lớn. Khi $t\to1$, $\log t\approx t-1$, số vòng tăng như $1/(1-t)$: khoảng cách giữa hai trị riêng đầu càng nhỏ, phương pháp càng chậm. (Lanczos ở bài 10 khắc phục điều này.)
+\end{loigiai}
+
+\begin{loigiai}[title={C3}]
+\begin{lstlisting}
+W = zeros(6);
+W(1,[2 3 4]) = 1; W(2,[1 3]) = 1; W(3,[1 5]) = 1; W(4,[3 5 6]) = 1; W(5,1) = 1;
+r0 = pagerank(W, 0.85);
+% thêm 3 trang rác 7, 8, 9: trỏ vào nhau và cùng trỏ vào Blog (trang 4)
+W2 = zeros(9); W2(1:6, 1:6) = W;
+W2(7, [4 8 9]) = 1; W2(8, [4 7 9]) = 1; W2(9, [4 7 8]) = 1;
+r2 = pagerank(W2, 0.85);
+printf("Blog truoc: %.4f (hang %d)\n", r0(4), find(sort(r0, 'descend') == r0(4), 1));
+[~, tt] = sort(r2, 'descend');
+printf("Blog sau  : %.4f (hang %d trong 9)\n", r2(4), find(tt == 4));
+disp(tt')
+for a = [0.5 0.85 0.99]
+  [r, k] = pagerank(W, a);
+  printf("alpha = %.2f : %4d vong, r = %s\n", a, k, mat2str(r', 4));
+end
+\end{lstlisting}
+\begin{ketqua}
+Blog truoc: 0.1235 (hang 4)
+Blog sau  : 0.1369 (hang 3 trong 9)
+   1   3   4   5   2   6   7   8   9
+alpha = 0.50 :   22 vong, r = [0.2568 0.1358 0.1923 0.1358 0.1637 0.1156]
+alpha = 0.85 :   39 vong, r = [0.3126 0.1235 0.211 0.1235 0.1595 0.06989]
+alpha = 0.99 :   50 vong, r = [0.3338 0.12 0.219 0.12 0.1578 0.04942]
+\end{ketqua}
+(a) Blog (đồng hạng 4 với Tin tức trước đó) vượt lên hạng 3, trên Liên hệ. Trang rác không ai thật trỏ tới, nên chúng chỉ có ``vốn'' từ bước nhảy ngẫu nhiên $(1-\alpha)/n$; chúng đứng cuối bảng nhưng dồn vốn đó cho Blog. Đây là nguyên lý của ``trang trại liên kết''; hệ số giảm chấn giới hạn tác động (mỗi trang rác chỉ có $\approx(1-\alpha)/n$ để cho đi).
+
+(b) $\alpha$ lớn: PageRank phản ánh cấu trúc link nhiều hơn (Trang chủ $0{,}257\to0{,}334$, trang PDF cụt $0{,}116\to0{,}049$); $\alpha$ nhỏ: các trang tiến về bằng nhau $1/6$. Số vòng lặp chỉ tăng nhẹ ($22\to50$) vì $|\lambda_2(G)|=\alpha|\lambda_2(\widehat H)|$ và với website này $|\lambda_2(\widehat H)|\approx0{,}5055/0{,}85\approx0{,}59$ khá nhỏ. Định lý chỉ cho \emph{chặn trên} $|\lambda_2|\le\alpha$; với web thật (có nhiều cụm gần tách rời) $|\lambda_2(\widehat H)|\approx1$ và khi đó $\alpha=0{,}99$ cần hàng nghìn vòng --- lý do Google chọn $0{,}85$.
+\end{loigiai}
+
+\begin{loigiai}[title={C4}]
+\begin{pycode}
+import numpy as np
+np.set_printoptions(precision=4, suppress=True)
+from sklearn.datasets import load_iris
+X = load_iris().data                       # 150 bông hoa x 4 đặc trưng (cm)
+Z = (X - X.mean(axis=0)) / X.std(axis=0, ddof=1)   # chuẩn hoá từng cột
+C = Z.T @ Z / (len(Z) - 1)                 # ma trận tương quan 4x4
+print(C)
+lam, Q = np.linalg.eigh(C)
+lam, Q = lam[::-1], Q[:, ::-1]             # sắp giảm dần
+print(lam, lam.sum())
+print(lam / lam.sum())
+print(Q[:, 0])
+R = np.abs(C).sum(axis=1) - 1              # bán kính Gershgorin
+print(R)
+\end{pycode}
+\begin{ketqua}
+[[ 1.     -0.1176  0.8718  0.8179]
+ [-0.1176  1.     -0.4284 -0.3661]
+ [ 0.8718 -0.4284  1.      0.9629]
+ [ 0.8179 -0.3661  0.9629  1.    ]]
+[2.9185 0.914  0.1468 0.0207] 4.000000000000001
+[0.7296 0.2285 0.0367 0.0052]
+[-0.5211  0.2693 -0.5804 -0.5649]
+[1.8073 0.9121 2.2631 2.1469]
+\end{ketqua}
+(a) Tổng trị riêng $=4=$ vết (bốn số 1 trên đường chéo). (b) Hướng đầu giữ $73\%$, hai hướng đầu $96\%$: dữ liệu 4 chiều gần như nằm trên một mặt phẳng. Vector riêng đầu có ba thành phần cùng dấu và cỡ $0{,}52$--$0{,}58$ (chiều dài đài, chiều dài và rộng cánh hoa) và thành phần nhỏ ngược dấu cho chiều rộng đài: nó đo ``kích thước tổng thể của hoa''. (Dấu chung có thể đảo.) Bài 08 gọi đây là thành phần chính thứ nhất. (c) Gershgorin: mọi trị riêng trong $[1-2{,}26;\ 1+2{,}26]=[-1{,}26;\ 3{,}26]$. Chặn trên $3{,}26$ khá sát $2{,}92$, nhưng không chứng minh được $C$ nửa xác định dương (chặn dưới âm) --- vì các tương quan lớn, ma trận xa chéo trội.
+\end{loigiai}
+
+\begin{loigiai}[title={C5}]
+\begin{lstlisting}
+for n = [50 100 200]
+  e = ones(n, 1);
+  T = spdiags([-e 2*e -e], -1:1, n, n);
+  [lam, v, k] = inverse_iteration(full(T), 0, ones(n, 1), 1e-10);
+  dung = 2 - 2*cos(pi/(n+1));
+  lmax = 2 - 2*cos(n*pi/(n+1));
+  printf("n = %3d: lambda_min = %.6e (dung %.6e), %d vong, kappa = %.1f\n", ...
+         n, lam, dung, k, lmax/lam);
+end
+\end{lstlisting}
+\begin{ketqua}
+n =  50: lambda_min = 3.793343e-03 (dung 3.793343e-03), 9 vong, kappa = 1053.5
+n = 100: lambda_min = 9.674354e-04 (dung 9.674354e-04), 8 vong, kappa = 4133.6
+n = 200: lambda_min = 2.442861e-04 (dung 2.442861e-04), 8 vong, kappa = 16373.2
+\end{ketqua}
+Luỹ thừa nghịch đảo với $\mu=0$ hội tụ trong 8--9 vòng vì $\lambda_1/\lambda_2\approx1/4$ (với $j$ nhỏ, $\lambda_j\approx(j\pi/(n+1))^2$). Mỗi lần $n$ gấp đôi, $\kappa_2$ gấp khoảng 4: $\kappa_2\approx\frac{4(n+1)^2}{\pi^2}$, tăng như $n^2$. Báo trước: các phương pháp lặp (Jacobi, gradient liên hợp) có tốc độ phụ thuộc $\kappa$ hoặc $\sqrt\kappa$, nên lưới càng mịn, số vòng lặp càng tăng --- bài 09--10 sẽ đo điều này và dùng tiền điều kiện để giảm $\kappa$. (Ở đây dùng \code{full(T)} cho đơn giản; với $n$ lớn nên giữ dạng thưa vì \code{lu} của ma trận ba đường chéo không bị fill-in.)
+\end{loigiai}
+
+\begin{loigiai}[title={C6}]
+\begin{pycode}
+from sklearn.datasets import make_circles
+from sklearn.neighbors import kneighbors_graph
+from sklearn.cluster import KMeans
+from sklearn.metrics import adjusted_rand_score
+X, y = make_circles(n_samples=400, factor=0.4, noise=0.05, random_state=0)
+Wk = kneighbors_graph(X, n_neighbors=8).toarray()
+W = np.maximum(Wk, Wk.T)                   # đối xứng hoá: i~j nếu một trong hai là láng giềng
+L = np.diag(W.sum(axis=1)) - W             # Laplacian
+lam, V = np.linalg.eigh(L)
+print(lam[:4])
+E = V[:, :2]                               # toạ độ mới: 2 vector riêng nhỏ nhất
+nhan = KMeans(n_clusters=2, n_init=10, random_state=0).fit_predict(E)
+print("ARI pho   :", round(adjusted_rand_score(y, nhan), 3))
+km = KMeans(n_clusters=2, n_init=10, random_state=0).fit_predict(X)
+print("ARI KMeans :", round(adjusted_rand_score(y, km), 3))
+\end{pycode}
+\begin{ketqua}
+[-0.     -0.      0.0309  0.0359]
+ARI pho   : 1.0
+ARI KMeans : -0.002
+\end{ketqua}
+Có \textbf{hai} trị riêng bằng 0: đồ thị láng giềng có đúng hai thành phần liên thông (vòng trong và vòng ngoài không có cạnh nối). Lý do: với mỗi thành phần, vector chỉ thị của nó (1 trên thành phần, 0 ngoài) cho $\bx^\top L\bx=\sum_{\text{cạnh}}(x_i-x_j)^2=0$. Không gian riêng của $0$ là hai chiều, nên \code{eigh} có thể trả về một tổ hợp bất kỳ của hai vector chỉ thị --- vì vậy \emph{không} chỉ lấy dấu vector thứ hai, mà chạy k-means trên cả hai vector riêng đầu: các điểm cùng vòng có toạ độ mới trùng nhau, k-means tách hoàn hảo (ARI $=1$). K-means trên toạ độ gốc thất bại hoàn toàn (ARI $\approx0$) vì hai vòng tròn đồng tâm có cùng tâm.
+\end{loigiai}
+
+\end{document}

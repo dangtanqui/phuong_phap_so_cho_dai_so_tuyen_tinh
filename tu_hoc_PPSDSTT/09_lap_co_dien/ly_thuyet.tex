@@ -1,0 +1,1110 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 9: PHƯƠNG PHÁP LẶP CỔ ĐIỂN}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 9. Phương pháp lặp cho hệ lớn}
+\def\coversubtitle{Jacobi, Gauss--Seidel, SOR: đoán -- kiểm -- sửa thay cho phân rã. Hội tụ qua bán kính phổ; bài toán truyền nhiệt 2D; PageRank, lan truyền nhãn và coordinate descent trong KHDL}
+\input{../_template/preamble.tex}
+\providecommand{\br}{\mathbf{r}}
+\providecommand{\bv}{\mathbf{v}}
+\providecommand{\bff}{\mathbf{f}}
+\providecommand{\bxs}{\bx^{*}}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+% =====================================================================
+\section*{Mở đầu}
+\addcontentsline{toc}{section}{Mở đầu}
+
+\begin{dongco}[title={Câu hỏi của bài này}]
+\textbf{Khi $n = 1$ triệu ẩn, không phân rã LU hay Cholesky nổi nữa, thì giải $A\bx=\bb$ bằng cách nào?}
+
+Hình dung bạn mô phỏng nhiệt độ trên một tấm kim loại chia lưới $1000\times1000$, hay chạy PageRank trên một đồ thị vài triệu trang, hay lan truyền nhãn trên đồ thị láng giềng của một triệu điểm dữ liệu. Ma trận có $10^6$ hàng, nhưng mỗi hàng chỉ có vài số khác $0$. Câu trả lời của bài này: \emph{đừng phân rã}, mà \textbf{đoán một nghiệm, kiểm tra xem sai bao nhiêu, rồi sửa} --- lặp lại cho tới khi đủ tốt. Mỗi lần sửa chỉ cần nhân ma trận thưa với một vector.
+\end{dongco}
+
+\noindent\textbf{Sau bài này bạn sẽ:}
+\begin{enumerate}
+  \item Giải thích bằng số liệu vì sao phân rã (LU/Cholesky) không dùng được cho ma trận thưa rất lớn: bộ nhớ và hiện tượng điền đầy (fill-in).
+  \item Làm tay 2--3 vòng của Jacobi, Gauss--Seidel và SOR trên hệ $3\times3$, và viết được chúng dưới dạng chung ``tách $A=M-N$''.
+  \item Quyết định một phương pháp lặp có hội tụ không bằng \textbf{bán kính phổ} $\rho(G)<1$, ước lượng số vòng lặp từ $\rho(G)$, và dùng dấu hiệu nhanh ``chéo trội ngặt''.
+  \item Chọn tiêu chí dừng theo phần dư và biết vì sao phần dư nhỏ chưa chắc nghiệm đúng.
+  \item Cài đặt \code{jacobi.m}, \code{gauss\_seidel.m}, \code{sor.m} và chạy trên bài toán truyền nhiệt 2D; đọc được bảng ``số vòng lặp theo cỡ lưới''.
+  \item Nhận ra cùng một vòng lặp này bên trong PageRank, \code{LabelSpreading} của scikit-learn và coordinate descent của \code{Lasso}.
+\end{enumerate}
+
+\begin{ynghia}[title={Cần nhớ từ bài trước}]
+\begin{itemize}
+  \item \textbf{Bài 04}: giải $A\bx=\bb$ bằng phân rã $A=LU$ tốn khoảng $\tfrac23n^3$ phép tính; hệ tam giác giải bằng thế xuôi/thế ngược, tốn khoảng $n^2$ (ít hơn nhiều nếu ma trận thưa).
+  \item \textbf{Bài 05}: ma trận thưa lưu theo kiểu CSR (chỉ lưu số khác 0); khi phân rã, chỗ đang là $0$ có thể thành khác $0$ (điền đầy). Bài toán truyền nhiệt 1D cho ma trận ba đường chéo $\mathrm{tridiag}(-1,2,-1)$, đối xứng xác định dương.
+  \item \textbf{Bài 03}: chuẩn $\|\cdot\|_\infty$ của ma trận = tổng trị tuyệt đối lớn nhất theo hàng; phần dư nhỏ chưa chắc sai số nhỏ, khoảng cách giữa hai thứ là số điều kiện $\kappa(A)$.
+  \item \textbf{Bài 07}: trị riêng $G\bv=\lambda\bv$; phương pháp luỹ thừa $\bx_{k+1}=G\bx_k$ bị chi phối bởi trị riêng có $|\lambda|$ lớn nhất; PageRank là một bài toán vector riêng.
+\end{itemize}
+\end{ynghia}
+
+% =====================================================================
+\section{Khi phân rã không còn là lựa chọn}
+\sach{GVL 11.1}{622} \sachmuc{Wendland ch.4}
+
+\subsection{Một tấm kim loại một triệu điểm}
+
+\begin{dongco}
+Một tấm kim loại hình vuông, bốn mép giữ ở $0^\circ$, bên trong có nguồn nhiệt đều. Nhiệt độ ở mỗi điểm bên trong bằng bao nhiêu? Ta chia tấm thành lưới $N\times N$ điểm. Mục~\ref{sec:poisson} sẽ chỉ ra: ở trạng thái cân bằng, \textbf{nhiệt độ tại mỗi điểm $\approx$ trung bình của 4 điểm hàng xóm} (cộng thêm một chút do nguồn nhiệt). Mỗi điểm cho một phương trình chỉ chứa \textbf{5 ẩn}. Với $N=1000$ ta có $n=N^2=10^6$ ẩn.
+\end{dongco}
+
+Hãy đếm bộ nhớ, mỗi số thực tốn 8 byte:
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Cách lưu & Số phần tử cần lưu & Bộ nhớ \\
+\midrule
+Ma trận đầy $n\times n$ & $n^2=10^{12}$ & $8\cdot10^{12}$ byte $= 8$ TB \\
+Ma trận thưa (CSR, bài 05) & $\approx 5n = 5\cdot10^6$ & cỡ $60$ MB (kể cả chỉ số) \\
+Nhân tử Cholesky $R$ (không sắp xếp lại) & $\approx nN = 10^9$ & cỡ $8$ GB \\
+\bottomrule
+\end{tabular}
+\end{center}
+Ma trận thưa vừa khít RAM một máy tính xách tay. Nhưng nhân tử Cholesky thì \emph{không} còn thưa: nó điền đầy cả một dải rộng $N$ quanh đường chéo. Ta kiểm tra bằng số thật.
+
+\subsection{Thí nghiệm: điền đầy (fill-in) khi phân rã}
+
+Hàm \code{poisson2d(N)} (mục~\ref{sec:poisson} sẽ giải thích cách dựng) trả về ma trận thưa $N^2\times N^2$ của bài toán tấm kim loại. Bài 05 (mục ``Điền đầy (fill-in): kẻ thù của phân rã thưa'') đã đo điền đầy trên một lưới $30\times30$; ở đây ta xem nó \emph{tăng thế nào} khi lưới mịn dần. Ta phân rã Cholesky (bài 05) và đếm số phần tử khác 0, có và không có sắp xếp lại thứ tự ẩn (\code{symamd} là một thuật toán sắp xếp lại để giảm điền đầy, chỉ cần biết tên).
+\begin{lstlisting}
+for N = [50 100 200]
+  A = poisson2d(N);  n = N^2;
+  R  = chol(A);                       % phân rã thẳng
+  p  = symamd(A);  R2 = chol(A(p,p)); % sắp xếp lại ẩn trước
+  printf('N=%4d n=%6d nnz(A)=%8d nnz(R)=%9d nnz(R_amd)=%8d dense=%.3g GB\n', ...
+         N, n, nnz(A), nnz(R), nnz(R2), 8*n^2/1e9);
+end
+\end{lstlisting}
+\begin{ketqua}
+N=  50 n=  2500 nnz(A)=   12300 nnz(R)=   125049 nnz(R_amd)=   35180 dense=0.05 GB
+N= 100 n= 10000 nnz(A)=   49600 nnz(R)=  1000099 nnz(R_amd)=  196690 dense=0.8 GB
+N= 200 n= 40000 nnz(A)=  199200 nnz(R)=  8000199 nnz(R_amd)= 1027042 dense=12.8 GB
+\end{ketqua}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\linewidth]{hinh/spy_fillin.png}
+\caption{Lưới $10\times10$ ($n=100$). Trái: các vị trí khác 0 của $A$ (5 đường chéo). Phải: nhân tử Cholesky $R$ --- cả dải giữa đường chéo chính và đường chéo xa nhất bị điền đầy.}
+\label{fig:spy}
+\end{figure}
+
+\noindent Đọc bảng:
+\begin{itemize}
+  \item $\mathrm{nnz}(A)\approx 5n$: tăng \emph{tuyến tính} theo $n$.
+  \item $\mathrm{nnz}(R)\approx nN = n^{1.5}$: khi $N$ gấp đôi ($n$ gấp 4), $\mathrm{nnz}(R)$ gấp 8. Ở $N=200$, $R$ đã gấp 40 lần $A$.
+  \item Sắp xếp lại ẩn giúp nhiều (gấp 5 lần ít hơn) nhưng vẫn tăng nhanh hơn $n$. Với bài toán 3 chiều (khối lập phương $N\times N\times N$), điền đầy còn tệ hơn nhiều.
+\end{itemize}
+
+\begin{ynghia}[title={Vì sao điền đầy? Một câu giải thích}]
+Khi khử ẩn $x_1$ (bài 04), mọi phương trình chứa $x_1$ được cộng thêm bội của phương trình 1. Phương trình 1 chứa các hàng xóm của điểm 1, nên sau khi khử, các hàng xóm \emph{của nhau} bắt đầu ``dính'' vào nhau qua các số khác 0 mới. Khử dần từng điểm, vết dính lan ra thành cả một dải. Hình~\ref{fig:spy} cho thấy đúng điều đó.
+\end{ynghia}
+
+\subsection{Ý tưởng: đoán -- kiểm -- sửa}
+
+Thay vì biến đổi $A$ (và làm hỏng tính thưa), ta \textbf{giữ nguyên $A$} và chỉ dùng nó để \emph{kiểm tra}:
+\begin{enumerate}
+  \item Đoán một nghiệm $\bx_0$ (thường là $\bzero$).
+  \item Kiểm tra: tính \textbf{phần dư} $\br_k = \bb - A\bx_k$. Nếu $\br_k=\bzero$ thì $\bx_k$ là nghiệm đúng; $\br_k$ càng nhỏ thì $\bx_k$ càng ``thoả'' hệ.
+  \item Sửa: dùng $\br_k$ để tạo $\bx_{k+1}$ tốt hơn. Quay lại bước 2.
+\end{enumerate}
+Mỗi vòng chỉ cần \textbf{một phép nhân ma trận thưa với vector}, tốn cỡ $\mathrm{nnz}(A)$ phép tính ($\approx 5n$ ở ví dụ trên) và không cần thêm bộ nhớ ngoài vài vector độ dài $n$.
+
+\begin{ungdung}[title={Bạn đã quen kiểu tư duy này rồi}]
+Khi huấn luyện một mạng nơ-ron hay hồi quy logistic, bạn không giải ``một phát ra nghiệm''. Bạn khởi tạo trọng số, tính hàm mất mát (kiểm), tính gradient rồi cập nhật (sửa), lặp nhiều epoch, dừng khi mất mát đủ nhỏ. Phương pháp lặp cho $A\bx=\bb$ là \emph{cùng một tinh thần}, chỉ khác là bài toán tuyến tính nên ta phân tích được chính xác khi nào hội tụ và nhanh cỡ nào.
+\end{ungdung}
+
+Câu hỏi còn lại là: \textbf{sửa thế nào?} Ba cách cổ điển nhất là Jacobi, Gauss--Seidel và SOR.
+
+% =====================================================================
+\section{Phương pháp Jacobi: mỗi ẩn hỏi ý kiến hàng xóm}
+\sach{GVL 11.2.1}{635}
+
+\subsection{Làm tay trên hệ $3\times3$}
+
+Xét hệ (ba điểm trên một thanh nhiệt, mỗi điểm nối với hàng xóm):
+\[
+\begin{aligned}
+ 4x_1 -\ \ x_2 \phantom{{}-x_3} &= 2\\
+ -x_1 + 4x_2 -\ \ x_3 &= 4\\
+ \phantom{-x_1}{}- x_2 + 4x_3 &= 10
+\end{aligned}
+\qquad\Longleftrightarrow\qquad
+\underbrace{\begin{bmatrix}4&-1&0\\-1&4&-1\\0&-1&4\end{bmatrix}}_{A}
+\begin{bmatrix}x_1\\x_2\\x_3\end{bmatrix}=
+\underbrace{\begin{bmatrix}2\\4\\10\end{bmatrix}}_{\bb}.
+\]
+Nghiệm đúng là $\bxs=(1,2,3)^\top$ (thử lại: $4-2=2$; $-1+8-3=4$; $-2+12=10$). Ta giả vờ chưa biết.
+
+\textbf{Ý tưởng Jacobi.} Phương trình thứ $i$ dùng để ``tính'' ẩn thứ $i$: chuyển các ẩn khác sang vế phải.
+\[
+x_1 = \frac{2 + x_2}{4},\qquad
+x_2 = \frac{4 + x_1 + x_3}{4},\qquad
+x_3 = \frac{10 + x_2}{4}.
+\]
+Vế phải cần giá trị các ẩn khác, mà ta chưa biết, nên ta \textbf{dùng giá trị đoán ở vòng trước}.
+
+\begin{vidu}[title={Ba vòng Jacobi, bắt đầu từ $\bx_0=(0,0,0)$}]
+\textbf{Vòng 1} (mọi vế phải dùng $\bx_0=(0,0,0)$):
+\[
+x_1=\frac{2+0}{4}=0.5,\quad x_2=\frac{4+0+0}{4}=1,\quad x_3=\frac{10+0}{4}=2.5
+\quad\Rightarrow\quad \bx_1=(0.5,\ 1,\ 2.5).
+\]
+\textbf{Vòng 2} (dùng $\bx_1$):
+\[
+x_1=\frac{2+1}{4}=0.75,\quad x_2=\frac{4+0.5+2.5}{4}=1.75,\quad x_3=\frac{10+1}{4}=2.75.
+\]
+\textbf{Vòng 3} (dùng $\bx_2=(0.75,1.75,2.75)$):
+\[
+x_1=\frac{2+1.75}{4}=0.9375,\quad x_2=\frac{4+0.75+2.75}{4}=1.875,\quad x_3=\frac{10+1.75}{4}=2.9375.
+\]
+\begin{center}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$k$ & $x_1$ & $x_2$ & $x_3$ & sai số $\|\bx_k-\bxs\|_\infty$ & phần dư $\|\br_k\|_2/\|\bb\|_2$ \\
+\midrule
+0 & 0 & 0 & 0 & 3 & 1 \\
+1 & 0.5 & 1 & 2.5 & 1 & 0.3028 \\
+2 & 0.75 & 1.75 & 2.75 & 0.25 & 0.1070 \\
+3 & 0.9375 & 1.875 & 2.9375 & 0.125 & 0.0378 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Sai số giảm đều đặn. Máy chạy tiếp tới khi phần dư tương đối dưới $10^{-8}$ thì cần 18 vòng (mục~\ref{sec:code}).
+\end{vidu}
+
+\begin{ynghia}[title={Trực giác ``hỏi hàng xóm''}]
+Chia mỗi phương trình cho hệ số đường chéo $4$: $x_2 = \tfrac14(x_1 + x_3) + 1$. Ẩn $x_2$ tự cập nhật bằng ``trung bình có trọng số'' của hai hàng xóm cộng một lượng nguồn. Ở vòng 1, chưa ai biết gì, mỗi điểm chỉ nhận phần nguồn của mình. Qua mỗi vòng, thông tin lan thêm \textbf{một bước hàng xóm}. Điều này giải thích vì sao lưới càng lớn thì càng cần nhiều vòng: thông tin phải đi từ mép này sang mép kia.
+\end{ynghia}
+
+\subsection{Công thức tổng quát}
+
+\begin{dinhnghia}[title={Phương pháp Jacobi (dạng từng thành phần)}]
+Cho $A\in\R^{n\times n}$ ($n$ hàng, $n$ cột, phần tử số thực $a_{ij}$) với mọi $a_{ii}\ne0$, và $\bb\in\R^n$. Từ $\bx^{(0)}$ cho trước, với $k=0,1,2,\dots$ tính
+\[
+x_i^{(k+1)} = \frac{1}{a_{ii}}\Big(b_i - \sum_{j\ne i} a_{ij}\,x_j^{(k)}\Big),\qquad i=1,\dots,n.
+\]
+Ký hiệu: $x_i^{(k)}$ là thành phần thứ $i$ của vector đoán ở vòng $k$ (ta viết $\bx_k$ hay $\bx^{(k)}$ tuỳ chỗ cho gọn); $\sum_{j\ne i}$ là tổng trên mọi chỉ số $j$ trừ $j=i$.
+\end{dinhnghia}
+
+\textbf{Một cách viết khác rất hữu ích.} Cộng và trừ $a_{ii}x_i^{(k)}$ trong ngoặc:
+\[
+x_i^{(k+1)} = x_i^{(k)} + \frac{1}{a_{ii}}\Big(b_i - \sum_{j=1}^n a_{ij}x_j^{(k)}\Big)
+= x_i^{(k)} + \frac{r_i^{(k)}}{a_{ii}},
+\]
+với $r_i^{(k)}$ là thành phần thứ $i$ của phần dư $\br_k=\bb-A\bx_k$. Nghĩa là: \textbf{Jacobi = cũ + phần dư chia cho đường chéo}. Đây đúng là bước ``sửa theo phần dư'' ở mục 1.3.
+
+\subsection{Dạng ma trận: tách $A = D + L + U$}
+
+Tách $A$ thành ba phần:
+\[
+A=\underbrace{\begin{bmatrix}4&0&0\\0&4&0\\0&0&4\end{bmatrix}}_{D\ \text{(đường chéo)}}
++\underbrace{\begin{bmatrix}0&0&0\\-1&0&0\\0&-1&0\end{bmatrix}}_{L\ \text{(dưới đường chéo)}}
++\underbrace{\begin{bmatrix}0&-1&0\\0&0&-1\\0&0&0\end{bmatrix}}_{U\ \text{(trên đường chéo)}}.
+\]
+\begin{luuy}[title={Quy ước dấu}]
+Ở đây $L$ và $U$ là \emph{đúng các phần tử của $A$} (giữ nguyên dấu), \textbf{không} phải nhân tử $L,U$ của phân rã LU ở bài 04. Một số sách viết $A=D-L-U$ (đổi dấu); khi đọc sách hãy kiểm tra quy ước. GVL dùng $A = L_A + D_A + U_A$ như ta.
+\end{luuy}
+
+Phương trình $A\bx=\bb$ viết thành $D\bx = \bb - (L+U)\bx$. Jacobi đặt $\bx_{k+1}$ bên trái và $\bx_k$ bên phải:
+\begin{congthuc}[title={Jacobi dạng ma trận}]
+\[
+D\,\bx_{k+1} = \bb - (L+U)\,\bx_k
+\qquad\Longleftrightarrow\qquad
+\bx_{k+1} = \bx_k + D^{-1}(\bb - A\bx_k).
+\]
+Giải hệ với $D$ (đường chéo) chỉ là chia từng thành phần: $n$ phép chia.
+\end{congthuc}
+
+% =====================================================================
+\section{Gauss--Seidel: dùng ngay giá trị vừa tính}
+\sach{GVL 11.2.1}{635}
+
+\subsection{Làm tay}
+
+Ở vòng 1 Jacobi, khi tính $x_2$ ta đã có $x_1=0.5$ mới tinh, nhưng Jacobi vẫn dùng $x_1=0$ cũ. Gauss--Seidel sửa chỗ ``lãng phí'' đó: \textbf{tính lần lượt $x_1, x_2, \dots$ và dùng ngay giá trị mới nhất}.
+
+\begin{vidu}[title={Ba vòng Gauss--Seidel cho cùng hệ, từ $\bx_0=(0,0,0)$}]
+\textbf{Vòng 1}:
+\[
+x_1=\frac{2+\boxed{0}}{4}=0.5,\qquad
+x_2=\frac{4+\boxed{0.5}+0}{4}=1.125,\qquad
+x_3=\frac{10+\boxed{1.125}}{4}=2.78125.
+\]
+(Ô vuông là giá trị vừa mới tính ở chính vòng này.)
+
+\textbf{Vòng 2}:
+\[
+\begin{aligned}
+x_1&=\frac{2+1.125}{4}=0.78125,\qquad
+x_2=\frac{4+0.78125+2.78125}{4}=1.890625,\\
+x_3&=\frac{10+1.890625}{4}=2.97265625.
+\end{aligned}
+\]
+\textbf{Vòng 3}:
+\[
+\begin{aligned}
+x_1&=\frac{2+1.890625}{4}=0.97265625,\qquad
+x_2=\frac{4+0.97265625+2.97265625}{4}=1.986328125,\\
+x_3&=\frac{10+1.986328125}{4}=2.99658203125.
+\end{aligned}
+\]
+\begin{center}
+\begin{tabular}{@{}ccc@{}}
+\toprule
+$k$ & sai số Jacobi $\|\bx_k-\bxs\|_\infty$ & sai số Gauss--Seidel \\
+\midrule
+1 & 1 & 0.875 \\
+2 & 0.25 & 0.21875 \\
+3 & 0.125 & 0.02734 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Tới phần dư $10^{-8}$: Jacobi 18 vòng, Gauss--Seidel 10 vòng --- gần đúng một nửa. Mục~\ref{sec:hoitu} giải thích con số ``một nửa'' này không phải ngẫu nhiên.
+\end{vidu}
+
+\subsection{Công thức và dạng ma trận}
+
+\begin{dinhnghia}[title={Phương pháp Gauss--Seidel}]
+Với $i=1,2,\dots,n$ theo đúng thứ tự:
+\[
+x_i^{(k+1)} = \frac{1}{a_{ii}}\Big(b_i - \sum_{j<i} a_{ij}\,x_j^{(k+1)} - \sum_{j>i} a_{ij}\,x_j^{(k)}\Big).
+\]
+Các ẩn đứng trước $i$ ($j<i$) đã có giá trị vòng mới $k+1$; các ẩn đứng sau ($j>i$) vẫn dùng giá trị vòng cũ $k$.
+\end{dinhnghia}
+
+Chuyển mọi số hạng vòng $k+1$ sang trái: $a_{ii}x_i^{(k+1)}+\sum_{j<i}a_{ij}x_j^{(k+1)} = b_i - \sum_{j>i}a_{ij}x_j^{(k)}$. Vế trái là hàng $i$ của $(D+L)\bx_{k+1}$, vế phải là hàng $i$ của $\bb-U\bx_k$:
+\begin{congthuc}[title={Gauss--Seidel dạng ma trận}]
+\[
+(D+L)\,\bx_{k+1} = \bb - U\bx_k
+\qquad\Longleftrightarrow\qquad
+\bx_{k+1} = \bx_k + (D+L)^{-1}(\bb - A\bx_k).
+\]
+$D+L$ là ma trận \textbf{tam giác dưới}, nên mỗi vòng là một lần \emph{thế xuôi} (bài 04). Với $A$ thưa, thế xuôi chỉ tốn cỡ $\mathrm{nnz}(A)$ phép tính --- và đó chính là vòng \code{for i = 1:n} ở trên.
+\end{congthuc}
+
+\subsection{Hình học: bậc thang giữa hai đường thẳng}
+
+Với hệ $2\times2$, mỗi phương trình là một đường thẳng, nghiệm là giao điểm. Gauss--Seidel \emph{giải phương trình 1 theo $x_1$} (giữ $x_2$, tức đi ngang tới đường thẳng 1), rồi \emph{giải phương trình 2 theo $x_2$} (giữ $x_1$, đi dọc tới đường thẳng 2). Hình~\ref{fig:bacthang} vẽ hai hệ chỉ khác nhau \emph{thứ tự phương trình}.
+
+\begin{figure}[h]
+\centering
+\resizebox{0.47\linewidth}{!}{\begin{tikzpicture}[scale=2.6]
+  % hệ trái: 2x+y=3 (d1), x+2y=3 (d2)
+  \draw[->,gray] (-0.1,0) -- (2.0,0) node[right,black] {$x_1$};
+  \draw[->,gray] (0,-0.1) -- (0,1.95) node[above,black] {$x_2$};
+  \draw[thick,blue] (0.6,1.8) node[above,font=\small] {$2x_1+x_2=3$} -- (1.55,-0.1);
+  \draw[thick,red!70!black] (0,1.5) -- (1.95,0.525) node[right,font=\small] {$x_1+2x_2=3$};
+  \draw[->,thick,teal!70!black] (0,0) -- (1.5,0);
+  \draw[->,thick,teal!70!black] (1.5,0) -- (1.5,0.75);
+  \draw[->,thick,teal!70!black] (1.5,0.75) -- (1.125,0.75);
+  \draw[->,thick,teal!70!black] (1.125,0.75) -- (1.125,0.9375);
+  \draw[->,thick,teal!70!black] (1.125,0.9375) -- (1.03125,0.9375);
+  \fill (1,1) circle (0.025) node[below left,font=\small] {$\bxs$};
+  \fill[teal!70!black] (0,0) circle (0.025) node[below left] {$\bx_0$};
+  \node[align=center,font=\small] at (0.95,-0.35) {Hội tụ: lỗi $\times\tfrac14$ mỗi vòng};
+\end{tikzpicture}}
+\hspace{0.4cm}
+\resizebox{0.47\linewidth}{!}{\begin{tikzpicture}[scale=0.72]
+  % hệ phải: x+2y=3 (d1), 2x+y=3 (d2) -- cùng hai đường thẳng, đổi thứ tự
+  \draw[->,gray] (-0.5,0) -- (4.2,0) node[right,black] {$x_1$};
+  \draw[->,gray] (0,-3.6) -- (0,2.7) node[above,black] {$x_2$};
+  \draw[thick,red!70!black] (-0.5,1.75) -- (4,-0.5) node[below right,font=\small] {$x_1+2x_2=3$};
+  \draw[thick,blue] (0.25,2.5) -- (3.3,-3.6) node[left,font=\small] {$2x_1+x_2=3$};
+  \draw[->,thick,orange!80!black] (0,0) -- (3,0);
+  \draw[->,thick,orange!80!black] (3,0) -- (3,-3);
+  \draw[->,thick,orange!80!black,dashed] (3,-3) -- (3.9,-3);
+  \fill (1,1) circle (0.07) node[above right] {$\bxs$};
+  \fill[orange!80!black] (0,0) circle (0.07);
+  \node[align=center,font=\small] at (1.8,-4.3) {Phân kỳ: $(0,0)\to(3,0)\to(3,-3)\to(9,-3)\to\cdots$};
+\end{tikzpicture}}
+\caption{Gauss--Seidel trên hai hệ có cùng hai đường thẳng. Trái: phương trình 1 là $2x_1+x_2=3$ (hệ số đường chéo lớn), các bậc thang co dần về nghiệm. Phải: đổi thứ tự, phương trình 1 là $x_1+2x_2=3$ (hệ số đường chéo nhỏ), các bậc thang phình ra.}
+\label{fig:bacthang}
+\end{figure}
+
+\begin{luuy}[title={Bẫy: thứ tự phương trình quan trọng}]
+Hai hệ ở Hình~\ref{fig:bacthang} có \emph{cùng nghiệm}, cùng hai đường thẳng, chỉ đổi chỗ hai phương trình. Với phân rã LU (có chọn trụ, bài 04) điều đó không quan trọng. Với phương pháp lặp thì quyết định sống còn: muốn hội tụ, hệ số trên đường chéo nên ``lớn'' so với phần còn lại của hàng. Mục~\ref{sec:hoitu} sẽ nói chính xác ``lớn'' là thế nào.
+\end{luuy}
+
+\begin{luuy}[title={Jacobi hay Gauss--Seidel?}]
+Gauss--Seidel thường nhanh hơn, nhưng \textbf{tuần tự}: $x_2$ phải chờ $x_1$. Jacobi cập nhật mọi ẩn \emph{độc lập} với nhau, nên chia cho hàng nghìn lõi GPU rất dễ. Trên máy song song lớn, Jacobi (hoặc biến thể của nó) vẫn được dùng.
+\end{luuy}
+
+% =====================================================================
+\section{SOR: bước mạnh tay hơn một chút}
+\sach{GVL 11.2.7}{643}
+
+\subsection{Ý tưởng}
+
+Nhìn lại ví dụ Gauss--Seidel: $x_3$ đi $0\to 2.78\to2.97\to2.997$, luôn \emph{thiếu} một chút so với $3$. Khi mỗi bước đều đi đúng hướng nhưng ngắn, ta \textbf{đi xa hơn bước đề xuất} một tỉ lệ $\omega>1$:
+\[
+x_i^{\text{mới}} = x_i^{\text{cũ}} + \omega\,\big(x_i^{\text{GS}} - x_i^{\text{cũ}}\big)
+= (1-\omega)\,x_i^{\text{cũ}} + \omega\,x_i^{\text{GS}},
+\]
+trong đó $x_i^{\text{GS}}$ là giá trị Gauss--Seidel đề xuất (tính bằng các giá trị mới nhất). Đây là phương pháp \textbf{SOR} (Successive Over-Relaxation, ``giảm dư liên tiếp'' hay ``nới lỏng liên tiếp''); $\omega$ gọi là \textbf{hệ số nới lỏng}.
+\begin{itemize}
+  \item $\omega=1$: đúng Gauss--Seidel.
+  \item $1<\omega<2$: ``vượt'' (over-relaxation), hay dùng nhất.
+  \item $0<\omega<1$: ``hãm'' (under-relaxation), đôi khi dùng để ổn định.
+\end{itemize}
+
+\begin{vidu}[title={Một vòng SOR với $\omega=1.1$, từ $\bx_0=\bzero$}]
+\[
+\begin{aligned}
+x_1^{\text{GS}} &= \tfrac{2+0}{4} = 0.5, & x_1 &= 0 + 1.1\,(0.5-0) = 0.55,\\
+x_2^{\text{GS}} &= \tfrac{4+0.55+0}{4} = 1.1375, & x_2 &= 1.1\cdot 1.1375 = 1.25125,\\
+x_3^{\text{GS}} &= \tfrac{10+1.25125}{4} = 2.8128125, & x_3 &= 1.1\cdot 2.8128125 = 3.09409375.
+\end{aligned}
+\]
+Để ý $x_2^{\text{GS}}$ dùng $x_1=0.55$ (giá trị SOR mới), không phải $0.5$. Ba vòng SOR cho $\bx_3=(1.0316,\ 2.0047,\ 3.0007)$: $x_2,x_3$ tốt hơn Gauss--Seidel nhưng $x_1$ thì ``vọt'' quá $1$, sai số lớn nhất $0.032$ (Gauss--Seidel: $0.027$). Với hệ nhỏ đã hội tụ nhanh này, $\omega=1.1$ hơi mạnh tay. Chọn $\omega$ vừa phải thì khác: tới phần dư $10^{-8}$, SOR với $\omega=1.03$ cần 8 vòng, với $\omega\approx1.0334$ cần 7 vòng (Gauss--Seidel 10).
+\end{vidu}
+
+\begin{congthuc}[title={SOR dạng ma trận}]
+Nhân công thức từng thành phần với $a_{ii}$ và gom các số hạng vòng mới sang trái:
+\[
+(D+\omega L)\,\bx_{k+1} = \omega\bb - \big(\omega U + (\omega-1)D\big)\,\bx_k .
+\]
+Vẫn là một lần thế xuôi mỗi vòng, chi phí như Gauss--Seidel.
+\end{congthuc}
+
+\subsection{Chọn $\omega$ thế nào?}
+
+Đây là điểm yếu của SOR: tốc độ phụ thuộc mạnh vào $\omega$, mà $\omega$ tốt nhất thường không biết trước. Với hệ $3\times3$ ở trên, đại lượng quyết định tốc độ (bán kính phổ, mục~\ref{sec:hoitu}) thay đổi theo $\omega$ như sau (tính bằng máy):
+\begin{center}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+$\omega$ & 0.8 & 1 (GS) & 1.03 & 1.1 & 1.2 & 1.5\\
+\midrule
+$\rho(G_\omega)$ & 0.373 & 0.125 & 0.057 & 0.100 & 0.200 & 0.500\\
+\bottomrule
+\end{tabular}
+\end{center}
+$\rho$ càng nhỏ càng nhanh. Có một $\omega$ tối ưu ($\approx1.0334$); lệch sang hai bên đều chậm hơn. Với một lớp ma trận đặc biệt (gồm bài toán truyền nhiệt ở mục~\ref{sec:poisson}), lý thuyết của Young cho công thức
+\[
+\omega_{\text{opt}} = \frac{2}{1+\sqrt{1-\rho_J^2}},
+\]
+với $\rho_J$ là bán kính phổ của Jacobi. Ở đây $\rho_J=\sqrt2/4$ cho $\omega_{\text{opt}}=1.0334$, khớp bảng.
+
+% =====================================================================
+\section{Khung chung: tách $A = M - N$}
+\sach{GVL 11.2.3}{637}
+
+Cả ba phương pháp đều có cùng một dáng: chọn một ma trận $M$ ``dễ giải'', rồi lặp
+\[
+M\bx_{k+1} = N\bx_k + \bb,\qquad\text{với } A = M - N.
+\]
+Vì $N = M - A$, ta viết lại được:
+\begin{congthuc}[title={Lặp tách ma trận (splitting) --- hai dạng tương đương}]
+\[
+\bx_{k+1} = \underbrace{M^{-1}N}_{G}\,\bx_k + M^{-1}\bb
+\qquad\Longleftrightarrow\qquad
+\bx_{k+1} = \bx_k + M^{-1}\underbrace{(\bb - A\bx_k)}_{\br_k}.
+\]
+$G = M^{-1}N = I - M^{-1}A$ gọi là \textbf{ma trận lặp}.
+\end{congthuc}
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Phương pháp & $M$ & Mỗi vòng giải hệ với $M$ bằng \\
+\midrule
+Jacobi & $D$ & chia cho đường chéo \\
+Gauss--Seidel & $D+L$ & thế xuôi \\
+SOR & $\tfrac1\omega D + L$ & thế xuôi \\
+(Không lặp) & $A$ & phân rã --- đắt! \\
+\bottomrule
+\end{tabular}
+\end{center}
+(Dòng SOR: chia công thức SOR ở mục 4 cho $\omega$.)
+
+\begin{ynghia}[title={Chọn $M$ là một sự đánh đổi}]
+\begin{itemize}
+  \item Nếu $M = A$ thì $G = 0$ và lặp \emph{một vòng} là xong --- nhưng giải hệ với $M$ chính là bài toán gốc.
+  \item Nếu $M$ quá đơn giản (ví dụ $M = I$) thì mỗi vòng rất rẻ nhưng có thể cần vô số vòng, thậm chí phân kỳ.
+\end{itemize}
+\textbf{$M$ tốt = vừa ``giống'' $A$ (để $G$ nhỏ), vừa dễ giải.} Ý tưởng này sống tiếp ở bài 10 dưới tên \emph{tiền điều kiện} (preconditioning): $M$ trở thành người trợ giúp cho các phương pháp hiện đại.
+\end{ynghia}
+
+% =====================================================================
+\section{Khi nào hội tụ, và nhanh cỡ nào?}
+\label{sec:hoitu}
+\sach{GVL 11.2.3}{637} \sach{HJ 5.6.12}{367}
+
+\subsection{Hai hệ $2\times2$: một hội tụ, một nổ tung}
+
+Chạy Jacobi từ $\bx_0=\bzero$ cho hai hệ cùng nghiệm $\bxs=(1,1)$:
+\begin{center}
+\begin{tabular}{@{}c|cc|cc@{}}
+\toprule
+ & \multicolumn{2}{c|}{$\begin{bmatrix}2&1\\1&2\end{bmatrix}\bx=\begin{bmatrix}3\\3\end{bmatrix}$} & \multicolumn{2}{c}{$\begin{bmatrix}1&2\\2&1\end{bmatrix}\bx=\begin{bmatrix}3\\3\end{bmatrix}$}\\
+$k$ & $\bx_k$ & sai số $\bx_k-\bxs$ & $\bx_k$ & sai số $\bx_k-\bxs$\\
+\midrule
+0 & $(0,0)$ & $(-1,-1)$ & $(0,0)$ & $(-1,-1)$\\
+1 & $(1.5,1.5)$ & $(0.5,0.5)$ & $(3,3)$ & $(2,2)$\\
+2 & $(0.75,0.75)$ & $(-0.25,-0.25)$ & $(-3,-3)$ & $(-4,-4)$\\
+3 & $(1.125,1.125)$ & $(0.125,0.125)$ & $(9,9)$ & $(8,8)$\\
+4 & $(0.9375,0.9375)$ & $(-0.0625,-0.0625)$ & $(-15,-15)$ & $(-16,-16)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Bên trái, sai số \textbf{nhân với $-\tfrac12$} mỗi vòng. Bên phải, sai số \textbf{nhân với $-2$}. Con số $-\tfrac12$ và $-2$ từ đâu ra? Ta cần nhìn vào sai số.
+
+\subsection{Phương trình của sai số}
+
+Gọi $\be_k = \bx_k - \bxs$ là sai số ở vòng $k$. Nghiệm đúng thoả $A\bxs=\bb$, tức $M\bxs = N\bxs + \bb$. Trừ vế với vế $M\bx_{k+1} = N\bx_k + \bb$:
+\[
+M(\bx_{k+1}-\bxs) = N(\bx_k - \bxs)
+\quad\Longrightarrow\quad
+\boxed{\ \be_{k+1} = G\,\be_k\ }
+\quad\Longrightarrow\quad
+\be_k = G^k\,\be_0 .
+\]
+\textbf{Vế phải $\bb$ biến mất!} Hội tụ hay không chỉ phụ thuộc ma trận lặp $G$ (và $\be_0$), không phụ thuộc $\bb$.
+
+Với hệ trái: $D = 2I$, $L+U = \begin{bmatrix}0&1\\1&0\end{bmatrix}$, nên $G_J = -D^{-1}(L+U) = \begin{bmatrix}0&-\tfrac12\\-\tfrac12&0\end{bmatrix}$. Sai số ban đầu $\be_0=(-1,-1)$ là vector riêng: $G_J\be_0 = (\tfrac12,\tfrac12) = -\tfrac12\,\be_0$. Đó là con số $-\tfrac12$. Hệ phải: $G_J = \begin{bmatrix}0&-2\\-2&0\end{bmatrix}$, và $\be_0$ ứng với trị riêng $-2$.
+
+\subsection{Bán kính phổ quyết định tất cả}
+
+\textbf{Trường hợp số thực.} Nếu $n=1$, $e_{k} = g^k e_0$, hội tụ về 0 khi và chỉ khi $|g|<1$.
+
+\textbf{Trường hợp ma trận chéo hoá được} (bài 07): $G = V\Lambda V^{-1}$, $\Lambda=\diag(\lambda_1,\dots,\lambda_n)$. Viết $\be_0$ theo các vector riêng, $\be_0 = c_1\bv_1+\dots+c_n\bv_n$, thì
+\[
+\be_k = G^k\be_0 = c_1\lambda_1^k\bv_1 + c_2\lambda_2^k\bv_2 + \dots + c_n\lambda_n^k\bv_n .
+\]
+Mỗi thành phần co lại (hoặc phình ra) theo $|\lambda_i|^k$. Mọi thành phần về 0 khi và chỉ khi mọi $|\lambda_i|<1$. Đây chính là phương pháp luỹ thừa của bài 07, nhưng bây giờ ta \emph{mong} nó tắt về 0.
+
+\begin{dinhnghia}[title={Bán kính phổ}]
+Bán kính phổ của ma trận vuông $G$ là trị tuyệt đối lớn nhất của các trị riêng (có thể phức) của nó:
+\[
+\rho(G) = \max\{\,|\lambda| : \lambda \text{ là trị riêng của } G\,\}.
+\]
+``Phổ'' là tập các trị riêng; $\rho(G)$ là bán kính của hình tròn nhỏ nhất tâm $0$ trong mặt phẳng phức chứa toàn bộ phổ.
+\end{dinhnghia}
+
+\begin{dinhly}[title={Hội tụ của lặp tách ma trận \sach{GVL Thm 11.2.1}{638}}]
+Cho $A = M-N$ khả nghịch, $M$ khả nghịch, $G = M^{-1}N$. Phép lặp $M\bx_{k+1}=N\bx_k+\bb$ hội tụ về $\bxs = A^{-1}\bb$ \textbf{với mọi} $\bx_0$ khi và chỉ khi
+\[
+\rho(G) < 1 .
+\]
+\end{dinhly}
+\begin{proof}[Chứng minh (khi $G$ chéo hoá được)]
+($\Leftarrow$) Như trên, $\be_k = \sum_i c_i\lambda_i^k\bv_i$ và $|\lambda_i|^k\le\rho(G)^k\to0$.
+($\Rightarrow$) Nếu có trị riêng $|\lambda|\ge1$ với vector riêng $\bv$ (thực, cho đơn giản), chọn $\bx_0 = \bxs + \bv$ thì $\be_k = \lambda^k\bv$ không tiến về 0.
+\end{proof}
+\begin{tinhchat}[title={Đọc thêm: trường hợp tổng quát}]
+Khi $G$ không chéo hoá được, kết quả vẫn đúng: $G^k\to0 \iff \rho(G)<1$ \sach{HJ Thm 5.6.12}{367}. Chứng minh dùng dạng Jordan hoặc Schur. Có một điểm tinh tế: nếu $G$ ``rất không chuẩn'' (vector riêng gần song song), $\|G^k\|$ có thể \emph{tăng} ở vài vòng đầu rồi mới giảm. GVL minh hoạ bằng ví dụ $2\times2$ (11.2.8) tr.~638.
+\end{tinhchat}
+
+\subsection{Tốc độ: đếm trước số vòng lặp}
+
+Về lâu dài $\|\be_k\| \approx C\,\rho(G)^k$. Muốn sai số giảm $10^{d}$ lần ($d$ chữ số đúng thêm), cần $\rho^k \le 10^{-d}$:
+\begin{congthuc}[title={Số vòng lặp xấp xỉ}]
+\[
+k \;\approx\; \frac{d}{-\log_{10}\rho(G)} \;=\; \frac{d\,\ln 10}{-\ln\rho(G)} .
+\]
+Khi $\rho = 1-\varepsilon$ gần 1: $-\ln\rho\approx\varepsilon$, nên $k\approx 2.3\,d/\varepsilon$.
+\end{congthuc}
+\begin{center}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+$\rho(G)$ & 0.5 & 0.9 & 0.99 & 0.999 & 0.9999\\
+\midrule
+Số vòng để thêm 6 chữ số ($d=6$) & 20 & 132 & 1\,375 & 13\,809 & 138\,149\\
+\bottomrule
+\end{tabular}
+\end{center}
+Thông điệp: \textbf{$\rho$ chỉ cần ``hơi gần 1'' là số vòng bùng nổ.} Bài toán thật thường rơi đúng vào tình huống đó (mục~\ref{sec:poisson}).
+
+\begin{vidu}[title={Tính $\rho$ cho hệ $3\times3$ ở mục 2}]
+$G_J = -D^{-1}(L+U) = \tfrac14\begin{bmatrix}0&1&0\\1&0&1\\0&1&0\end{bmatrix}$.
+Ma trận $B=\begin{bmatrix}0&1&0\\1&0&1\\0&1&0\end{bmatrix}$ có đa thức đặc trưng $\det(\lambda I - B) = \lambda^3 - 2\lambda = \lambda(\lambda^2-2)$, trị riêng $0,\pm\sqrt2$. Vậy $\rho(G_J) = \sqrt2/4 \approx 0.3536$.
+
+Máy tính cho $\rho(G_{GS}) = 0.125 = \rho(G_J)^2$. Dự đoán số vòng để giảm phần dư $10^{8}$ lần: Jacobi $8/(-\log_{10}0.3536)\approx 17.7$, Gauss--Seidel $8/(-\log_{10}0.125)\approx 8.9$. Thực tế: 18 và 10 vòng. Rất khớp.
+\end{vidu}
+
+\begin{ynghia}[title={Vì sao Gauss--Seidel nhanh gấp đôi Jacobi?}]
+Với lớp ma trận ``ba đường chéo'' và cả bài toán truyền nhiệt 2D (gọi là \emph{sắp thứ tự nhất quán}), có định lý $\rho(G_{GS}) = \rho(G_J)^2$. Bình phương $\rho$ nghĩa là $-\ln\rho$ gấp đôi, tức \textbf{số vòng giảm một nửa}. Bạn sẽ thấy đúng tỉ lệ đó ở bảng của mục~\ref{sec:poisson}.
+\end{ynghia}
+
+\subsection{Dấu hiệu nhận biết nhanh: chéo trội ngặt}
+
+Tính trị riêng của $G$ để biết có hội tụ không thì đắt hơn cả giải hệ. Ta cần dấu hiệu \emph{nhìn ma trận là biết}.
+
+\begin{dinhnghia}[title={Chéo trội ngặt theo hàng}]
+$A$ chéo trội ngặt (strictly diagonally dominant) nếu ở \emph{mỗi hàng}, trị tuyệt đối phần tử đường chéo lớn hơn tổng trị tuyệt đối các phần tử còn lại:
+\[
+|a_{ii}| > \sum_{j\ne i}|a_{ij}|,\qquad i=1,\dots,n.
+\]
+Ví dụ: hệ $3\times3$ ở mục 2 ($4>1$, $4>2$, $4>1$) và hệ $\begin{bmatrix}2&1\\1&2\end{bmatrix}$ là chéo trội ngặt; $\begin{bmatrix}1&2\\2&1\end{bmatrix}$ thì không.
+\end{dinhnghia}
+
+\begin{dinhly}[title={Chéo trội ngặt $\Rightarrow$ Jacobi hội tụ \sach{GVL Thm 11.2.2}{639}}]
+Nếu $A$ chéo trội ngặt theo hàng thì Jacobi hội tụ với mọi $\bx_0$. (Gauss--Seidel cũng vậy.)
+\end{dinhly}
+\begin{proof}[Chứng minh cho Jacobi]
+Phần tử $(i,j)$ của $G_J=-D^{-1}(L+U)$ là $-a_{ij}/a_{ii}$ khi $j\ne i$ và $0$ khi $j=i$. Chuẩn vô cùng (bài 03) là tổng trị tuyệt đối lớn nhất theo hàng:
+\[
+\|G_J\|_\infty = \max_i \sum_{j\ne i}\frac{|a_{ij}|}{|a_{ii}|} < 1 .
+\]
+Với mọi trị riêng $\lambda$ và vector riêng $\bv\ne\bzero$: $|\lambda|\,\|\bv\|_\infty = \|G_J\bv\|_\infty \le \|G_J\|_\infty\|\bv\|_\infty$, nên $|\lambda|\le\|G_J\|_\infty<1$. Vậy $\rho(G_J)<1$, áp dụng định lý trên.
+\end{proof}
+
+\begin{tinhchat}[title={Đối xứng xác định dương $\Rightarrow$ Gauss--Seidel hội tụ \sach{GVL Thm 11.2.3}{639}}]
+Nếu $A$ đối xứng xác định dương (bài 05) thì Gauss--Seidel hội tụ với mọi $\bx_0$; SOR hội tụ với mọi $0<\omega<2$. (Chứng minh ở GVL tr.~639--640; mục~\ref{sec:khdl} cho một lý do trực giác: Gauss--Seidel làm giảm một hàm ``năng lượng'' sau mỗi bước.)
+\end{tinhchat}
+
+\begin{phanvidu}[title={Đối xứng xác định dương nhưng Jacobi phân kỳ}]
+$C = \begin{bmatrix}1&0.8&0.8\\0.8&1&0.8\\0.8&0.8&1\end{bmatrix}$ có trị riêng $0.2,\ 0.2,\ 2.6$, đều dương, nên $C$ xác định dương. Nhưng $D=I$, $G_J = -(C-I)$ có trị riêng $-1.6,\ 0.8,\ 0.8$, nên $\rho(G_J)=1.6>1$: Jacobi phân kỳ (chạy 30 vòng, phần dư tương đối lên tới $1.3\cdot10^6$). Gauss--Seidel thì $\rho(G_{GS})=0.7155$ và hội tụ sau 49 vòng tới nghiệm $(0.3846,0.3846,0.3846)$. Bài học: định lý ``xác định dương'' là của \textbf{Gauss--Seidel}, không phải Jacobi.
+\end{phanvidu}
+
+\begin{luuy}[title={Điều kiện đủ, không phải cần}]
+Chéo trội ngặt là \emph{đủ} để hội tụ, không \emph{cần}. Ma trận truyền nhiệt (4 trên đường chéo, bốn số $-1$) chỉ chéo trội \emph{không ngặt} ở các hàng bên trong ($4 = 1+1+1+1$), vậy mà Jacobi vẫn hội tụ (vì $A$ đối xứng xác định dương và $\rho(G_J)=\cos(\pi h)<1$, mục~\ref{sec:poisson}).
+\end{luuy}
+
+% =====================================================================
+\section{Khi nào dừng?}
+
+Máy không biết $\bxs$, nên không đo được sai số $\be_k$. Thứ đo được là phần dư $\br_k = \bb - A\bx_k$.
+
+\begin{phuongphap}[title={Tiêu chí dừng chuẩn}]
+Dừng khi
+\[
+\frac{\|\bb - A\bx_k\|_2}{\|\bb\|_2} < \texttt{tol}
+\qquad\text{hoặc}\qquad k = \texttt{maxit}.
+\]
+\code{tol} thường $10^{-6}$ đến $10^{-10}$. \code{maxit} chặn trường hợp phân kỳ hoặc quá chậm; khi dừng vì \code{maxit}, hàm phải \emph{báo} cho người dùng (các hàm của Octave/SciPy trả về cờ \code{flag}/\code{info}).
+\end{phuongphap}
+
+\begin{luuy}[title={Ba bẫy về tiêu chí dừng}]
+\begin{enumerate}
+  \item \textbf{Phần dư nhỏ $\ne$ sai số nhỏ} (bài 03): $\dfrac{\|\be_k\|}{\|\bxs\|}\le\kappa(A)\,\dfrac{\|\br_k\|}{\|\bb\|}$. Với bài toán truyền nhiệt lưới $N\times N$, $\kappa(A)\approx 0.4N^2$; lưới $1000\times1000$ có $\kappa\approx 4\cdot10^5$, nên phần dư $10^{-8}$ chỉ đảm bảo sai số tương đối cỡ $4\cdot10^{-3}$.
+  \item \textbf{Đừng dừng theo $\|\bx_{k+1}-\bx_k\|$ nhỏ.} Khi $\rho$ gần 1, mỗi vòng nhích rất ít, nên bước nhỏ không có nghĩa là đã gần nghiệm. Thực ra $\be_k \approx \frac{1}{1-\rho}(\bx_{k+1}-\bx_k)$; với $\rho=0.999$ sai số lớn gấp 1000 lần bước.
+  \item \textbf{Đừng đặt \code{tol} nhỏ hơn mức cần.} Nghiệm của bài toán rời rạc vốn đã sai lệch so với vật lý (sai số rời rạc $\sim h^2$). Giải chính xác tới $10^{-14}$ một mô hình chỉ đúng tới $10^{-4}$ là phí công. Tương tự trong ML: tối ưu tới cực tiểu chính xác của hàm mất mát trên tập huấn luyện thường không làm mô hình tốt hơn.
+\end{enumerate}
+\end{luuy}
+
+Tính $\|\br_k\|$ tốn thêm một phép nhân $A\bx_k$. Với Jacobi, ta dùng chính $\br_k$ đó để cập nhật ($\bx_{k+1}=\bx_k+D^{-1}\br_k$), nên kiểm tra miễn phí.
+
+% =====================================================================
+\section{Cài đặt}
+\label{sec:code}
+
+Ba hàm dưới đây nằm trong thư mục \code{code/} của bài. Chúng có chung giao diện \code{[x, k, resvec] = ten\_ham(A, b, ...)}, trả về nghiệm xấp xỉ, số vòng lặp đã dùng và lịch sử phần dư tương đối (giống \code{pcg}/\code{gmres} của Octave mà bài 10 sẽ dùng).
+
+\begin{lstlisting}[title={code/jacobi.m}]
+function [x, k, resvec] = jacobi(A, b, x0, tol, maxit)
+% JACOBI  Giải A*x = b bằng phương pháp lặp Jacobi.
+%   [x, k, resvec] = jacobi(A, b, x0, tol, maxit)
+%   A      : ma trận vuông (đầy hoặc thưa), đường chéo khác 0
+%   b      : vế phải (vector cột)
+%   x0     : nghiệm đoán ban đầu (mặc định: vector 0)
+%   tol    : dừng khi ||b - A*x|| / ||b|| < tol   (mặc định 1e-8)
+%   maxit  : số vòng lặp tối đa                     (mặc định 1000)
+%   Trả về : x (nghiệm xấp xỉ), k (số vòng đã lặp),
+%            resvec(j+1) = phần dư tương đối sau j vòng (resvec(1) ứng với x0).
+%   Mỗi vòng: x_moi = x + D^{-1} * (b - A*x), với D = đường chéo của A.
+  n = length(b);
+  if nargin < 3 || isempty(x0),    x0 = zeros(n, 1); end
+  if nargin < 4 || isempty(tol),   tol = 1e-8;       end
+  if nargin < 5 || isempty(maxit), maxit = 1000;     end
+  d = full(diag(A));                 % các phần tử đường chéo a_ii
+  x = x0;
+  nb = norm(b);
+  r = b - A*x;                       % phần dư của nghiệm đoán
+  resvec = zeros(maxit + 1, 1);
+  resvec(1) = norm(r) / nb;
+  k = 0;
+  while resvec(k + 1) >= tol && k < maxit
+    x = x + r ./ d;                  % mọi ẩn cập nhật CÙNG LÚC từ x cũ
+    r = b - A*x;
+    k = k + 1;
+    resvec(k + 1) = norm(r) / nb;
+  end
+  resvec = resvec(1:k + 1);
+end
+\end{lstlisting}
+
+\begin{lstlisting}[title={code/gauss\_seidel.m (phần thân; đầu hàm giống jacobi.m)}]
+  M = tril(A);                       % D + L  (tam giác dưới, giữ nguyên tính thưa)
+  U = triu(A, 1);                    % U      (phần trên đường chéo)
+  x = x0;
+  nb = norm(b);
+  resvec = zeros(maxit + 1, 1);
+  resvec(1) = norm(b - A*x) / nb;
+  k = 0;
+  while resvec(k + 1) >= tol && k < maxit
+    x = M \ (b - U*x);               % thế xuôi (bài 04): chi phí ~ số phần tử khác 0
+    k = k + 1;
+    resvec(k + 1) = norm(b - A*x) / nb;
+  end
+\end{lstlisting}
+
+\begin{lstlisting}[title={code/sor.m (phần thân; gọi: sor(A, b, omega, x0, tol, maxit))}]
+  D = diag(diag(A));                 % ma trận đường chéo (giữ kiểu thưa nếu A thưa)
+  L = tril(A, -1);
+  U = triu(A, 1);
+  M = D + omega*L;                   % tam giác dưới
+  N = (1 - omega)*D - omega*U;
+  ...                                % khởi tạo như trên
+  while resvec(k + 1) >= tol && k < maxit
+    x = M \ (N*x + omega*b);         % thế xuôi
+    k = k + 1;
+    resvec(k + 1) = norm(b - A*x) / nb;
+  end
+\end{lstlisting}
+
+\begin{luuy}[title={Vì sao \code{M \textbackslash{} (...)} mà không viết vòng \code{for i}?}]
+Toán tử \code{\textbackslash} của Octave tự nhận ra \code{M} là tam giác (và thưa) nên chỉ làm thế xuôi, chạy bằng mã C đã biên dịch, nhanh hơn nhiều so với vòng \code{for} trong Octave. Kết quả giống hệt vòng \code{for i = 1:n} ở công thức Gauss--Seidel. Bạn \textbf{không} được viết \code{inv(M)}: nghịch đảo của ma trận tam giác thưa thường đầy.
+\end{luuy}
+
+Thử trên hệ $3\times3$ (đứng trong thư mục \code{code/} hoặc \code{addpath} tới đó):
+\begin{lstlisting}
+A = [4 -1 0; -1 4 -1; 0 -1 4];  b = [2; 4; 10];
+[x, k, res] = jacobi(A, b);   x, k, res(1:4)'
+[x, k] = gauss_seidel(A, b);  x, k
+[x, k] = sor(A, b, 1.03);     k
+\end{lstlisting}
+\begin{ketqua}
+x =
+   1
+   2
+   3
+k = 18
+ans =
+   1.000000   0.302765   0.107044   0.037846
+x =
+   1
+   2
+   3
+k = 10
+k = 8
+\end{ketqua}
+(Octave in \code{1 2 3} vì các số đã rất gần số nguyên ở định dạng ngắn; \code{res(2:4)} khớp cột phần dư của bảng ở mục 2.)
+
+\begin{thuchanh}[title={Tương đương Python/NumPy}]
+\begin{pycode}
+import numpy as np
+import scipy.sparse as sp
+from scipy.sparse.linalg import spsolve_triangular
+
+def jacobi(A, b, tol=1e-8, maxit=1000):
+    d = A.diagonal()                       # đường chéo
+    x = np.zeros_like(b, dtype=float)
+    for k in range(1, maxit + 1):
+        x = x + (b - A @ x) / d            # cập nhật đồng loạt
+        if np.linalg.norm(b - A @ x) < tol * np.linalg.norm(b):
+            break
+    return x, k
+
+def gauss_seidel(A, b, tol=1e-8, maxit=1000):
+    M = sp.csr_matrix(sp.tril(A))          # D + L
+    U = sp.triu(A, 1)
+    x = np.zeros_like(b, dtype=float)
+    for k in range(1, maxit + 1):
+        x = spsolve_triangular(M, b - U @ x, lower=True)
+        if np.linalg.norm(b - A @ x) < tol * np.linalg.norm(b):
+            break
+    return x, k
+
+A = sp.csr_matrix([[4., -1, 0], [-1, 4, -1], [0, -1, 4]])
+b = np.array([2., 4, 10])
+print(jacobi(A, b))
+print(gauss_seidel(A, b))
+\end{pycode}
+\begin{ketqua}
+(array([0.99999999, 1.99999999, 2.99999999]), 18)
+(array([0.99999999, 1.99999999, 3.        ]), 10)
+\end{ketqua}
+\end{thuchanh}
+
+% =====================================================================
+\section{Bài toán thật: nhiệt độ trên tấm kim loại (Poisson 2D)}
+\label{sec:poisson}
+\sach{GVL 11.2.6}{640}
+
+\subsection{Từ vật lý tới hệ phương trình}
+
+Bài 05 đã rời rạc hoá bài toán truyền nhiệt \emph{một chiều} $-u''=f$ trên một thanh: chia thanh thành các điểm cách đều $h$, xấp xỉ $u''(x_i)\approx\frac{u_{i-1}-2u_i+u_{i+1}}{h^2}$, được ma trận $\mathrm{tridiag}(-1,2,-1)$. Trên tấm \emph{hai chiều}, phương trình cân bằng nhiệt là
+\[
+-\Big(\frac{\partial^2u}{\partial x^2}+\frac{\partial^2u}{\partial y^2}\Big) = f(x,y)
+\quad\text{trên hình vuông } (0,1)^2,\qquad u=0 \text{ trên biên},
+\]
+gọi là \textbf{phương trình Poisson}; $u(x,y)$ là nhiệt độ, $f$ là nguồn nhiệt. Chia hình vuông thành lưới $N\times N$ điểm bên trong, bước $h=\frac1{N+1}$. Áp dụng xấp xỉ đạo hàm bậc hai theo từng hướng tại điểm $(i,j)$:
+\[
+\frac{-u_{i-1,j}+2u_{i,j}-u_{i+1,j}}{h^2} + \frac{-u_{i,j-1}+2u_{i,j}-u_{i,j+1}}{h^2} = f_{i,j},
+\]
+tức là
+\[
+4u_{i,j} - u_{i-1,j} - u_{i+1,j} - u_{i,j-1} - u_{i,j+1} = h^2 f_{i,j}.
+\]
+Chia cho 4: $u_{i,j} = \tfrac14(\text{tổng 4 hàng xóm}) + \tfrac{h^2}{4}f_{i,j}$ --- đúng câu ``trung bình hàng xóm'' ở mục 1. Mỗi phương trình chỉ chứa 5 ẩn: điểm $(i,j)$ và bốn hàng xóm (Hình~\ref{fig:luoi}). Hàng xóm nằm trên biên có giá trị $0$, bỏ đi.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=0.85]
+  \foreach \i in {0,...,6} {
+    \draw[gray!50] (\i,0) -- (\i,6);
+    \draw[gray!50] (0,\i) -- (6,\i);
+  }
+  \foreach \i in {0,...,6} {
+    \fill[blue!60] (\i,0) circle (0.08); \fill[blue!60] (\i,6) circle (0.08);
+    \fill[blue!60] (0,\i) circle (0.08); \fill[blue!60] (6,\i) circle (0.08);
+  }
+  \foreach \i in {1,...,5} \foreach \j in {1,...,5} \fill[black!70] (\i,\j) circle (0.06);
+  \fill[red] (3,3) circle (0.13);
+  \foreach \p in {(2,3),(4,3),(3,2),(3,4)} \fill[orange] \p circle (0.11);
+  \draw[very thick,orange] (2,3) -- (4,3); \draw[very thick,orange] (3,2) -- (3,4);
+  \fill[red] (3,3) circle (0.13);
+  \node[above right,font=\small] at (3,3) {$4$};
+  \node[left,font=\small] at (2,3.25) {$-1$};
+  \node[right,font=\small] at (4,3.25) {$-1$};
+  \node[above,font=\small] at (3,4.1) {$-1$};
+  \node[below,font=\small] at (3,1.9) {$-1$};
+  \node[below,font=\small,align=center] at (3,-0.3) {lưới $N\times N=5\times5$ điểm trong (đen), biên $u=0$ (xanh)};
+  \node[font=\small,align=left,anchor=west] at (6.7,4.5) {Khuôn 5 điểm:};
+  \node[font=\small,align=left,anchor=west] at (6.7,3.7) {mỗi điểm trong $\to$ 1 phương trình,};
+  \node[font=\small,align=left,anchor=west] at (6.7,3.1) {hệ số $4$ cho chính nó,};
+  \node[font=\small,align=left,anchor=west] at (6.7,2.5) {$-1$ cho mỗi hàng xóm.};
+  \node[font=\small,align=left,anchor=west] at (6.7,1.6) {Đánh số theo hàng:};
+  \node[font=\small,align=left,anchor=west] at (6.7,1.0) {điểm $(i,j)\mapsto$ ẩn số $(j-1)N+i$.};
+\end{tikzpicture}
+\caption{Lưới của bài toán truyền nhiệt và khuôn 5 điểm. Hàng xóm trái/phải có chỉ số ẩn lệch $1$, hàng xóm trên/dưới lệch $N$, nên ma trận có 5 đường chéo khác 0 (Hình~\ref{fig:spy}).}
+\label{fig:luoi}
+\end{figure}
+
+\textbf{Dựng ma trận bằng tích Kronecker.} Không cần nhớ chi tiết: ``hai chiều = một chiều theo $x$ + một chiều theo $y$''. Với $T = \mathrm{tridiag}(-1,2,-1)\in\R^{N\times N}$ của bài 05, ma trận 2D là $A = I\otimes T + T\otimes I$ (lệnh \code{kron}). Hàm \code{poisson2d.m}:
+\begin{lstlisting}[title={code/poisson2d.m}]
+function A = poisson2d(N)
+% POISSON2D  Ma trận thưa của bài toán truyền nhiệt / Poisson 2D trên lưới N x N.
+%   A = poisson2d(N) trả về ma trận thưa cỡ N^2 x N^2:
+%   mỗi hàng có 4 trên đường chéo và -1 tại (tối đa) 4 điểm hàng xóm
+%   (trên, dưới, trái, phải) theo khuôn 5 điểm. Các điểm được đánh số theo từng
+%   hàng của lưới. Hệ A*u = h^2 * f, với h = 1/(N+1), là rời rạc hoá của
+%   -(u_xx + u_yy) = f trên hình vuông đơn vị, u = 0 trên biên.
+  e = ones(N, 1);
+  T = spdiags([-e 2*e -e], -1:1, N, N);   % ma trận ba đường chéo 1D (bài 05)
+  I = speye(N);
+  A = kron(I, T) + kron(T, I);            % 2D = "1D theo x" + "1D theo y"
+end
+\end{lstlisting}
+Ví dụ góc trên trái của \code{full(poisson2d(4))}: hàng 1 có $4$ ở cột 1, $-1$ ở cột 2 (hàng xóm phải) và cột 5 (hàng xóm trên, lệch $N=4$); hàng 4 (điểm cuối hàng lưới) \emph{không} có $-1$ ở cột 5 vì điểm 5 nằm ở hàng lưới kế tiếp, không phải hàng xóm.
+\begin{ketqua}
+   4  -1   0   0  -1   0
+  -1   4  -1   0   0  -1
+   0  -1   4  -1   0   0
+   0   0  -1   4   0   0
+  -1   0   0   0   4  -1
+   0  -1   0   0  -1   4
+\end{ketqua}
+Ma trận này \textbf{đối xứng xác định dương} (như bản 1D ở bài 05), nên Gauss--Seidel và SOR ($0<\omega<2$) chắc chắn hội tụ.
+
+\subsection{Thí nghiệm: số vòng lặp tăng theo cỡ lưới}
+
+Nguồn nhiệt đều $f=1$, giải tới phần dư tương đối $10^{-6}$. SOR dùng $\omega_{\text{opt}} = \frac{2}{1+\sin(\pi h)}$ (công thức Young cho bài toán này).
+\begin{lstlisting}
+tol = 1e-6;
+printf('   N       n   Jacobi  GS   SOR  omega\n');
+for N = [10 20 40 80]
+  A = poisson2d(N);  h = 1/(N+1);
+  b = h^2 * ones(N^2, 1);                % nguồn nhiệt đều f = 1
+  w = 2 / (1 + sin(pi*h));               % omega tối ưu cho bài toán này
+  [~, kJ] = jacobi(A, b, [], tol, 50000);
+  [~, kG] = gauss_seidel(A, b, [], tol, 50000);
+  [~, kS] = sor(A, b, w, [], tol, 50000);
+  printf('%4d %7d %7d %5d %4d  %.4f\n', N, N^2, kJ, kG, kS, w);
+end
+\end{lstlisting}
+\begin{ketqua}
+   N       n   Jacobi  GS   SOR  omega
+  10     100     332   167   32  1.5604
+  20     400    1216   609   62  1.7406
+  40    1600    4639  2321  121  1.8578
+  80    6400   18101  9052  239  1.9253
+\end{ketqua}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.78\linewidth]{hinh/hoi_tu_poisson.png}
+\caption{Phần dư theo vòng lặp, lưới $20\times20$ (trục tung thang log). Trên thang log, đường gần như thẳng: phần dư giảm theo cấp số nhân với công bội $\approx\rho(G)$.}
+\label{fig:hoitu}
+\end{figure}
+
+\noindent\textbf{Đọc bảng:}
+\begin{itemize}
+  \item \textbf{Jacobi và Gauss--Seidel}: $N$ gấp đôi thì số vòng gấp $\approx4$, tức số vòng $\sim N^2 = n$. Gauss--Seidel luôn cần đúng khoảng một nửa số vòng của Jacobi ($\rho_{GS}=\rho_J^2$).
+  \item \textbf{SOR với $\omega$ tối ưu}: $N$ gấp đôi thì số vòng chỉ gấp $\approx2$, tức $\sim N = \sqrt n$. Ở $N=80$ nhanh hơn Gauss--Seidel 38 lần, với cùng chi phí mỗi vòng.
+\end{itemize}
+
+\begin{ynghia}[title={Vì sao số vòng $\sim N^2$? Tính $\rho$ thật sự}]
+Với bài toán này có công thức đóng $\rho(G_J) = \cos(\pi h)$ \sach{GVL 11.2.6}{641}. Máy kiểm tra với $N=10$:
+\begin{ketqua}
+N=10: rhoJ=0.959493 cos(pi h)=0.959493 rhoGS=0.920627 rhoJ^2=0.920627
+\end{ketqua}
+Khai triển Taylor $\cos t\approx1-t^2/2$: $\rho_J \approx 1-\frac{\pi^2h^2}{2}$, nên $-\ln\rho_J\approx\frac{\pi^2h^2}{2}$ và số vòng để giảm $10^6$ lần là
+\[
+k_J \approx \frac{6\ln10}{\pi^2h^2/2} \approx 2.8\,(N+1)^2 .
+\]
+$N=20$: $2.8\cdot441\approx1235$ (thực tế 1216). $N=80$: $2.8\cdot6561\approx18\,400$ (thực tế 18\,101). Lý thuyết và thực nghiệm khớp tới vài phần trăm. Với $\omega_{\text{opt}}$, $\rho_{SOR}=\omega_{\text{opt}}-1\approx1-2\pi h$, nên số vòng chỉ $\sim N$.
+
+\textbf{Trực giác:} mỗi vòng thông tin chỉ lan một ô lưới. Thông tin từ mép phải đi $\sim N$ ô để tới giữa, và phải ``đi đi lại lại'' nhiều lần để cân bằng --- như khuếch tán nhiệt thật, thời gian tỉ lệ với bình phương khoảng cách.
+\end{ynghia}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.72\linewidth]{hinh/sor_omega.png}
+\caption{Lưới $20\times20$: số vòng SOR theo $\omega$ (trục tung thang log). $\omega=1$ (Gauss--Seidel) cần 609 vòng; quanh $\omega_{\text{opt}}\approx1.74$ chỉ còn khoảng 60. Vượt quá $\omega_{\text{opt}}$ thì số vòng tăng lại nhanh.}
+\label{fig:omega}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.48\linewidth]{hinh/nhiet_do.png}
+\caption{Lời giải (lưới $40\times40$, SOR 155 vòng tới phần dư $10^{-8}$): nóng nhất ở giữa ($u_{\max}\approx0.0736$), nguội dần về các mép giữ $0$.}
+\label{fig:nhietdo}
+\end{figure}
+
+\subsection{Nói thật: so với \code{A\textbackslash b}}
+
+\begin{lstlisting}
+N = 80; A = poisson2d(N); h = 1/(N+1); b = h^2*ones(N^2,1);
+tic; u1 = A\b; t1 = toc;
+tic; [u2,k] = sor(A, b, 2/(1+sin(pi*h)), [], 1e-8, 5000); t2 = toc;
+tic; [u3,k3] = gauss_seidel(A, b, [], 1e-8, 50000); t3 = toc;
+printf('A\\b: %.3f s, SOR (%d vong): %.3f s, GS (%d vong) %.3f s, sai khac %.2e\n', ...
+       t1, k, t2, k3, t3, norm(u1-u2)/norm(u1));
+\end{lstlisting}
+\begin{ketqua}
+A\b: 0.013 s, SOR (311 vong): 0.114 s, GS (12112 vong) 6.960 s, sai khac 2.15e-09
+\end{ketqua}
+(Thời gian phụ thuộc máy.) Với $n=6400$ trên lưới 2D, \code{\textbackslash} (phân rã thưa có sắp xếp lại) \textbf{thắng} cả SOR. Điều này hay gặp: với bài toán 2D cỡ vừa, bộ giải trực tiếp thưa rất mạnh. Phương pháp lặp thắng khi
+\begin{itemize}
+  \item bài toán 3D hoặc rất lớn, điền đầy làm phân rã không vừa bộ nhớ;
+  \item ma trận không được lưu, chỉ có hàm ``nhân với vector'' (ví dụ $A = X^\top X+\alpha I$ với $X$ khổng lồ, bài 10);
+  \item chỉ cần nghiệm gần đúng, hoặc đã có nghiệm đoán tốt (bài toán thay đổi chút ít theo thời gian);
+  \item máy song song lớn (Jacobi song song hoá hoàn hảo).
+\end{itemize}
+
+\begin{luuy}[title={Jacobi/Gauss--Seidel ngày nay dùng vào việc gì?}]
+Số vòng $\sim n$ khiến Jacobi/Gauss--Seidel hiếm khi được dùng \emph{một mình} để giải hệ lớn. Chúng sống tiếp theo hai cách: (1) làm \textbf{bộ làm trơn} trong phương pháp đa lưới (multigrid --- vài vòng Gauss--Seidel triệt tiêu rất nhanh phần sai số ``răng cưa''); (2) làm \textbf{tiền điều kiện} $M$ cho gradient liên hợp ở bài 10. Bài 10 sẽ cho thấy gradient liên hợp đạt số vòng $\sim N$ như SOR tối ưu mà \emph{không cần chọn $\omega$}.
+\end{luuy}
+
+% =====================================================================
+\section{Kết nối Khoa học dữ liệu}
+\label{sec:khdl}
+
+\subsection{PageRank là một hệ tuyến tính, và Jacobi chính là phương pháp luỹ thừa}
+
+Bài 07 (mục ``PageRank: Google xếp hạng trang web bằng vector riêng'') tìm PageRank như vector riêng của ma trận Google bằng phương pháp luỹ thừa. Nhìn lại dưới góc hệ tuyến tính: gọi $P$ là ma trận chuyển ($P_{ij} = 1/(\text{số link ra của } j)$ nếu trang $j$ trỏ tới trang $i$; đây chính là ma trận $\widehat H$ của bài 07), $\alpha=0.85$ là hệ số ``tiếp tục click''. Điểm PageRank $\bx$ (tổng bằng 1) thoả
+\[
+\bx = \alpha P\bx + \frac{1-\alpha}{n}\mathbf 1
+\qquad\Longleftrightarrow\qquad
+(I-\alpha P)\,\bx = \frac{1-\alpha}{n}\mathbf 1 .
+\]
+Ma trận $I-\alpha P$ có đường chéo bằng 1 (không trang nào tự trỏ vào mình). Vòng Jacobi là $\bx_{k+1} = \alpha P\bx_k + \frac{1-\alpha}{n}\mathbf 1$ --- \textbf{giống hệt một bước luỹ thừa} của bài 07. Mỗi cột của $\alpha P$ có tổng $\alpha$, nên $\|G_J\|_1 = \alpha <1$ và Jacobi chắc chắn hội tụ với $\rho(G_J)=0.85$.
+
+\noindent\emph{Lưu ý:} đồ thị 5 trang dưới đây \textbf{khác} website 6 trang của bài 07. Ta chọn đồ thị không có trang cụt để $P$ có sẵn mọi cột tổng bằng 1 và đường chéo của $I-\alpha P$ đúng bằng 1 (với trang cụt, bài 07 phải thay cột đó bằng $\frac1n\mathbf 1$). Cũng để ý quy ước ngược nhau: ở đây \code{W(i,j) = 1} nghĩa là trang $j$ trỏ tới trang $i$ (để chia theo cột ra ngay $P$), còn trong bài 07 \code{W(i,j) = 1} nghĩa là trang $i$ trỏ tới trang $j$.
+
+\begin{lstlisting}
+% Đồ thị 5 trang: 1->2,3 ; 2->3 ; 3->1 ; 4->1,3,5 ; 5->1,4
+W = zeros(5);
+W([2 3],1) = 1;  W(3,2) = 1;  W(1,3) = 1;  W([1 3 5],4) = 1;  W([1 4],5) = 1;
+P = W ./ sum(W, 1);              % chia mỗi cột cho số link đi ra
+alpha = 0.85; n = 5;
+A = eye(n) - alpha*P;  b = (1 - alpha)/n * ones(n, 1);
+[xJ, kJ] = jacobi(A, b, [], 1e-10);
+[xG, kG] = gauss_seidel(A, b, [], 1e-10);
+printf('Jacobi: %d vong, Gauss-Seidel: %d vong\n', kJ, kG);
+disp([xJ xG A\b]')
+\end{lstlisting}
+\begin{ketqua}
+Jacobi: 144 vong, Gauss-Seidel: 60 vong
+   0.365565   0.185365   0.356696   0.048603   0.043771
+   0.365565   0.185365   0.356696   0.048603   0.043771
+   0.365565   0.185365   0.356696   0.048603   0.043771
+\end{ketqua}
+Trang 1 và 3 quan trọng nhất. Gauss--Seidel ($\rho=0.668$) cần chưa tới một nửa số vòng của Jacobi/luỹ thừa ($\rho=0.85$). Với đồ thị web hàng tỉ trang, mỗi vòng là một phép nhân ma trận thưa, và việc giảm số vòng tiết kiệm rất nhiều giờ máy.
+
+\subsection{Lan truyền nhãn (\code{LabelSpreading}) = Jacobi trên đồ thị}
+
+\begin{dongco}[title={Tình huống bán giám sát}]
+Bạn có 200 điểm dữ liệu nhưng chỉ \textbf{2 điểm có nhãn} (gán nhãn đắt). Ý tưởng: điểm gần nhau thì nhãn giống nhau, nên ``lan'' nhãn từ hai điểm đó theo đồ thị láng giềng. \code{sklearn.semi\_supervised.LabelSpreading} làm đúng việc này.
+\end{dongco}
+
+Dựng đồ thị: trọng số $W_{ij} = e^{-\gamma\|\bx_i-\bx_j\|^2}$ (càng gần càng lớn), $W_{ii}=0$; chuẩn hoá $S = D^{-1/2}WD^{-1/2}$ với $D$ là đường chéo tổng hàng của $W$. Gọi $Y$ là ma trận nhãn ban đầu ($Y_{ic}=1$ nếu điểm $i$ có nhãn $c$, còn lại 0). Thuật toán (Zhou và cộng sự, 2004) tìm ma trận điểm $F$ thoả
+\[
+F = \alpha S F + (1-\alpha)Y
+\qquad\Longleftrightarrow\qquad
+(I-\alpha S)\,F = (1-\alpha)\,Y,
+\]
+và scikit-learn giải nó bằng vòng lặp
+\[
+F_{k+1} = \alpha SF_k + (1-\alpha)Y
+\]
+(xem hàm \code{fit} trong mã nguồn \code{sklearn/semi\_supervised/}\allowbreak\code{\_label\_propagation.py}). Vì $S$ có đường chéo 0, đây \textbf{chính là Jacobi} cho hệ $(I-\alpha S)F=(1-\alpha)Y$. Trị riêng của $S$ nằm trong $[-1,1]$ và $1$ là trị riêng, nên $\rho(G_J) = \alpha$: tham số \code{alpha} của sklearn \emph{chính là} bán kính phổ.
+
+\begin{pycode}
+import numpy as np
+from sklearn.datasets import make_moons
+from sklearn.semi_supervised import LabelSpreading
+from sklearn.metrics.pairwise import rbf_kernel
+
+X, y_true = make_moons(n_samples=200, noise=0.08, random_state=0)
+y = np.full(200, -1)                       # -1 = chưa có nhãn
+i0, i1 = np.argmax(y_true == 0), np.argmax(y_true == 1)
+y[i0], y[i1] = 0, 1                        # chỉ 2 điểm có nhãn!
+
+alpha = 0.99
+model = LabelSpreading(kernel="rbf", gamma=20, alpha=alpha,
+                       max_iter=5000, tol=1e-6).fit(X, y)
+print("sklearn: n_iter_ =", model.n_iter_,
+      " độ chính xác =", (model.transduction_ == y_true).mean())
+
+# Tự làm: dựng S rồi lặp Jacobi cho (I - alpha*S) F = (1-alpha) Y
+W = rbf_kernel(X, gamma=20); np.fill_diagonal(W, 0)
+d = W.sum(axis=1)
+S = W / np.sqrt(np.outer(d, d))            # D^{-1/2} W D^{-1/2}
+Y = np.zeros((200, 2)); Y[i0, 0] = 1; Y[i1, 1] = 1
+F, k = Y.copy(), 0
+while True:
+    F_moi = alpha * S @ F + (1 - alpha) * Y    # một vòng Jacobi
+    k += 1
+    if np.abs(F_moi - F).sum() < 1e-6:
+        F = F_moi; break
+    F = F_moi
+print("tự làm: k =", k, " trùng nhãn sklearn:",
+      np.array_equal(F.argmax(axis=1), model.transduction_))
+for a in [0.2, 0.5, 0.9, 0.99]:
+    m = LabelSpreading(kernel="rbf", gamma=20, alpha=a,
+                       max_iter=5000, tol=1e-6).fit(X, y)
+    print(f"alpha={a}: n_iter_={m.n_iter_}, "
+          f"chính xác={(m.transduction_ == y_true).mean():.3f}")
+\end{pycode}
+\begin{ketqua}
+sklearn: n_iter_ = 624  độ chính xác = 0.995
+tự làm: k = 624  trùng nhãn sklearn: True
+alpha=0.2: n_iter_=8, chính xác=0.850
+alpha=0.5: n_iter_=16, chính xác=0.890
+alpha=0.9: n_iter_=88, chính xác=0.990
+alpha=0.99: n_iter_=624, chính xác=0.995
+\end{ketqua}
+
+\begin{ungdung}[title={Đọc kết quả bằng con mắt ``phương pháp lặp''}]
+\begin{itemize}
+  \item Vòng lặp tự viết ra \emph{đúng} 624 vòng như sklearn: hai bên chạy cùng một thuật toán Jacobi.
+  \item \code{alpha} lớn $\Rightarrow$ $\rho$ gần 1 $\Rightarrow$ nhiều vòng (8 vòng ở $\alpha=0.2$, 624 vòng ở $\alpha=0.99$). Đúng dự đoán $k\sim 1/(1-\rho)$ của mục~\ref{sec:hoitu}.
+  \item Nhưng \code{alpha} lớn lại cho nhãn lan \emph{xa} hơn theo đồ thị (ít bị ``kéo'' về $Y$), nên độ chính xác tăng từ 0.85 lên 0.995. Đánh đổi giữa chất lượng mô hình và chi phí tính toán nằm ngay trong bán kính phổ.
+\end{itemize}
+\end{ungdung}
+
+\subsection{Gauss--Seidel chính là coordinate descent}
+
+Bài 05 (mục ``Câu hỏi thực tế: hàm mất mát có `đáy' không?'') đã thấy: với $A$ đối xứng xác định dương, $\bx^\top A\bx$ là một cái bát. Thêm số hạng bậc nhất chỉ dời đáy bát đi chỗ khác, nên hàm bậc hai
+\[
+f(\bx) = \tfrac12\bx^\top A\bx - \bb^\top\bx
+\]
+cũng có hình cái bát với đáy duy nhất. Đạo hàm riêng theo $x_i$ là $\frac{\partial f}{\partial x_i} = (A\bx)_i - b_i$ (bài 10 sẽ tính kỹ gradient này). \textbf{Cực tiểu $f$ chỉ theo một toạ độ $x_i$}, giữ các toạ độ khác cố định, nghĩa là cho đạo hàm riêng đó bằng 0:
+\[
+a_{ii}x_i + \sum_{j\ne i}a_{ij}x_j - b_i = 0
+\quad\Longrightarrow\quad
+x_i = \frac{1}{a_{ii}}\Big(b_i - \sum_{j\ne i}a_{ij}x_j\Big).
+\]
+Làm lần lượt $i=1,\dots,n$, mỗi lần dùng giá trị mới nhất của các toạ độ khác: \textbf{đó chính xác là một vòng Gauss--Seidel}. Vậy Gauss--Seidel = \emph{coordinate descent} (cực tiểu hoá theo từng toạ độ) trên hàm năng lượng $f$. Mỗi bước không làm $f$ tăng, nên với $A$ xác định dương thuật toán phải đi xuống đáy bát --- trực giác cho định lý ``xác định dương $\Rightarrow$ Gauss--Seidel hội tụ''. Hình bậc thang ở Hình~\ref{fig:bacthang} chính là các bước dọc theo trục toạ độ.
+
+\begin{ungdung}[title={Lasso và ElasticNet trong scikit-learn}]
+\code{sklearn.linear\_model.Lasso} và \code{ElasticNet} được huấn luyện bằng \textbf{coordinate descent}: mỗi lần cập nhật một hệ số $w_j$ theo công thức đóng, lần lượt qua mọi $j$, lặp tới khi hội tụ (tham số \code{max\_iter}, \code{tol}). Khi bỏ phạt L1, đó đúng là Gauss--Seidel cho phương trình chuẩn $(X^\top X)\mathbf w = X^\top\by$ (bài 06). Thông báo \code{ConvergenceWarning} mà bạn hay gặp với Lasso chính là ``hết \code{max\_iter} mà phần dư chưa đủ nhỏ''; nguyên nhân hay gặp là đặc trưng chưa chuẩn hoá hoặc tương quan mạnh, làm $\rho$ gần 1.
+\end{ungdung}
+
+\subsection{Lặp điểm bất động và huấn luyện lặp}
+
+Viết lặp tách ma trận dưới dạng $\bx_{k+1} = \bx_k + M^{-1}\br_k$. Chọn đơn giản nhất $M = \frac1\eta I$ (với $\eta>0$) cho
+\[
+\bx_{k+1} = \bx_k + \eta\,(\bb - A\bx_k),
+\]
+gọi là \textbf{lặp Richardson}. Với $A$ đối xứng xác định dương, $\bb - A\bx = -\nabla f(\bx)$, nên Richardson \textbf{chính là gradient descent với learning rate $\eta$} trên hàm $f$! Điều kiện hội tụ $\rho(I-\eta A)<1$ trở thành $0<\eta<2/\lambda_{\max}(A)$ --- lý do learning rate quá lớn làm huấn luyện phân kỳ. Bài 10 sẽ đi tiếp từ chính điểm này: làm sao chọn bước và hướng thông minh hơn để hội tụ nhanh hơn rất nhiều (gradient liên hợp).
+
+\begin{ynghia}[title={Bức tranh chung}]
+Mọi phương pháp trong bài đều là \textbf{lặp điểm bất động} $\bx_{k+1} = \Phi(\bx_k)$ với $\Phi$ tuyến tính, và nghiệm là điểm bất động $\bxs = \Phi(\bxs)$. Huấn luyện mô hình ML cũng là lặp điểm bất động (với $\Phi$ phi tuyến). Phân tích ``sai số nhân với $G$ mỗi vòng'' và ``tốc độ do $\rho(G)$ quyết định'' chính là phiên bản tuyến tính, tính được chính xác, của câu hỏi ``vì sao mô hình của tôi hội tụ chậm?''.
+\end{ynghia}
+
+% =====================================================================
+\section*{Tổng kết}
+\addcontentsline{toc}{section}{Tổng kết}
+
+\begin{tongket}
+\begin{enumerate}
+  \item Ma trận thưa lớn: lưu được ($\sim n$ số), nhưng phân rã thì điền đầy ($\sim n^{1.5}$ trở lên). Phương pháp lặp chỉ cần nhân ma trận--vector.
+  \item Tách $A = M - N$, lặp $\bx_{k+1} = \bx_k + M^{-1}(\bb - A\bx_k)$. Jacobi: $M=D$. Gauss--Seidel: $M=D+L$ (dùng ngay giá trị mới). SOR: $M=\frac1\omega D+L$.
+  \item Sai số thoả $\be_{k+1} = G\be_k$ với $G = I - M^{-1}A$; hội tụ với mọi $\bx_0$ $\iff$ $\rho(G)<1$; số vòng $\approx d/(-\log_{10}\rho)$, bùng nổ khi $\rho\to1$.
+  \item Dấu hiệu đủ: chéo trội ngặt $\Rightarrow$ Jacobi, Gauss--Seidel hội tụ; đối xứng xác định dương $\Rightarrow$ Gauss--Seidel, SOR ($0<\omega<2$) hội tụ (Jacobi thì chưa chắc).
+  \item Dừng theo phần dư tương đối; nhớ sai số có thể lớn hơn $\kappa(A)$ lần.
+  \item Poisson 2D lưới $N\times N$: Jacobi, Gauss--Seidel cần $\sim N^2$ vòng (Gauss--Seidel bằng nửa Jacobi); SOR tối ưu $\sim N$ vòng nhưng phải biết $\omega$.
+  \item KHDL: PageRank (Jacobi = luỹ thừa), \code{LabelSpreading} (Jacobi, \code{alpha} = $\rho$), Lasso (coordinate descent $\approx$ Gauss--Seidel), gradient descent (= Richardson).
+\end{enumerate}
+\end{tongket}
+
+\begin{tukiemtra}
+\begin{enumerate}
+  \item Một ma trận thưa $10^6\times10^6$ với 7 số khác 0 mỗi hàng tốn bao nhiêu bộ nhớ (ước lượng)? Vì sao phân rã Cholesky của nó có thể không vừa RAM?
+  \item Làm tay một vòng Jacobi và một vòng Gauss--Seidel cho $\begin{bmatrix}5&1\\2&4\end{bmatrix}\bx=\begin{bmatrix}6\\6\end{bmatrix}$ từ $\bx_0=\bzero$.
+  \item Viết $M$ và $N$ của Jacobi, Gauss--Seidel, SOR. Vì sao chọn $M=A$ là vô nghĩa?
+  \item Chứng minh $\be_{k+1} = G\be_k$. Vì sao vế phải $\bb$ không ảnh hưởng tới việc hội tụ?
+  \item $\rho(G)=0.99$. Cần khoảng bao nhiêu vòng để thêm 4 chữ số đúng?
+  \item Đúng hay sai: ``$A$ đối xứng xác định dương thì Jacobi hội tụ''. Giải thích.
+  \item Vì sao dừng theo $\|\bx_{k+1}-\bx_k\|$ nhỏ là nguy hiểm khi $\rho$ gần 1?
+  \item Bảng Poisson 2D: vì sao số vòng Jacobi gấp 4 khi $N$ gấp đôi? Còn SOR?
+  \item Vì sao Jacobi dễ song song hoá còn Gauss--Seidel thì không?
+  \item Giải thích cho bạn cùng lớp bằng lời (không công thức): vì sao \code{LabelSpreading} với \code{alpha=0.99} chạy lâu hơn hẳn \code{alpha=0.2}?
+  \item Giải thích cho bạn cùng lớp bằng lời: Gauss--Seidel liên quan gì tới cách sklearn huấn luyện Lasso?
+\end{enumerate}
+\end{tukiemtra}
+
+\section*{Thuật ngữ Việt -- Anh}
+\addcontentsline{toc}{section}{Thuật ngữ Việt -- Anh}
+{\small
+\begin{longtable}{@{}p{0.42\linewidth}p{0.52\linewidth}@{}}
+\toprule
+\textbf{Tiếng Việt} & \textbf{Tiếng Anh} \\
+\midrule
+\endhead
+phương pháp lặp & iterative method \\
+phương pháp trực tiếp (phân rã) & direct method \\
+điền đầy & fill-in \\
+phần dư & residual \\
+tách ma trận & matrix splitting \\
+ma trận lặp & iteration matrix \\
+phương pháp Jacobi & Jacobi iteration \\
+phương pháp Gauss--Seidel & Gauss--Seidel iteration \\
+giảm dư liên tiếp / nới lỏng liên tiếp & successive over-relaxation (SOR) \\
+hệ số nới lỏng & relaxation parameter \\
+bán kính phổ & spectral radius \\
+chéo trội ngặt & strictly diagonally dominant \\
+tiêu chí dừng & stopping criterion \\
+lặp điểm bất động & fixed-point iteration \\
+lặp Richardson & Richardson iteration \\
+phương trình Poisson & Poisson equation \\
+khuôn 5 điểm & five-point stencil \\
+lưới & grid, mesh \\
+tích Kronecker & Kronecker product \\
+lan truyền nhãn & label propagation / label spreading \\
+học bán giám sát & semi-supervised learning \\
+cực tiểu theo toạ độ & coordinate descent \\
+bộ làm trơn; đa lưới & smoother; multigrid \\
+tiền điều kiện & preconditioning \\
+\bottomrule
+\end{longtable}
+}
+
+\begin{doichieu}[title={Đọc thêm từ sách}]
+\begin{itemize}
+  \item \sach{GVL 11.1}{622}: phương pháp trực tiếp cho ma trận thưa; điền đầy và sắp xếp lại ở 11.1.3 \sach{GVL}{624}.
+  \item \sach{GVL 11.2.1}{635}: Jacobi và Gauss--Seidel; 11.2.3 tách ma trận và hội tụ, Định lý 11.2.1 \sach{GVL}{638}; 11.2.4 chéo trội \sach{GVL}{639}; 11.2.5 xác định dương và Gauss--Seidel \sach{GVL}{639}; 11.2.6 bài toán mẫu Poisson \sach{GVL}{640}; 11.2.7 SOR \sach{GVL}{643}.
+  \item \sach{HJ 5.6.9}{366}: mọi trị riêng có $|\lambda|\le$ chuẩn ma trận; \sach{HJ Thm 5.6.12}{367}: $A^k\to0\iff\rho(A)<1$; \sach{HJ Thm 6.1.10}{411}: ma trận chéo trội ngặt khả nghịch.
+  \item \sachmuc{Wendland ch.4}: Jacobi, Gauss--Seidel, SOR và lý thuyết hội tụ (bao gồm $\omega_{\text{opt}}$ của Young).
+\end{itemize}
+\end{doichieu}
+
+\end{document}

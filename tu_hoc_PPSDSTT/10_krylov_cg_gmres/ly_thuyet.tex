@@ -1,0 +1,949 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 10: GRADIENT LIÊN HỢP, GMRES}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 10. Gradient liên hợp, GMRES và tiền điều kiện}
+\def\coversubtitle{Giải hệ = tìm đáy cái bát: từ gradient descent tới gradient liên hợp; không gian Krylov, GMRES, LSQR; tiền điều kiện; bên trong Ridge(solver='sparse\_cg') và Ridge(solver='lsqr') của scikit-learn}
+\input{../_template/preamble.tex}
+\providecommand{\br}{\mathbf{r}}
+\providecommand{\bp}{\mathbf{p}}
+\providecommand{\bv}{\mathbf{v}}
+\providecommand{\bw}{\mathbf{w}}
+\providecommand{\bq}{\mathbf{q}}
+\providecommand{\bz}{\mathbf{z}}
+\providecommand{\bxs}{\bx^{*}}
+\providecommand{\cK}{\mathcal{K}}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+% =====================================================================
+\section*{Mở đầu}
+\addcontentsline{toc}{section}{Mở đầu}
+
+\begin{dongco}[title={Câu hỏi của bài này}]
+\textbf{Khi bạn gõ \code{Ridge(solver="sparse\_cg")} hay \code{Ridge(solver="lsqr")}, bên trong chạy thuật toán gì, và vì sao nó nhanh hơn hàng chục lần trên dữ liệu thưa?}
+
+Bài 09 cho thấy Jacobi, Gauss--Seidel cần số vòng tỉ lệ với $n$ trên bài toán truyền nhiệt, còn SOR nhanh hơn nhưng phải dò tham số $\omega$. Bài này giới thiệu các phương pháp lặp \emph{hiện đại}: gradient liên hợp (CG), GMRES, LSQR. Chìa khoá để hiểu chúng là một ý mà người làm học máy đã quen: \textbf{giải hệ phương trình = cực tiểu hoá một hàm mất mát}. Gradient liên hợp chính là ``gradient descent được làm đúng cách'' cho hàm bậc hai.
+\end{dongco}
+
+\noindent\textbf{Sau bài này bạn sẽ:}
+\begin{enumerate}
+  \item Viết được hệ $A\bx=\bb$ (với $A$ đối xứng xác định dương) thành bài toán cực tiểu $f(\bx)=\tfrac12\bx^\top A\bx-\bb^\top\bx$, và nhận ra $f$ chính là hàm mất mát của hồi quy tuyến tính/Ridge.
+  \item Giải thích vì sao gradient descent ``zig-zag'' và chậm khi $\kappa(A)$ lớn; làm tay được 2 bước giảm nhanh nhất và 2 bước gradient liên hợp trên hệ $2\times2$.
+  \item Phát biểu thuật toán CG, chi phí mỗi vòng, tốc độ hội tụ theo $\sqrt{\kappa}$; cài đặt và so với \code{pcg}; thấy CG như gradient descent có momentum.
+  \item Hiểu ý tưởng không gian Krylov, dùng \code{gmres} cho ma trận không đối xứng và \code{lsqr} cho bình phương tối thiểu.
+  \item Dùng tiền điều kiện Jacobi và Cholesky không đầy đủ (\code{ichol}); thấy chuẩn hoá đặc trưng chính là một tiền điều kiện.
+  \item Giải thích chính xác \code{Ridge(solver="sparse\_cg")} và \code{Ridge(solver="lsqr")} làm gì, khi nào nên chọn chúng, và tự viết lại cho ra đúng hệ số của sklearn.
+\end{enumerate}
+
+\begin{ynghia}[title={Cần nhớ từ bài trước}]
+\begin{itemize}
+  \item \textbf{Bài 05}: $A$ đối xứng xác định dương (viết tắt \emph{xđd}) nghĩa là $\bx^\top A\bx>0$ với mọi $\bx\ne\bzero$; hàm bậc hai của nó có dạng ``cái bát'' với một đáy duy nhất. $X^\top X+\alpha I$ ($\alpha>0$) luôn xđd.
+  \item \textbf{Bài 06}: hồi quy $\min\|X\bw-\by\|_2$ dẫn tới phương trình chuẩn $X^\top X\bw=X^\top\by$, nhưng $\kappa(X^\top X)=\kappa(X)^2$; Ridge là bình phương tối thiểu mở rộng với ma trận $\begin{bmatrix}X\\\sqrt\alpha I\end{bmatrix}$; Gram--Schmidt tạo cơ sở trực chuẩn.
+  \item \textbf{Bài 07}: ma trận đối xứng có trị riêng thực và các vector riêng trực giao (định lý phổ); với $A$ xđd, $\kappa_2(A)=\lambda_{\max}/\lambda_{\min}$.
+  \item \textbf{Bài 09}: lặp tách $\bx_{k+1}=\bx_k+M^{-1}\br_k$, $\br_k=\bb-A\bx_k$; hội tụ khi $\rho(G)<1$; Poisson 2D lưới $N\times N$ (\code{poisson2d}): Gauss--Seidel cần $\sim N^2$ vòng, SOR tối ưu $\sim N$ vòng; lặp Richardson $\bx_{k+1}=\bx_k+\eta\br_k$ chính là gradient descent.
+\end{itemize}
+\end{ynghia}
+
+% =====================================================================
+\section{Giải hệ phương trình = tìm đáy một cái bát}
+\sach{GVL 11.3.1}{650} \sachmuc{Wendland ch.6}
+
+\subsection{Tình huống: hồi quy với hai điểm dữ liệu}
+
+Bạn có hai quan sát, mỗi quan sát hai đặc trưng:
+\[
+X=\begin{bmatrix}1&1\\0&1\end{bmatrix},\qquad \by=\begin{bmatrix}1\\-1\end{bmatrix}.
+\]
+Huấn luyện hồi quy tuyến tính (không hệ số chặn) là tìm $\bw$ cực tiểu hàm mất mát
+\[
+L(\bw)=\tfrac12\|X\bw-\by\|^2 .
+\]
+Khai triển $\|X\bw-\by\|^2=(X\bw-\by)^\top(X\bw-\by)=\bw^\top X^\top X\bw-2(X^\top\by)^\top\bw+\by^\top\by$, ta được
+\[
+L(\bw)=\tfrac12\bw^\top\underbrace{X^\top X}_{A}\bw-\underbrace{(X^\top\by)}_{\bb}{}^\top\bw+\tfrac12\|\by\|^2,
+\qquad
+A=\begin{bmatrix}1&1\\1&2\end{bmatrix},\ \ \bb=\begin{bmatrix}1\\0\end{bmatrix}.
+\]
+Hằng số $\tfrac12\|\by\|^2$ không ảnh hưởng chỗ cực tiểu. Vậy \textbf{huấn luyện mô hình = cực tiểu hoá hàm bậc hai}
+\[
+f(\bx)=\tfrac12\bx^\top A\bx-\bb^\top\bx .
+\]
+Ở đây ta đổi tên $\bw\to\bx$ để khớp ký hiệu $A\bx=\bb$ của môn học.
+
+\subsection{Cực tiểu của $f$ chính là nghiệm của $A\bx=\bb$}
+
+\textbf{Gradient.} Với $f(\bx)=\tfrac12\bx^\top A\bx-\bb^\top\bx$ và $A$ đối xứng:
+\[
+\nabla f(\bx)=A\bx-\bb = -\br(\bx).
+\]
+(Kiểm tra với $n=2$: $f=\tfrac12(a_{11}x_1^2+2a_{12}x_1x_2+a_{22}x_2^2)-b_1x_1-b_2x_2$, nên $\partial f/\partial x_1=a_{11}x_1+a_{12}x_2-b_1=(A\bx-\bb)_1$.) Điểm dừng $\nabla f=\bzero$ chính là $A\bx=\bb$. \textbf{Phần dư là gradient đổi dấu}: hướng ``xuống dốc nhanh nhất''.
+
+\begin{dinhly}[title={Giải hệ $\iff$ cực tiểu hoá}]
+Nếu $A\in\R^{n\times n}$ đối xứng xác định dương và $A\bxs=\bb$, thì với mọi $\be\in\R^n$:
+\[
+f(\bxs+\be)=f(\bxs)+\tfrac12\,\be^\top A\be .
+\]
+Do đó $\bxs$ là điểm cực tiểu \textbf{duy nhất} của $f$, và $f(\bx)-f(\bxs)=\tfrac12(\bx-\bxs)^\top A(\bx-\bxs)$.
+\end{dinhly}
+\begin{proof}
+$f(\bxs+\be)=\tfrac12(\bxs+\be)^\top A(\bxs+\be)-\bb^\top(\bxs+\be)=f(\bxs)+\be^\top A\bxs-\bb^\top\be+\tfrac12\be^\top A\be$ (dùng $A$ đối xứng: $\bxs{}^\top A\be=\be^\top A\bxs$). Vì $A\bxs=\bb$ nên hai số hạng giữa triệt tiêu. Cuối cùng $\tfrac12\be^\top A\be>0$ khi $\be\ne\bzero$.
+\end{proof}
+
+Đại lượng $\|\be\|_A=\sqrt{\be^\top A\be}$ gọi là \textbf{chuẩn năng lượng} (chuẩn $A$) của sai số. Định lý nói: giảm $f$ chính là giảm sai số đo bằng chuẩn $A$.
+
+Với ví dụ: $A\bx=\bb$ cho $\bxs=(2,-1)$ (thử: $2-1=1$, $2-2=0$), và $X\bxs=(1,-1)=\by$: mô hình khớp hoàn hảo hai điểm. $f(\bxs)=-\tfrac12\bb^\top\bxs=-1$.
+
+\subsection{Hình dạng cái bát: đường đồng mức là ellipse}
+
+Theo định lý phổ (bài 07), $A=Q\Lambda Q^\top$. Trong hệ toạ độ của các vector riêng, $\tfrac12\be^\top A\be=\tfrac12\sum_i\lambda_i c_i^2$ ($c_i$ là toạ độ của $\be$). Đường đồng mức $f=$ hằng là \textbf{ellipse} tâm $\bxs$, trục theo các vector riêng, bán trục tỉ lệ $1/\sqrt{\lambda_i}$. Tỉ lệ trục dài/trục ngắn là $\sqrt{\lambda_{\max}/\lambda_{\min}}=\sqrt{\kappa(A)}$.
+
+Với $A=\begin{bmatrix}1&1\\1&2\end{bmatrix}$: trị riêng $\frac{3\pm\sqrt5}2$, tức $2.618$ và $0.382$; $\kappa=6.85$. Bát hơi dẹt (Hình~\ref{fig:bat}).
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=2.1]
+  \draw[->,gray] (-0.6,0) -- (4.3,0) node[right,black] {$x_1$};
+  \draw[->,gray] (0,-2.6) -- (0,0.9) node[above,black] {$x_2$};
+  \foreach \c in {1,0.5,0.25,0.1} {
+    \draw[gray!70,rotate around={-31.72:(2,-1)}] (2,-1) ellipse ({sqrt(2*\c/0.382)} and {sqrt(2*\c/2.618)});
+  }
+  % giảm nhanh nhất
+  \draw[thick,orange!85!black,->] (0,0) -- (1,0);
+  \draw[thick,orange!85!black,->] (1,0) -- (1,-0.5);
+  \draw[thick,orange!85!black,->] (1,-0.5) -- (1.5,-0.5);
+  \draw[thick,orange!85!black,->] (1.5,-0.5) -- (1.5,-0.75);
+  \draw[thick,orange!85!black,->] (1.5,-0.75) -- (1.75,-0.75);
+  \draw[thick,orange!85!black,->] (1.75,-0.75) -- (1.75,-0.875);
+  \draw[thick,orange!85!black] (1.75,-0.875) -- (1.875,-0.875);
+  % gradient liên hợp
+  \draw[very thick,blue!70!black,->,dashed] (1,0) -- (2,-1);
+  \fill (0,0) circle (0.04) node[above left] {$\bx_0$};
+  \fill (1,0) circle (0.04) node[above] {$\bx_1$};
+  \fill (2,-1) circle (0.05) node[below right] {$\bxs=(2,-1)$};
+  \node[orange!85!black,font=\small,align=left,anchor=west] at (2.3,0.55) {giảm nhanh nhất: bậc thang,\\ sai số giảm một nửa sau 2 bước};
+  \node[blue!70!black,font=\small,align=left,anchor=west] at (2.6,-1.75) {gradient liên hợp:\\ bước 2 đi thẳng tới đích};
+\end{tikzpicture}
+\caption{Đường đồng mức của $f$ với $A=\begin{bmatrix}1&1\\1&2\end{bmatrix}$, $\bb=(1,0)$. Ellipse nghiêng theo vector riêng. Cam: phương pháp giảm nhanh nhất (mục 2). Xanh đứt: bước thứ hai của gradient liên hợp (mục 3).}
+\label{fig:bat}
+\end{figure}
+
+\begin{ungdung}[title={Vì sao người làm KHDL nên nghĩ theo cách này}]
+Mọi thứ bạn biết về tối ưu (learning rate, hội tụ chậm khi đặc trưng lệch thang đo, momentum, chuẩn hoá dữ liệu) bây giờ áp dụng được cho giải hệ tuyến tính --- và ngược lại: phân tích chính xác trên hàm bậc hai giải thích \emph{tại sao} các mẹo tối ưu đó hiệu quả. Ridge có $A=X^\top X+\alpha I$, $\bb=X^\top\by$; hàm $f$ của nó chính là hàm mất mát Ridge (bỏ hằng số).
+\end{ungdung}
+
+% =====================================================================
+\section{Gradient descent và hiện tượng zig-zag}
+\sach{GVL 11.3.2}{650}
+
+\subsection{Gradient descent với learning rate cố định}
+
+Gradient descent quen thuộc: $\bx_{k+1}=\bx_k-\eta\nabla f(\bx_k)=\bx_k+\eta\,\br_k$. Đây đúng là lặp Richardson của bài 09, với ma trận lặp $G=I-\eta A$, trị riêng $1-\eta\lambda_i$. Hội tụ $\iff|1-\eta\lambda_i|<1$ với mọi $i$ $\iff 0<\eta<2/\lambda_{\max}$.
+\begin{itemize}
+  \item $\eta$ quá lớn: thành phần theo $\lambda_{\max}$ (hướng dốc đứng của bát) ``nảy'' qua lại và phình ra --- đây là cái bạn thấy khi đặt learning rate quá to và loss bùng nổ.
+  \item $\eta$ phải nhỏ cỡ $1/\lambda_{\max}$, nên theo hướng thoải ($\lambda_{\min}$) mỗi bước chỉ giảm $1-\eta\lambda_{\min}\approx1-1/\kappa$: \textbf{rất chậm khi $\kappa$ lớn}.
+\end{itemize}
+Chọn $\eta$ tốt nhất ($\eta=2/(\lambda_{\max}+\lambda_{\min})$) thì $\rho(G)=\frac{\kappa-1}{\kappa+1}$. Với $\kappa=1000$: $\rho=0.998$, cần khoảng $7\,000$ vòng để giảm sai số $10^6$ lần.
+
+\subsection{Giảm nhanh nhất: chọn bước tối ưu ở mỗi vòng}
+
+Thay vì $\eta$ cố định, ở mỗi vòng ta đi theo hướng $\br_k$ và chọn bước $\alpha$ \emph{làm $f$ nhỏ nhất dọc đường thẳng đó} (``line search chính xác''). Hàm một biến
+\[
+\phi(\alpha)=f(\bx_k+\alpha\br_k)=f(\bx_k)-\alpha\,\br_k^\top\br_k+\tfrac12\alpha^2\,\br_k^\top A\br_k
+\]
+là parabol theo $\alpha$; đạo hàm bằng 0 cho
+\begin{congthuc}[title={Phương pháp giảm nhanh nhất (steepest descent)}]
+\[
+\br_k=\bb-A\bx_k,\qquad
+\alpha_k=\frac{\br_k^\top\br_k}{\br_k^\top A\br_k},\qquad
+\bx_{k+1}=\bx_k+\alpha_k\br_k .
+\]
+Mẹo tiết kiệm: $\br_{k+1}=\br_k-\alpha_kA\br_k$ (dùng lại $A\br_k$ vừa tính), nên mỗi vòng chỉ một phép nhân ma trận--vector.
+\end{congthuc}
+
+\begin{vidu}[title={Làm tay: $A=\begin{bmatrix}1&1\\1&2\end{bmatrix}$, $\bb=(1,0)$, $\bx_0=(0,0)$}]
+\textbf{Vòng 1.} $\br_0=\bb-A\bx_0=(1,0)$. $A\br_0=(1,1)$. $\alpha_0=\frac{1}{(1,0)\cdot(1,1)}=\frac11=1$. $\bx_1=(1,0)$. $\br_1=\br_0-A\br_0=(0,-1)$.
+
+\textbf{Vòng 2.} $A\br_1=(-1,-2)$, $\br_1^\top A\br_1=2$, $\alpha_1=\frac12$. $\bx_2=(1,0)+\frac12(0,-1)=(1,-0.5)$. $\br_2=(0,-1)-\frac12(-1,-2)=(0.5,0)$.
+
+\textbf{Vòng 3.} $A\br_2=(0.5,0.5)$, $\alpha_2=\frac{0.25}{0.25}=1$. $\bx_3=(1.5,-0.5)$. $\br_3=(0,-0.5)$.
+
+\textbf{Vòng 4.} $\alpha_3=\frac{0.25}{0.5}=\frac12$, $\bx_4=(1.5,-0.75)$.
+
+\begin{center}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+$k$ & $\bx_k$ & sai số $\bx_k-\bxs$ & $\alpha_k$\\
+\midrule
+0 & $(0,0)$ & $(-2,1)$ & 1\\
+2 & $(1,-0.5)$ & $(-1,0.5)$ & 1\\
+4 & $(1.5,-0.75)$ & $(-0.5,0.25)$ & 1\\
+6 & $(1.75,-0.875)$ & $(-0.25,0.125)$ & 1\\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{Sai số chỉ giảm một nửa sau mỗi 2 vòng}, mãi mãi. Máy chạy \code{steepest\_descent} tới phần dư $10^{-6}$ cần 40 vòng --- cho một hệ $2\times2$!
+\end{vidu}
+
+\subsection{Vì sao zig-zag?}
+
+Trong ví dụ, các hướng đi lần lượt là $(1,0)$, $(0,-1)$, $(1,0)$, $(0,-1)$, \dots: bước sau \emph{vuông góc} với bước trước. Đây không phải trùng hợp.
+
+\begin{tinhchat}[title={Hai phần dư liên tiếp vuông góc}]
+Với line search chính xác: $\br_{k+1}^\top\br_k=0$.
+\end{tinhchat}
+\begin{proof}
+$\br_{k+1}^\top\br_k=(\br_k-\alpha_kA\br_k)^\top\br_k=\br_k^\top\br_k-\alpha_k\br_k^\top A\br_k=0$ theo định nghĩa của $\alpha_k$.
+\end{proof}
+Trực giác: đi theo một hướng tới khi \emph{đường đi tiếp xúc} với một ellipse đồng mức; tại đó gradient mới vuông góc với hướng cũ. Trên bát tròn ($\kappa=1$) gradient chỉ thẳng vào tâm, một bước là xong. Trên bát dẹt, gradient gần như vuông góc với trục dài, nên ta nảy qua lại giữa hai thành bát mà tiến rất chậm dọc đáy (Hình~\ref{fig:zigzag}).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\linewidth]{hinh/zigzag.png}
+\caption{Bát có $\kappa=10$. Cam: 12 bước giảm nhanh nhất vẫn còn sai số $0.2$ (zig-zag dọc đáy bát). Xanh: gradient liên hợp tới đúng nghiệm sau 2 bước.}
+\label{fig:zigzag}
+\end{figure}
+
+\begin{tinhchat}[title={Tốc độ của giảm nhanh nhất}]
+$\|\bx_k-\bxs\|_A\le\Big(\frac{\kappa-1}{\kappa+1}\Big)^k\|\bx_0-\bxs\|_A$. Số vòng $\sim\kappa$. (GVL chứng minh một cận đơn giản hơn, $f(\bx_{k+1})-f(\bxs)\le(1-\frac1\kappa)\big(f(\bx_k)-f(\bxs)\big)$, ở (11.3.9) \sach{GVL}{651}; cả hai đều cho số vòng $\sim\kappa$.)
+\end{tinhchat}
+
+Thí nghiệm với ma trận $100\times100$ có trị riêng trải đều (thang log) từ $1$ tới $\kappa$, phần dư tới $10^{-6}$ (code ở mục~\ref{sec:toc_do}):
+\begin{center}
+\begin{tabular}{@{}rrr@{}}
+\toprule
+$\kappa$ & giảm nhanh nhất & gradient liên hợp\\
+\midrule
+10 & 58 & 21\\
+100 & 465 & 51\\
+1\,000 & 3\,521 & 101\\
+10\,000 & 25\,093 & 176\\
+\bottomrule
+\end{tabular}
+\end{center}
+Giảm nhanh nhất: $\kappa$ gấp 10, số vòng gấp $\approx7$--$8$. Cột bên phải là phương pháp ta học ngay sau đây.
+
+\begin{luuy}[title={``Đặc trưng lệch thang đo làm gradient descent chậm'' --- giờ bạn biết vì sao}]
+Nếu một đặc trưng đo bằng mét, một đặc trưng bằng milimét, ma trận $X^\top X$ có đường chéo chênh nhau $10^6$ lần, $\kappa$ khổng lồ, bát cực dẹt, gradient descent zig-zag vô tận. \code{StandardScaler} làm đường chéo bằng nhau, giảm $\kappa$ (bài 03), làm bát ``tròn'' hơn. Mục~\ref{sec:tdk} sẽ gọi đúng tên việc này: \emph{tiền điều kiện Jacobi}.
+\end{luuy}
+
+% =====================================================================
+\section{Gradient liên hợp (Conjugate Gradient)}
+\sach{GVL 11.3}{649}
+
+\subsection{Ý tưởng: trên bát tròn, $n$ hướng vuông góc là đủ}
+
+Giả sử bát tròn ($A=I$). Đi theo trục $x_1$ tới đáy theo hướng đó, rồi theo trục $x_2$: sau đúng 2 bước (tổng quát: $n$ bước) là tới tâm, vì đi theo trục $x_2$ không làm hỏng toạ độ $x_1$ đã tối ưu.
+
+Bát dẹt thì đi theo trục toạ độ \emph{có} làm hỏng (Hình~\ref{fig:bat}: bước dọc làm toạ độ ngang không còn tối ưu). Mẹo: \textbf{kéo giãn không gian để bát thành tròn}. Đặt $\by=A^{1/2}\bx$ (với $A^{1/2}=Q\Lambda^{1/2}Q^\top$) thì $\bx^\top A\bx=\by^\top\by$: bát tròn trong toạ độ $\by$. Hai hướng vuông góc trong toạ độ $\by$, kéo ngược về toạ độ $\bx$, trở thành hai hướng $\bp_i,\bp_j$ thoả $(A^{1/2}\bp_i)^\top(A^{1/2}\bp_j)=\bp_i^\top A\bp_j=0$.
+
+\begin{dinhnghia}[title={Hướng liên hợp-$A$}]
+Hai vector $\bp_i,\bp_j$ gọi là \textbf{liên hợp-$A$} (hay trực giao theo $A$) nếu $\bp_i^\top A\bp_j=0$. Tức là ``vuông góc'' khi đo bằng tích vô hướng $\langle\bu,\bv\rangle_A=\bu^\top A\bv$.
+\end{dinhnghia}
+Ví dụ với $A=\begin{bmatrix}1&1\\1&2\end{bmatrix}$: $\bp_0=(1,0)$ và $\bp_1=(1,-1)$ liên hợp-$A$ vì $A\bp_1=(0,-1)$ và $\bp_0^\top A\bp_1=0$. Trong khi $(1,0)$ và $(0,1)$ vuông góc thường nhưng $(1,0)A(0,1)^\top=1\ne0$.
+
+\begin{dinhly}[title={Đi lần lượt theo $n$ hướng liên hợp thì tới đích sau $n$ bước}]
+Cho $\bp_0,\dots,\bp_{n-1}$ khác 0, đôi một liên hợp-$A$ ($A$ xđd). Từ $\bx_0$ bất kỳ, lặp $\bx_{k+1}=\bx_k+\alpha_k\bp_k$ với $\alpha_k$ là bước tối ưu dọc $\bp_k$. Khi đó $\bx_n=\bxs$.
+\end{dinhly}
+\begin{proof}
+Các $\bp_i$ độc lập tuyến tính (nếu $\sum c_i\bp_i=\bzero$, nhân trái với $\bp_j^\top A$ được $c_j\bp_j^\top A\bp_j=0$ nên $c_j=0$), nên là một cơ sở: $\bxs-\bx_0=\sum_{i}\gamma_i\bp_i$. Nhân trái với $\bp_k^\top A$: $\gamma_k=\frac{\bp_k^\top A(\bxs-\bx_0)}{\bp_k^\top A\bp_k}$. Mặt khác bước tối ưu dọc $\bp_k$ (đạo hàm $f(\bx_k+\alpha\bp_k)$ theo $\alpha$ bằng 0) là $\alpha_k=\frac{\bp_k^\top\br_k}{\bp_k^\top A\bp_k}$, với $\br_k=A(\bxs-\bx_k)$ và $\bx_k-\bx_0=\sum_{i<k}\alpha_i\bp_i$. Vì $\bp_k^\top A\bp_i=0$ với $i<k$: $\bp_k^\top\br_k=\bp_k^\top A(\bxs-\bx_0)$, nên $\alpha_k=\gamma_k$. Mỗi bước loại bỏ \emph{đúng một} thành phần của sai số và không động tới các thành phần khác; sau $n$ bước sai số bằng 0.
+\end{proof}
+
+\subsection{Tạo hướng liên hợp rẻ: ``phần dư + một chút hướng cũ''}
+
+Lấy $n$ hướng liên hợp từ đâu? Vector riêng của $A$ là liên hợp, nhưng tính chúng đắt hơn giải hệ. Gram--Schmidt theo tích vô hướng $A$ (bài 06) trên các phần dư thì được, nhưng phải lưu mọi hướng cũ. Điều kỳ diệu của CG: \textbf{chỉ cần hướng ngay trước}:
+\[
+\bp_k=\br_k+\beta_{k-1}\bp_{k-1},\qquad \beta_{k-1}=\frac{\br_k^\top\br_k}{\br_{k-1}^\top\br_{k-1}} .
+\]
+Hướng mới = hướng dốc nhất hiện tại + một phần hướng cũ. Với $A$ đối xứng, công thức ngắn này tự động cho $\bp_k$ liên hợp-$A$ với \emph{tất cả} các hướng trước, và các phần dư $\br_0,\br_1,\dots$ đôi một vuông góc.
+
+\begin{tinhchat}[title={Đọc thêm: vì sao chỉ cần một hướng cũ?}]
+Bằng quy nạp người ta chứng minh: $\Span\{\bp_0,\dots,\bp_{k}\}=\Span\{\br_0,\dots,\br_{k}\}=\Span\{\br_0,A\br_0,\dots,A^{k}\br_0\}$ (không gian Krylov, mục~\ref{sec:krylov}), và $\br_k$ vuông góc với không gian $k$ chiều trước đó. Khi trực giao hoá $\br_k$ theo tích $A$ với các $\bp_i$ cũ, hệ số với $\bp_i$ tỉ lệ với $\br_k^\top A\bp_i$; mà $A\bp_i$ nằm trong không gian Krylov bậc $i+1$, nên $\br_k^\top A\bp_i=0$ khi $i<k-1$. Chỉ còn hệ số với $\bp_{k-1}$. Chính tính \emph{đối xứng} của $A$ làm mọi hệ số khác triệt tiêu. GVL rút ra điều này qua quá trình Lanczos \sach{GVL 11.3.3--11.3.7}{652--659}.
+\end{tinhchat}
+
+\subsection{Thuật toán}
+
+\begin{phuongphap}[title={Gradient liên hợp (Hestenes--Stiefel, 1952) \sach{GVL Alg. 11.3.3}{659}}]
+Cho $A$ đối xứng xác định dương, $\bb$, $\bx_0$.\\
+$\br_0=\bb-A\bx_0$,\quad $\bp_0=\br_0$.\\
+Với $k=0,1,2,\dots$ (tới khi $\|\br_k\|/\|\bb\|<\texttt{tol}$):
+\[
+\begin{aligned}
+\alpha_k&=\frac{\br_k^\top\br_k}{\bp_k^\top A\bp_k} &&\text{(bước tối ưu dọc }\bp_k)\\
+\bx_{k+1}&=\bx_k+\alpha_k\bp_k\\
+\br_{k+1}&=\br_k-\alpha_kA\bp_k\\
+\beta_k&=\frac{\br_{k+1}^\top\br_{k+1}}{\br_k^\top\br_k}\\
+\bp_{k+1}&=\br_{k+1}+\beta_k\bp_k &&\text{(hướng mới)}
+\end{aligned}
+\]
+\textbf{Chi phí mỗi vòng}: 1 phép nhân $A\bp_k$, 2 tích vô hướng, 3 phép ``vector + số $\times$ vector''. \textbf{Bộ nhớ}: 4 vector độ dài $n$ ($\bx,\br,\bp,A\bp$). Không cần biết các phần tử của $A$, chỉ cần \emph{hàm nhân $A$ với vector}.
+\end{phuongphap}
+
+\begin{vidu}[title={Làm tay CG trên cùng hệ $2\times2$}]
+\textbf{Vòng 1.} $\br_0=\bp_0=(1,0)$, $A\bp_0=(1,1)$, $\alpha_0=\frac{1}{1}=1$. $\bx_1=(1,0)$, $\br_1=(1,0)-(1,1)=(0,-1)$. (Giống hệt giảm nhanh nhất.)
+
+$\beta_0=\frac{\br_1^\top\br_1}{\br_0^\top\br_0}=\frac11=1$, $\bp_1=\br_1+\bp_0=(0,-1)+(1,0)=(1,-1)$.
+
+\textbf{Vòng 2.} $A\bp_1=(0,-1)$, $\bp_1^\top A\bp_1=1$, $\alpha_1=\frac{1}{1}=1$. $\bx_2=(1,0)+(1,-1)=(2,-1)=\bxs$. $\br_2=(0,-1)-(0,-1)=\bzero$. \textbf{Xong sau 2 vòng.}
+
+Kiểm tra: $\br_0^\top\br_1=0$ (phần dư vuông góc), $\bp_0^\top A\bp_1=0$ (hướng liên hợp). Khác biệt duy nhất với giảm nhanh nhất là ở vòng 2: thay vì đi theo $\br_1=(0,-1)$ (đi dọc), CG đi theo $(1,-1)$, ``nhớ'' thêm một phần hướng cũ --- và đi thẳng vào tâm (đường xanh ở Hình~\ref{fig:bat}).
+\end{vidu}
+
+\begin{luuy}[title={``Xong sau $n$ bước'' chỉ đúng trên giấy}]
+Trong số học dấu phẩy động, các phần dư mất dần tính trực giao và CG không kết thúc đúng sau $n$ bước \sach{GVL 11.3.8}{659}. Không sao: với $n$ lớn ta \emph{không bao giờ} định chạy $n$ bước; ta dừng khi phần dư đủ nhỏ, thường sau rất ít bước so với $n$. CG được dùng như một phương pháp \emph{lặp}, không phải trực tiếp.
+\end{luuy}
+
+\subsection{Cài đặt}
+
+\begin{lstlisting}[title={code/cg\_co\_ban.m}]
+function [x, k, resvec, X] = cg_co_ban(A, b, x0, tol, maxit)
+% CG_CO_BAN  Phương pháp gradient liên hợp (Conjugate Gradient, Hestenes-Stiefel)
+% cho A*x = b với A đối xứng xác định dương.
+%   [x, k, resvec, X] = cg_co_ban(A, b, x0, tol, maxit)
+%   A      : ma trận (đầy hoặc thưa) HOẶC hàm @(v) trả về A*v
+%            (khi chỉ biết cách nhân A với vector, ví dụ A = X'*X + alpha*I)
+%   tol    : dừng khi ||b - A*x|| / ||b|| < tol   (mặc định 1e-8)
+%   maxit  : số vòng tối đa (mặc định n)
+%   resvec(j+1) = phần dư tương đối sau j vòng; X(:, j+1) = x_j (lưu đường đi).
+%   Mỗi vòng: 1 phép nhân A*p, 2 tích vô hướng, 3 phép "vector + số*vector".
+  n = length(b);
+  if nargin < 3 || isempty(x0),    x0 = zeros(n, 1); end
+  if nargin < 4 || isempty(tol),   tol = 1e-8;       end
+  if nargin < 5 || isempty(maxit), maxit = n;        end
+  if isa(A, 'function_handle'), nhanA = A; else, nhanA = @(v) A*v; end
+  x = x0;
+  r = b - nhanA(x);                  % phần dư = -gradient
+  p = r;                             % hướng đầu tiên: giảm nhanh nhất
+  rr = r'*r;
+  nb = norm(b);
+  resvec = zeros(maxit + 1, 1);  resvec(1) = sqrt(rr) / nb;
+  luu = (nargout > 3);
+  if luu, X = zeros(n, maxit + 1); X(:, 1) = x; end
+  k = 0;
+  while resvec(k + 1) >= tol && k < maxit
+    Ap = nhanA(p);
+    alpha = rr / (p'*Ap);            % bước tối ưu dọc hướng p
+    x = x + alpha*p;
+    r = r - alpha*Ap;
+    rr_moi = r'*r;
+    beta = rr_moi / rr;              % hệ số "quán tính"
+    p = r + beta*p;                  % hướng mới: liên hợp-A với các hướng cũ
+    rr = rr_moi;
+    k = k + 1;
+    resvec(k + 1) = sqrt(rr) / nb;
+    if luu, X(:, k + 1) = x; end
+  end
+  resvec = resvec(1:k + 1);
+  if luu, X = X(:, 1:k + 1); end
+end
+\end{lstlisting}
+Hàm \code{steepest\_descent.m} trong thư mục \code{code/} có cùng giao diện (bỏ dòng \code{beta}, lấy $\bp=\br$).
+
+\begin{lstlisting}
+A = [1 1; 1 2];  b = [1; 0];
+[x, k, rv, X] = steepest_descent(A, b, [0;0], 1e-6);
+printf('SD: %d vong\n', k); disp(X(:,1:7)')
+[x, k, rv, X] = cg_co_ban(A, b, [0;0]);
+printf('CG: %d vong\n', k); disp(X')
+\end{lstlisting}
+\begin{ketqua}
+SD: 40 vong
+        0        0
+   1.0000        0
+   1.0000  -0.5000
+   1.5000  -0.5000
+   1.5000  -0.7500
+   1.7500  -0.7500
+   1.7500  -0.8750
+CG: 2 vong
+   0   0
+   1   0
+   2  -1
+\end{ketqua}
+
+Octave có sẵn \code{pcg} (tên đầy đủ: preconditioned CG; không truyền tiền điều kiện thì là CG thường). Gọi: \code{[x, flag, relres, iter, resvec] = pcg(A, b, tol, maxit)}; \code{flag = 0} nghĩa là đã hội tụ. Python: \code{scipy.sparse.linalg.cg}.
+\begin{pycode}
+import numpy as np
+import scipy.sparse as sp
+from scipy.sparse.linalg import cg
+
+def poisson2d(N):
+    T = sp.diags([-1.0, 2.0, -1.0], [-1, 0, 1], shape=(N, N))
+    I = sp.identity(N)
+    return (sp.kron(I, T) + sp.kron(T, I)).tocsr()
+
+N = 80; A = poisson2d(N); b = np.ones(N * N) / (N + 1) ** 2
+dem = [0]
+x, info = cg(A, b, rtol=1e-6, callback=lambda xk: dem.__setitem__(0, dem[0] + 1))
+print("scipy cg:", dem[0], "vòng, info =", info,
+      ", phần dư =", np.linalg.norm(b - A @ x) / np.linalg.norm(b))
+\end{pycode}
+\begin{ketqua}
+scipy cg: 127 vòng, info = 0 , phần dư = 8.949933341815683e-07
+\end{ketqua}
+
+\subsection{Nhanh cỡ nào? $\sqrt{\kappa}$ thay cho $\kappa$}
+\label{sec:toc_do}
+
+\begin{dinhly}[title={Tốc độ hội tụ của CG \sach{GVL (11.3.27)}{660}}]
+\[
+\|\bx_k-\bxs\|_A\;\le\;2\left(\frac{\sqrt{\kappa}-1}{\sqrt{\kappa}+1}\right)^k\|\bx_0-\bxs\|_A,
+\qquad \kappa=\kappa_2(A)=\frac{\lambda_{\max}}{\lambda_{\min}} .
+\]
+\end{dinhly}
+So với giảm nhanh nhất: $\frac{\kappa-1}{\kappa+1}\approx1-\frac2\kappa$ thay bằng $\frac{\sqrt\kappa-1}{\sqrt\kappa+1}\approx1-\frac2{\sqrt\kappa}$. Số vòng giảm từ $\sim\kappa$ xuống $\sim\sqrt\kappa$. Với $\kappa=10^4$: từ cỡ $25\,000$ xuống cỡ $200$ (bảng ở mục 2.3 dùng đoạn code dưới đây).
+\begin{lstlisting}
+n = 100; rand('seed', 1); randn('seed', 1);
+[Q, ~] = qr(randn(n));
+for kap = [10 100 1000 10000]
+  lam = logspace(0, log10(kap), n)';         % trị riêng trải đều (thang log) từ 1 tới kappa
+  A = Q*diag(lam)*Q';  A = (A + A')/2;
+  b = A*ones(n,1);
+  [~, kS] = steepest_descent(A, b, [], 1e-6, 200000);
+  [~, kC] = cg_co_ban(A, b, [], 1e-6, 1000);
+  printf('%6d %7d %5d %8.1f\n', kap, kS, kC, sqrt(kap));
+end
+\end{lstlisting}
+\begin{ketqua}
+    10      58    21      3.2
+   100     465    51     10.0
+  1000    3521   101     31.6
+ 10000   25093   176    100.0
+\end{ketqua}
+
+\begin{ynghia}[title={Còn tốt hơn $\sqrt\kappa$: trị riêng tụ cụm}]
+CG ``săn'' từng cụm trị riêng. Nếu $A$ chỉ có $m$ trị riêng \emph{phân biệt}, CG xong sau đúng $m$ bước (trên giấy), dù $n$ lớn bao nhiêu. Thí nghiệm: $n=1000$, trị riêng chỉ nhận 5 giá trị $1,2,3,4,5$:
+\begin{ketqua}
+5 tri rieng phan biet, n=1000: CG 5 vong, phan du 5.8e-16
+   1.0000e+00   4.8359e-01   2.4377e-01   1.0159e-01   3.0391e-02   5.7813e-16
+\end{ketqua}
+Đây là lý do tiền điều kiện (mục~\ref{sec:tdk}) không chỉ cố giảm $\kappa$, mà cố làm trị riêng \emph{tụ lại}.
+\end{ynghia}
+
+\textbf{Trở lại bài toán truyền nhiệt của bài 09.} Với \code{poisson2d(N)}, $\kappa\approx0.4(N+1)^2$, nên $\sqrt\kappa\sim N$:
+\begin{lstlisting}
+for N = [10 20 40 80 160]
+  A = poisson2d(N);  h = 1/(N+1);  b = h^2*ones(N^2, 1);
+  [x, k] = cg_co_ban(A, b, [], 1e-6);
+  [x2, flag, relres, k2] = pcg(A, b, 1e-6, 1000);
+  kap = cos(pi*h/2)^2 / sin(pi*h/2)^2;     % lambda_max/lambda_min, công thức đóng
+  printf('%4d %7d %5d %4d %7.0f\n', N, N^2, k, k2, kap);
+end
+\end{lstlisting}
+\begin{ketqua}
+  10     100    14   14      48
+  20     400    32   32     178
+  40    1600    63   63     681
+  80    6400   127  127    2658
+ 160   25600   255  255   10505
+\end{ketqua}
+\begin{center}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$N$ & Gauss--Seidel (bài 09) & SOR, $\omega$ tối ưu (bài 09) & CG & CG cần tham số?\\
+\midrule
+10 & 167 & 32 & 14 & \\
+20 & 609 & 62 & 32 & \\
+40 & 2\,321 & 121 & 63 & không\\
+80 & 9\,052 & 239 & 127 & \\
+\bottomrule
+\end{tabular}
+\end{center}
+CG: số vòng $\sim N$ như SOR tối ưu, nhưng ít hơn khoảng một nửa và \textbf{không cần chọn $\omega$}. Hàm \code{cg\_co\_ban} và \code{pcg} của Octave cho cùng số vòng.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.82\linewidth]{hinh/hoi_tu_krylov.png}
+\caption{Lưới $80\times80$. Giảm nhanh nhất sau 600 bước vẫn còn phần dư $0.7$. SOR tối ưu 239 vòng, CG 127 vòng; với tiền điều kiện (mục~\ref{sec:tdk}) còn 49 và 33 vòng.}
+\label{fig:hoitu}
+\end{figure}
+
+\begin{ungdung}[title={Khi nào CG thắng \code{A\textbackslash b}? Bài toán 3 chiều}]
+Trên lưới 2D cỡ vừa, \code{\textbackslash} (Cholesky thưa) vẫn rất mạnh. Bài 09 (mục ``Thí nghiệm: điền đầy (fill-in) khi phân rã'') đã thấy điền đầy tăng nhanh hơn $n$ ngay trên lưới 2D; sang 3D (mỗi điểm có 6 hàng xóm), điền đầy còn bùng nổ hơn nhiều:
+\begin{ketqua}
+N=30, n= 27000: A\b  0.78 s | CG  74 vong 0.07 s | ichol 34 vong 0.06 s
+N=50, n=125000: A\b 18.42 s | CG 124 vong 0.49 s | ichol 54 vong 0.39 s
+\end{ketqua}
+(Thời gian phụ thuộc máy; khối lập phương $N\times N\times N$, ma trận 7 đường chéo dựng bằng \code{kron}; giải tới phần dư $10^{-8}$; cột cuối là \code{pcg} với tiền điều kiện \code{ichol} của mục~\ref{sec:tdk}.) Ở $n=125\,000$, CG nhanh hơn gần 40 lần và gần như không tốn thêm bộ nhớ.
+\end{ungdung}
+
+\subsection{CG là gradient descent có momentum (được chọn tối ưu)}
+
+Từ $\bx_{k}=\bx_{k-1}+\alpha_{k-1}\bp_{k-1}$ suy ra $\bp_{k-1}=(\bx_k-\bx_{k-1})/\alpha_{k-1}$. Thay vào $\bx_{k+1}=\bx_k+\alpha_k(\br_k+\beta_{k-1}\bp_{k-1})$:
+\[
+\boxed{\ \bx_{k+1}=\bx_k\;\underbrace{-\;\alpha_k\nabla f(\bx_k)}_{\text{bước gradient}}\;+\;\underbrace{\frac{\alpha_k\beta_{k-1}}{\alpha_{k-1}}\,(\bx_k-\bx_{k-1})}_{\text{momentum}}\ }
+\]
+Đây đúng dạng \textbf{gradient descent với momentum} (heavy ball của Polyak) mà các thư viện học sâu dùng: bước theo gradient cộng một phần ``đà'' của bước trước. Khác biệt: trong CG, learning rate $\alpha_k$ và hệ số momentum \emph{được tính chính xác ở mỗi vòng} từ $A$, tối ưu cho hàm bậc hai.
+
+\begin{ungdung}[title={Ý nghĩa cho tối ưu trong ML}]
+\begin{itemize}
+  \item Momentum giúp vì nó ``nhớ'' hướng đã đi, nên không bị kéo qua lại giữa hai thành bát; với hệ số tốt, heavy ball cũng đạt tốc độ $\sim\sqrt\kappa$ như CG.
+  \item Với hàm mất mát không bậc hai (logistic, mạng nơ-ron), không có công thức đóng cho $\alpha_k,\beta_k$, nên người ta dùng momentum cố định ($0.9$) hoặc các biến thể CG phi tuyến (Fletcher--Reeves) và L-BFGS. \code{LogisticRegression(solver="newton-cg")} của sklearn dùng CG để giải hệ Newton ở mỗi bước --- ``tối ưu bậc hai'' mà bên trong là CG.
+\end{itemize}
+\end{ungdung}
+
+% =====================================================================
+\section{Không gian Krylov, GMRES và LSQR}
+\label{sec:krylov}
+\sach{GVL 10.1.1}{570} \sach{GVL 11.4}{663}
+
+\subsection{CG thực ra tìm nghiệm ở đâu?}
+
+Với $\bx_0=\bzero$: $\br_0=\bb$, $\bp_0=\bb$; $\bx_1$ là bội của $\bb$; $\br_1=\bb-\alpha_0A\bb$ là tổ hợp của $\bb,A\bb$; $\bp_1$ cũng vậy; $\bx_2$ là tổ hợp của $\bb, A\bb$;\ \dots Quy nạp:
+\[
+\bx_k\in\cK_k(A,\bb)=\Span\{\bb,\ A\bb,\ A^2\bb,\ \dots,\ A^{k-1}\bb\}.
+\]
+\begin{dinhnghia}[title={Không gian Krylov}]
+$\cK_k(A,\bb)=\Span\{\bb,A\bb,\dots,A^{k-1}\bb\}$ là không gian con sinh bởi $\bb$ và $k-1$ lần nhân liên tiếp với $A$. Mỗi vector trong đó có dạng $p(A)\bb$ với $p$ là đa thức bậc $<k$.
+\end{dinhnghia}
+
+\begin{ynghia}[title={Vì sao Krylov là lựa chọn tự nhiên}]
+Nếu thứ duy nhất bạn làm được với $A$ là \emph{nhân nó với vector} (ma trận quá lớn để phân rã, hoặc không lưu được), thì sau $k$ phép nhân, mọi thứ bạn có thể tạo ra đều nằm trong $\cK_k$. Câu hỏi còn lại chỉ là: \textbf{chọn vector nào trong $\cK_k$}?
+\begin{itemize}
+  \item \textbf{CG} ($A$ xđd): chọn $\bx_k$ làm $\|\bx_k-\bxs\|_A$ nhỏ nhất trên $\cK_k$. Vì thế mỗi vòng CG \emph{không thể} tệ hơn vòng trước (theo chuẩn $A$), và nó tốt hơn mọi phương pháp chỉ dùng $k$ phép nhân $A$ khác (gradient descent/Richardson, giảm nhanh nhất đều cho $\bx_k\in\cK_k$; Jacobi cũng vậy khi đường chéo của $A$ là hằng số, như bài toán truyền nhiệt).
+  \item \textbf{GMRES} ($A$ bất kỳ): chọn $\bx_k$ làm $\|\bb-A\bx_k\|_2$ nhỏ nhất trên $\cK_k$.
+\end{itemize}
+Góc nhìn đa thức: sai số CG là $\be_k=q(A)\be_0$ với $q$ bậc $k$, $q(0)=1$, làm nhỏ nhất $\|q(A)\be_0\|_A$. Nếu $A$ có $m$ trị riêng phân biệt, đa thức $q(\lambda)=\prod_j(1-\lambda/\lambda_j)$ bậc $m$ triệt tiêu tất cả, nên CG xong sau $m$ bước --- giải thích thí nghiệm ``5 trị riêng'' ở trên.
+\end{ynghia}
+
+\subsection{Ma trận không đối xứng: CG thất bại}
+
+CG dựa vào hai điều: $A$ đối xứng (để công thức một-hướng-cũ đúng) và xđd (để có ``cái bát''). Nhiều bài toán không thoả: mô hình có dòng chảy/gió (đối lưu--khuếch tán), ma trận PageRank $I-\alpha P$ (bài 09), các hệ từ mạng nơ-ron đồ thị có hướng\dots
+
+Thí nghiệm: thêm ``gió thổi theo $x$'' vào bài toán truyền nhiệt, $-\Delta u+c\,u_x=f$, sai phân trung tâm cho số hạng $u_x$:
+\begin{lstlisting}
+N = 40; n = N^2; h = 1/(N+1); c = 40;
+e = ones(N,1);
+D1 = spdiags([-e 0*e e], -1:1, N, N);          % sai phân trung tâm, nhân h/2 sau
+A = poisson2d(N) + (c*h/2) * kron(speye(N), D1);
+b = h^2 * ones(n, 1);
+printf('doi xung? %d,  ||A - A''||_F / ||A||_F = %.3f\n', isequal(A, A'), ...
+       norm(A - A', 'fro')/norm(A, 'fro'));
+[x1, k1, r1] = cg_co_ban(A, b, [], 1e-8, 2000);
+printf('CG (sai doi tuong): %d vong, phan du cuoi %.2e, min %.2e\n', k1, r1(end), min(r1));
+\end{lstlisting}
+\begin{ketqua}
+doi xung? 0,  ||A - A'||_F / ||A||_F = 0.302
+CG (sai doi tuong): 2000 vong, phan du cuoi 2.69e+03, min 1.00e+00
+\end{ketqua}
+CG chạy 2000 vòng, phần dư không bao giờ xuống dưới giá trị ban đầu và cuối cùng còn tăng lên $2.7\cdot10^3$. Không có cái bát, ``đi xuống'' không còn nghĩa.
+
+\subsection{GMRES: phần dư nhỏ nhất trên không gian Krylov}
+\sach{GVL 11.4.3}{666}
+
+\textbf{Ý tưởng} (Saad--Schultz, 1986): ở vòng $k$, tìm $\bx_k\in\cK_k$ làm $\|\bb-A\bx_k\|_2$ nhỏ nhất. Đây là một bài toán bình phương tối thiểu (bài 06), nhưng phải làm khéo:
+\begin{enumerate}
+  \item \textbf{Cơ sở trực chuẩn cho $\cK_k$ (quá trình Arnoldi).} Các vector $\bb,A\bb,A^2\bb,\dots$ ngày càng gần song song (giống phương pháp luỹ thừa bài 07 --- chúng cùng tiến về vector riêng trội), nên dùng trực tiếp làm cơ sở thì cực kỳ kém điều kiện. Thay vào đó: $\bq_1=\bb/\|\bb\|$; ở bước $k$ tính $\bw=A\bq_k$ rồi \textbf{Gram--Schmidt} $\bw$ với $\bq_1,\dots,\bq_k$ (bài 06), chuẩn hoá được $\bq_{k+1}$. Các hệ số Gram--Schmidt $h_{jk}=\bq_j^\top\bw$ xếp thành ma trận $H_k$ cỡ $(k+1)\times k$ (dạng Hessenberg: bằng 0 dưới đường chéo phụ), và
+  \[
+  AQ_k=Q_{k+1}H_k .
+  \]
+  \item \textbf{Bài toán nhỏ.} Viết $\bx=Q_k\by$. Vì $\bb=\|\bb\|\bq_1$ và $Q_{k+1}$ có cột trực chuẩn (bảo toàn độ dài):
+  \[
+  \|\bb-AQ_k\by\|=\|Q_{k+1}(\|\bb\|\be_1-H_k\by)\|=\big\|\,\|\bb\|\be_1-H_k\by\,\big\| .
+  \]
+  Bài toán $n$ chiều thành bài toán bình phương tối thiểu $(k+1)\times k$, rất nhỏ.
+\end{enumerate}
+
+\begin{lstlisting}[title={code/gmres\_co\_ban.m (phần chính)}]
+  beta = norm(b);
+  Q = zeros(n, maxit + 1);
+  H = zeros(maxit + 1, maxit);
+  Q(:, 1) = b / beta;
+  resvec = zeros(maxit + 1, 1);  resvec(1) = 1;
+  k = 0;  y = [];
+  while resvec(k + 1) >= tol && k < maxit
+    k = k + 1;
+    w = A * Q(:, k);                       % vector Krylov mới
+    for j = 1:k                            % trực giao hoá (Gram-Schmidt cải biên)
+      H(j, k) = Q(:, j)' * w;
+      w = w - H(j, k) * Q(:, j);
+    end
+    H(k + 1, k) = norm(w);
+    if H(k + 1, k) > 0, Q(:, k + 1) = w / H(k + 1, k); end
+    e1 = zeros(k + 1, 1);  e1(1) = beta;
+    y = H(1:k + 1, 1:k) \ e1;              % bình phương tối thiểu cỡ (k+1) x k
+    resvec(k + 1) = norm(e1 - H(1:k + 1, 1:k) * y) / beta;
+    if H(k + 1, k) == 0, break; end        % đã gặp nghiệm đúng
+  end
+  x = Q(:, 1:k) * y;
+\end{lstlisting}
+(Bản dễ đọc: giải lại bài toán nhỏ mỗi vòng bằng \code{\textbackslash}; bản thật cập nhật nghiệm bằng phép quay Givens, rẻ hơn.) Chạy trên hệ đối lưu--khuếch tán và so với \code{gmres} của Octave:
+\begin{lstlisting}
+[x2, k2, r2] = gmres_co_ban(A, b, 1e-8, 400);
+printf('gmres_co_ban: %d vong, phan du %.2e\n', k2, r2(end));
+[x3, fl3, rr3, it3] = gmres(A, b, [], 1e-8, 400);       % không khởi động lại
+printf('gmres Octave (khong restart): it=%s, relres %.2e, lech %.1e\n', ...
+       mat2str(it3), rr3, norm(x3-x2)/norm(x2));
+for m = [5 10 20]
+  [x4, fl4, rr4, it4] = gmres(A, b, m, 1e-8, 400);
+  printf('GMRES(%d): flag=%d, (vong ngoai, vong trong) = %s, tong %d vong\n', ...
+         m, fl4, mat2str(it4), (it4(1)-1)*m + it4(2));
+end
+\end{lstlisting}
+\begin{ketqua}
+gmres_co_ban: 86 vong, phan du 8.00e-09
+gmres Octave (khong restart): it=[1 86], relres 8.00e-09, lech 0.0e+00
+GMRES(5): flag=0, (vong ngoai, vong trong) = [23 2], tong 112 vong
+GMRES(10): flag=0, (vong ngoai, vong trong) = [15 10], tong 150 vong
+GMRES(20): flag=0, (vong ngoai, vong trong) = [10 1], tong 181 vong
+\end{ketqua}
+
+\begin{luuy}[title={Cái giá của GMRES và khởi động lại}]
+\begin{itemize}
+  \item GMRES phải \textbf{lưu mọi vector} $\bq_1,\dots,\bq_k$ và trực giao hoá với tất cả: vòng $k$ tốn $\sim kn$ phép tính và bộ nhớ $kn$. Sau 86 vòng với $n=10^6$ là 86 vector, gần 700 MB. CG chỉ cần 4 vector vì nhờ đối xứng mà ``quên'' được quá khứ.
+  \item Vì vậy người ta dùng \textbf{GMRES($m$)}: sau $m$ vòng, lấy nghiệm hiện tại làm $\bx_0$ mới và bắt đầu lại (tham số thứ 3 của \code{gmres}). Tổng số vòng tăng (112--181 so với 86), nhưng bộ nhớ chỉ $m$ vector và mỗi vòng rẻ. Bảng trên còn cho thấy một điều bất ngờ có thật: $m$ lớn hơn \emph{không chắc} hội tụ nhanh hơn; $m$ phải chọn bằng thử nghiệm.
+  \item Phần dư GMRES (không khởi động lại) \textbf{không bao giờ tăng}, vì $\cK_k\subset\cK_{k+1}$.
+  \item Lựa chọn khác cho ma trận không đối xứng, bộ nhớ cố định: \code{bicgstab} (Octave, SciPy). Trên hệ này nó cần 62 vòng (mỗi vòng 2 phép nhân $A$).
+\end{itemize}
+\end{luuy}
+
+\subsection{LSQR: bình phương tối thiểu bằng phương pháp Krylov}
+\sach{GVL 11.4.2}{665}
+
+Bài toán hồi quy $\min_\bw\|X\bw-\by\|$ với $X$ thưa, rất lớn. Ý đầu tiên: CG trên phương trình chuẩn $X^\top X\bw=X^\top\by$ (đối xứng xđd!), và \emph{không cần tạo} $X^\top X$: phép nhân $(X^\top X)\bv=X^\top(X\bv)$ chỉ cần nhân $X$ rồi nhân $X^\top$, giữ nguyên tính thưa. Phương pháp này gọi là CGLS/CGNR \sach{GVL 11.3.9}{660}. Vấn đề: tốc độ phụ thuộc $\sqrt{\kappa(X^\top X)}=\kappa(X)$, và sai số làm tròn như phương trình chuẩn ($\kappa^2$, bài 06).
+
+\textbf{LSQR} (Paige--Saunders, 1982) cho cùng dãy nghiệm (trên giấy) như CG trên phương trình chuẩn, nhưng được tổ chức qua quá trình \emph{song chéo hoá Golub--Kahan} chỉ dùng $X\bv$ và $X^\top\bu$, ổn định số hơn. Ta chỉ cần biết cách dùng:
+\begin{itemize}
+  \item SciPy: hàm \code{scipy.sparse.linalg.lsqr}, gọi dạng\\ \code{lsqr(X, y, damp=..., atol=..., btol=...)}; MATLAB: \code{lsqr}. (Octave 11 chưa có \code{lsqr}.)
+  \item Tham số \code{damp} $=\delta$ giải bài toán Ridge $\min\|X\bw-\by\|^2+\delta^2\|\bw\|^2$, tức bình phương tối thiểu với ma trận mở rộng $\begin{bmatrix}X\\\delta I\end{bmatrix}$ của bài 06, mà không bao giờ tạo ma trận đó.
+\end{itemize}
+
+% =====================================================================
+\section{Tiền điều kiện: biến bát dẹt thành bát tròn}
+\label{sec:tdk}
+\sach{GVL 11.5}{674} \sachmuc{Wendland ch.8}
+
+\subsection{Ý tưởng}
+
+CG chậm khi $\kappa$ lớn. Nếu có ma trận $M$ ``gần giống'' $A$ mà giải hệ với $M$ rẻ, thì hệ tương đương
+\[
+M^{-1}A\bx=M^{-1}\bb
+\]
+có $M^{-1}A\approx I$, $\kappa$ gần 1, trị riêng tụ quanh 1 $\Rightarrow$ CG hội tụ trong vài vòng. Đây là ý của bài 09 (``$M$ vừa giống $A$, vừa dễ giải'') áp dụng cho CG.
+
+\begin{vidu}[title={Làm tay: tiền điều kiện đường chéo}]
+$A=\begin{bmatrix}100&1\\1&1\end{bmatrix}$ có trị riêng $\approx100.01$ và $0.990$, $\kappa\approx101$. Lấy $M=D=\diag(100,1)$ và dạng đối xứng $D^{-1/2}AD^{-1/2}$:
+\[
+\begin{bmatrix}\frac1{10}&0\\0&1\end{bmatrix}\begin{bmatrix}100&1\\1&1\end{bmatrix}\begin{bmatrix}\frac1{10}&0\\0&1\end{bmatrix}
+=\begin{bmatrix}1&0.1\\0.1&1\end{bmatrix},
+\]
+trị riêng $1.1$ và $0.9$, $\kappa=1.22$. Chỉ chia cho căn đường chéo, $\kappa$ giảm 80 lần. Đây chính là việc \code{StandardScaler} làm với $X^\top X$: chia mỗi đặc trưng cho độ lệch chuẩn của nó làm đường chéo của ma trận Gram bằng nhau.
+\end{vidu}
+
+\subsection{CG có tiền điều kiện (PCG)}
+\sach{GVL 11.5.2}{675}
+
+$M^{-1}A$ nói chung không đối xứng, nhưng nếu $M$ xđd thì có thể viết thuật toán sao cho mọi thứ vẫn đúng như CG trên $M^{-1/2}AM^{-1/2}$ (đối xứng), và chỉ cần \emph{giải hệ với $M$} một lần mỗi vòng. So với CG chỉ khác hai chỗ:
+\begin{lstlisting}[title={code/pcg\_co\_ban.m (vòng lặp; giaiM là hàm @(r) M \textbackslash{} r)}]
+  r = b - A*x;
+  z = giaiM(r);                      % "phần dư đã được M sửa"
+  p = z;
+  rz = r'*z;
+  ...
+  while resvec(k + 1) >= tol && k < maxit
+    Ap = A*p;
+    alpha = rz / (p'*Ap);
+    x = x + alpha*p;
+    r = r - alpha*Ap;
+    z = giaiM(r);
+    rz_moi = r'*z;
+    p = z + (rz_moi / rz)*p;
+    rz = rz_moi;
+    k = k + 1;
+    resvec(k + 1) = norm(r) / nb;
+  end
+\end{lstlisting}
+Với \code{giaiM = @(r) r}, ta trở lại CG thường.
+
+\subsection{Tiền điều kiện Jacobi = chuẩn hoá thang đo}
+\sach{GVL 11.5.3}{677}
+
+$M=D=\diag(A)$: giải hệ với $M$ chỉ là chia từng phần tử. Thí nghiệm: lấy ma trận truyền nhiệt lưới $80\times80$, nhân hàng và cột thứ $i$ với $s_i$ ngẫu nhiên từ $0.01$ tới $100$ (giống các đặc trưng có đơn vị khác nhau): $A_s=SAS$.
+\begin{lstlisting}
+N = 80; A = poisson2d(N); n = N^2; h = 1/(N+1); b = h^2*ones(n,1);
+rand('seed', 3);
+s = 10.^(4*rand(n,1) - 2);
+S = spdiags(s, 0, n, n);
+As = S*A*S;  bs = S*b;                       % nghiệm: x = S \ u
+d = full(diag(As));
+[~, k0, r0] = pcg_co_ban(As, bs, [], [], 1e-6, 20000);
+[~, k1, r1] = pcg_co_ban(As, bs, @(r) r./d, [], 1e-6, 20000);
+printf('lech thang do: CG %d vong (phan du %.1e), PCG-Jacobi %d vong\n', k0, r0(end), k1);
+\end{lstlisting}
+\begin{ketqua}
+lech thang do: CG 20000 vong (phan du 2.8e-01), PCG-Jacobi 127 vong
+\end{ketqua}
+CG thường chạy 20\,000 vòng vẫn chưa xong (ước lượng $\kappa_1(A_s)\approx2.9\cdot10^{10}$). Tiền điều kiện Jacobi khôi phục đúng 127 vòng của ma trận gốc: vì $D^{-1/2}A_sD^{-1/2}=\frac14A$, việc ``lệch thang đo'' bị gỡ bỏ hoàn toàn. Ngược lại, trên ma trận truyền nhiệt gốc (đường chéo hằng số $4$), Jacobi \emph{không giúp gì}: vẫn 127 vòng.
+
+\subsection{Cholesky không đầy đủ (\code{ichol})}
+\sach{GVL 11.5.8}{681}
+
+Cholesky đầy đủ $A=LL^\top$ là tiền điều kiện ``hoàn hảo'' ($M=A$, 1 vòng) nhưng điền đầy (bài 05, bài 09). Ý tưởng: \textbf{làm Cholesky nhưng vứt bỏ mọi phần tử điền đầy}, chỉ giữ $L$ ở đúng những vị trí $A$ khác 0. Kết quả $L$ thưa như $A$ và $M=LL^\top\approx A$; giải hệ với $M$ là một lần thế xuôi và một lần thế ngược.
+\begin{lstlisting}
+L = ichol(A);                                   % IC(0): không điền đầy
+[~, ki] = pcg_co_ban(A, b, @(r) L'\(L\r), [], 1e-6);
+opts.michol = 'on'; Lm = ichol(A, opts);        % biến thể "cải biên" (giữ tổng hàng)
+[~, km] = pcg_co_ban(A, b, @(r) Lm'\(Lm\r), [], 1e-6);
+printf('nnz(A)=%d nnz(L)=%d  nnz(chol)=%d\n', nnz(A), nnz(L), nnz(chol(A)));
+[~, fl, rr, it] = pcg(A, b, 1e-6, 1000, L, L');  % pcg của Octave nhận M = L*L'
+\end{lstlisting}
+\begin{ketqua}
+Poisson N=80: CG 127, PCG-Jacobi 127, PCG-ichol 49, PCG-michol 33
+nnz(A)=31680 nnz(L)=19040  nnz(chol)=512079
+pcg Octave voi ichol: 49 vong
+\end{ketqua}
+Theo cỡ lưới (số vòng tới phần dư $10^{-6}$, dùng \code{pcg}):
+\begin{center}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+$N$ & CG & PCG + \code{ichol} & PCG + \code{ichol} cải biên\\
+\midrule
+20 & 32 & 16 & 15\\
+40 & 63 & 29 & 22\\
+80 & 127 & 49 & 33\\
+160 & 255 & 91 & 50\\
+\bottomrule
+\end{tabular}
+\end{center}
+$L$ của \code{ichol} chỉ có 19\,040 phần tử (Cholesky thật: 512\,079), nhưng giảm số vòng 2.6 lần; bản cải biên giảm số vòng tăng chậm hơn hẳn ($\sim\sqrt N$).
+
+\begin{luuy}[title={Tiền điều kiện là một sự đánh đổi}]
+Mỗi vòng PCG đắt hơn CG (thêm một lần giải hệ với $M$), và dựng $M$ cũng tốn. Tiền điều kiện tốt khi \emph{tổng} thời gian giảm. Không có tiền điều kiện ``tốt cho mọi bài''; đây là nơi kinh nghiệm và cấu trúc bài toán lên tiếng. Python: SciPy chưa có \code{ichol}; có thể dùng \code{spilu} (LU không đầy đủ) bọc trong \code{LinearOperator} và truyền vào tham số \code{M=} của \code{cg}, \code{gmres}:
+\begin{pycode}
+from scipy.sparse.linalg import spilu, LinearOperator
+ilu = spilu(A.tocsc(), drop_tol=1e-3, permc_spec='NATURAL', diag_pivot_thresh=0)
+M = LinearOperator(A.shape, matvec=ilu.solve)
+dem = [0]
+x, info = cg(A, b, rtol=1e-6, M=M, callback=lambda xk: dem.__setitem__(0, dem[0] + 1))
+print("scipy cg + ILU:", dem[0], "vòng; nnz(A) =", A.nnz, ", nnz(L)+nnz(U) =", ilu.L.nnz + ilu.U.nnz)
+\end{pycode}
+\begin{ketqua}
+scipy cg + ILU: 12 vòng; nnz(A) = 31680 , nnz(L)+nnz(U) = 213792
+\end{ketqua}
+(\code{drop\_tol=1e-3} giữ lại nhiều phần tử hơn IC(0) --- ít vòng hơn nhưng nặng hơn. Thứ tự tự nhiên \code{permc\_spec='NATURAL'} giữ $M$ gần đối xứng, điều CG cần.)
+\end{luuy}
+
+% =====================================================================
+\section{Bên trong Ridge: solver \code{sparse\_cg} và \code{lsqr}}
+\label{sec:ridge}
+
+\subsection{Tình huống: hồi quy trên dữ liệu văn bản}
+
+\begin{dongco}
+Bạn dự đoán một con số (giá, điểm đánh giá) từ văn bản. Sau \code{TfidfVectorizer}, $X$ có 20\,000 hàng (văn bản) và 5\,000 cột (từ), nhưng mỗi văn bản chỉ chứa khoảng 10 từ: 99.8\% phần tử bằng 0. Ridge với \code{solver="cholesky"} phải tạo $X^\top X$ \emph{đầy} $5000\times5000$ (200 MB) rồi phân rã ($\tfrac13 5000^3$ phép tính). Với 100\,000 từ, $X^\top X$ đầy là 80 GB --- không thể.
+\end{dongco}
+
+Ta mô phỏng bằng ma trận thưa ngẫu nhiên (không cần tải dữ liệu):
+\begin{pycode}
+import time
+import numpy as np
+import scipy.sparse as sp
+from sklearn.linear_model import Ridge
+
+rng = np.random.default_rng(0)
+m, n = 20000, 5000                         # 20 nghìn "văn bản", 5 nghìn "từ"
+X = sp.random(m, n, density=0.002, format="csr", random_state=0)   # ~10 từ / văn bản
+w_true = rng.standard_normal(n)
+y = X @ w_true + 0.1 * rng.standard_normal(m)
+print("X:", X.shape, "nnz =", X.nnz, f"(mật độ {X.nnz / (m * n):.3%})")
+
+alpha = 1.0
+for solver in ["cholesky", "sparse_cg", "lsqr"]:
+    t = time.perf_counter()
+    model = Ridge(alpha=alpha, solver=solver, fit_intercept=False, tol=1e-8).fit(X, y)
+    t = time.perf_counter() - t
+    if solver == "cholesky": w_ref = model.coef_
+    print(f"{solver:9s}: {t:6.2f} s, lệch so với cholesky = "
+          f"{np.abs(model.coef_ - w_ref).max():.1e}, n_iter_ = {model.n_iter_}")
+\end{pycode}
+\begin{ketqua}
+X: (20000, 5000) nnz = 200000 (mật độ 0.200%)
+cholesky :   0.84 s, lệch so với cholesky = 0.0e+00, n_iter_ = None
+sparse_cg:   0.02 s, lệch so với cholesky = 2.6e-07, n_iter_ = None
+lsqr     :   0.03 s, lệch so với cholesky = 5.9e-07, n_iter_ = [27]
+\end{ketqua}
+(Thời gian phụ thuộc máy.) Cùng hệ số tới $10^{-6}$, nhưng nhanh hơn khoảng 30--40 lần. Bây giờ ta mở hộp đen.
+
+\subsection{\code{sparse\_cg} = CG trên $(X^\top X+\alpha I)\bw=X^\top\by$, không bao giờ tạo $X^\top X$}
+
+Hàm \code{\_solve\_sparse\_cg} trong \code{sklearn/linear\_model/\_ridge.py} (sklearn 1.10) làm đúng như sau (rút gọn):
+\begin{itemize}
+  \item Bọc $X$ thành \code{LinearOperator} (chỉ biết nhân $X\bv$ và $X^\top\bu$). Khi \code{fit\_intercept=True} với $X$ thưa, phép trừ trung bình cột được \emph{gộp vào phép nhân} ($(X-\mathbf 1\bar{\bx}^\top)\bv=X\bv-(\bar{\bx}^\top\bv)\mathbf1$) để không phá tính thưa.
+  \item Nếu số đặc trưng $\le$ số mẫu: định nghĩa phép nhân $\bv\mapsto X^\top(X\bv)+\alpha\bv$, rồi gọi hàm \code{cg} của \code{scipy.sparse.linalg} cho hệ $(X^\top X+\alpha I)\bw=X^\top\by$, với \code{rtol=tol} và \code{maxiter=max\_iter}.
+  \item Nếu số đặc trưng $>$ số mẫu: giải hệ nhỏ hơn $(XX^\top+\alpha I)\mathbf c=\by$ (cỡ số mẫu) rồi $\bw=X^\top\mathbf c$ (``dạng kernel''; hai cách cho cùng $\bw$).
+\end{itemize}
+Tự viết lại trong vài dòng, và so với sklearn:
+\begin{pycode}
+from scipy.sparse.linalg import LinearOperator, cg, lsqr
+
+def ridge_cg(X, y, alpha, tol=1e-8, maxiter=20000):
+    """Ridge giống solver='sparse_cg': CG cho (X'X + alpha I) w = X'y,
+    KHÔNG BAO GIỜ tạo ma trận X'X."""
+    n = X.shape[1]
+    C = LinearOperator((n, n), matvec=lambda v: X.T @ (X @ v) + alpha * v)
+    dem = [0]
+    w, info = cg(C, X.T @ y, rtol=tol, maxiter=maxiter,
+                 callback=lambda xk: dem.__setitem__(0, dem[0] + 1))
+    return w, dem[0]
+
+for alpha in [0.01, 0.1, 1.0, 10.0]:
+    w_cg, k_cg = ridge_cg(X, y, alpha)
+    w_sk = Ridge(alpha=alpha, solver="sparse_cg", fit_intercept=False,
+                 tol=1e-8).fit(X, y).coef_
+    k_ls = lsqr(X, y, damp=np.sqrt(alpha), atol=1e-8, btol=1e-8)[2]
+    lech = np.abs(w_cg - w_sk).max()
+    print(f"alpha={alpha:5}: CG {k_cg:4d} vòng (lệch sklearn {lech:.0e}),"
+          f" LSQR {k_ls:4d} vòng")
+\end{pycode}
+\begin{ketqua}
+alpha= 0.01: CG   32 vòng (lệch sklearn 0e+00), LSQR   34 vòng
+alpha=  0.1: CG   31 vòng (lệch sklearn 0e+00), LSQR   32 vòng
+alpha=  1.0: CG   28 vòng (lệch sklearn 0e+00), LSQR   27 vòng
+alpha= 10.0: CG   16 vòng (lệch sklearn 0e+00), LSQR   15 vòng
+\end{ketqua}
+Lệch \textbf{đúng bằng 0}: hàm tự viết thực hiện cùng các phép tính như sklearn. Mỗi vòng CG tốn hai phép nhân ma trận thưa ($X\bv$ rồi $X^\top\bu$), tức khoảng $4\cdot\mathrm{nnz}(X)=8\cdot10^5$ phép tính; 28 vòng là $2\cdot10^7$ phép tính --- so với $4\cdot10^{10}$ của Cholesky. $\alpha$ lớn thì $\kappa(X^\top X+\alpha I)=\frac{\sigma_{\max}^2+\alpha}{\sigma_{\min}^2+\alpha}$ nhỏ, nên ít vòng hơn: regularization làm bài toán dễ giải.
+
+\subsection{\code{lsqr} = LSQR trên bài toán mở rộng của bài 06}
+
+Hàm \code{\_solve\_lsqr} của sklearn gọi \code{scipy.sparse.linalg.lsqr(X, y, damp=sqrt(alpha), atol=tol, btol=tol, iter\_lim=max\_iter)}. Chú thích trong mã nguồn ghi rõ: ``alpha = damp\textsuperscript{2}''. Tức là nó giải
+\[
+\min_\bw\left\|\begin{bmatrix}X\\\sqrt\alpha\,I\end{bmatrix}\bw-\begin{bmatrix}\by\\\bzero\end{bmatrix}\right\|_2^2
+=\|X\bw-\by\|^2+\alpha\|\bw\|^2 ,
+\]
+đúng dạng ``Ridge = bình phương tối thiểu mở rộng'' của bài 06, bằng phương pháp Krylov chỉ cần nhân $X$, $X^\top$. Thuộc tính \code{n\_iter\_} của mô hình (\code{[27]} ở trên) là số vòng LSQR, khớp với lời gọi \code{lsqr} trực tiếp (27 vòng khi $\alpha=1$).
+
+\subsection{Chuẩn hoá đặc trưng = tiền điều kiện cho \code{sparse\_cg}}
+
+Nếu các cột của $X$ có thang đo lệch nhau (đếm từ thô, giá tiền\dots), $X^\top X$ có đường chéo lệch và CG rất chậm --- đúng thí nghiệm ở mục~\ref{sec:tdk}. \code{MaxAbsScaler} (chia mỗi cột cho giá trị tuyệt đối lớn nhất, giữ tính thưa) đóng vai trò tiền điều kiện Jacobi:
+\begin{pycode}
+from sklearn.preprocessing import MaxAbsScaler
+s = 10 ** rng.uniform(-2, 2, n)                 # đặc trưng có "đơn vị" lệch nhau tới 10^4 lần
+Xs = (X @ sp.diags(s)).tocsr()
+Xm = MaxAbsScaler().fit_transform(Xs)           # chia mỗi cột cho max|cột|, giữ tính thưa
+for alpha in [0.01, 1.0, 100.0]:
+    _, k1 = ridge_cg(Xs, y, alpha)
+    _, k2 = ridge_cg(Xm, y, alpha)
+    print(f"alpha={alpha:6}: chưa chuẩn hoá {k1:5d} vòng | MaxAbsScaler {k2:4d} vòng")
+\end{pycode}
+\begin{ketqua}
+alpha=  0.01: chưa chuẩn hoá 20000 vòng | MaxAbsScaler   31 vòng
+alpha=   1.0: chưa chuẩn hoá  3111 vòng | MaxAbsScaler   27 vòng
+alpha= 100.0: chưa chuẩn hoá   347 vòng | MaxAbsScaler    8 vòng
+\end{ketqua}
+(Ở dòng đầu CG dừng vì chạm giới hạn 20\,000 vòng.) Lưu ý: chuẩn hoá làm thay đổi \emph{mô hình} Ridge (phạt $\alpha\|\bw\|^2$ áp lên hệ số của đặc trưng đã chuẩn hoá), nhưng đó vốn là cách làm khuyến nghị; lợi ích tính toán là phần thưởng thêm.
+
+\begin{ungdung}[title={Chọn solver cho Ridge (và hiểu các thông báo)}]
+{\small
+\begin{tabular}{@{}p{0.27\linewidth}p{0.66\linewidth}@{}}
+\toprule
+Tình huống & Lựa chọn và lý do\\
+\midrule
+$X$ đầy, ít đặc trưng (vài trăm) & \code{cholesky} hoặc \code{svd}: $X^\top X$ nhỏ, phân rã trực tiếp chính xác (bài 05, 08).\\
+$X$ thưa, nhiều đặc trưng & \code{sparse\_cg} hoặc \code{lsqr}: chỉ nhân $X$, $X^\top$; bộ nhớ $O(\mathrm{nnz}+n)$.\\
+Cần độ chính xác cao, $X$ kém điều kiện & \code{lsqr} ổn định hơn CG trên phương trình chuẩn.\\
+Rất nhiều mẫu (hàng triệu), muốn từng mẫu một & \code{sag}/\code{saga}: gradient ngẫu nhiên (ngoài phạm vi môn).\\
+\bottomrule
+\end{tabular}
+}
+
+\smallskip
+\code{tol} của \code{sparse\_cg} là ngưỡng \emph{phần dư tương đối} của CG (bài 09, mục ``Khi nào dừng?''); \code{max\_iter} là giới hạn số vòng. Khi \code{sparse\_cg} không hội tụ trong \code{max\_iter} vòng, sklearn phát \code{ConvergenceWarning}: hãy nghĩ ngay tới $\kappa$ lớn --- chuẩn hoá đặc trưng, tăng $\alpha$, hoặc tăng \code{max\_iter}.
+\end{ungdung}
+
+% =====================================================================
+\section{Đọc thêm: Lanczos cho trị riêng của ma trận lớn thưa}
+\sach{GVL 10.1}{570} \sachmuc{Wendland ch.7}
+
+Không gian Krylov cũng dùng để tìm \emph{vài} trị riêng/vector riêng của ma trận khổng lồ (PCA trên dữ liệu thưa, spectral clustering, PageRank). Với $A$ đối xứng, Arnoldi rút gọn thành \textbf{Lanczos}: $H_k$ thành ma trận ba đường chéo $T_k$, và trị riêng của $T_k$ (cỡ $k\times k$, tính rẻ) xấp xỉ rất nhanh các trị riêng ở hai đầu phổ của $A$. Đây là thứ chạy bên trong \code{eigs}/\code{svds} (Octave, SciPy, thư viện ARPACK) và \code{TruncatedSVD(algorithm="arpack")} của sklearn. Ví dụ: 3 trị riêng nhỏ nhất của \code{poisson2d(100)} ($n=10^4$), so với công thức đóng $4\sin^2\frac{\pi h}2+4\sin^2\frac{j\pi h}2$:
+\begin{lstlisting}
+N = 100; A = poisson2d(N); h = 1/(N+1);
+tic; lam = eigs(A, 3, 'sm'); t = toc; disp(sort(lam)');
+s = 4*sin(pi*h/2)^2;  disp([2*s, s + 4*sin(2*pi*h/2)^2]);  printf('%.2f s\n', t)
+\end{lstlisting}
+\begin{ketqua}
+   1.9349e-03   4.8362e-03   4.8362e-03
+   1.9349e-03   4.8362e-03
+0.11 s
+\end{ketqua}
+(Trị riêng thứ hai lặp lại do tính đối xứng của hình vuông.) Tỉ số $\lambda_{\max}/\lambda_{\min}$ này chính là $\kappa$ quyết định tốc độ CG ở mục 3.
+
+% =====================================================================
+\section*{Tổng kết}
+\addcontentsline{toc}{section}{Tổng kết}
+
+\begin{tongket}
+\begin{enumerate}
+  \item $A$ đối xứng xác định dương: giải $A\bx=\bb$ $\iff$ cực tiểu $f(\bx)=\frac12\bx^\top A\bx-\bb^\top\bx$; $\nabla f=-\br$. Hàm mất mát hồi quy/Ridge có đúng dạng này với $A=X^\top X(+\alpha I)$.
+  \item Gradient descent/giảm nhanh nhất: hai bước liên tiếp vuông góc, zig-zag trên bát dẹt, số vòng $\sim\kappa$.
+  \item CG: hướng mới $=$ phần dư $+\beta\times$ hướng cũ; các hướng liên hợp-$A$, các phần dư trực giao; 1 phép nhân $A$ và 4 vector mỗi vòng; số vòng $\sim\sqrt\kappa$ (hoặc số cụm trị riêng). CG $=$ gradient descent + momentum với hệ số tối ưu.
+  \item Không gian Krylov $\cK_k=\Span\{\bb,\dots,A^{k-1}\bb\}$: mọi phương pháp chỉ dùng phép nhân $A$ đều tìm nghiệm trong đó. CG tối ưu theo chuẩn $A$; GMRES làm phần dư nhỏ nhất (Arnoldi + bình phương tối thiểu nhỏ), dùng cho $A$ không đối xứng, phải lưu $k$ vector $\Rightarrow$ GMRES($m$). LSQR: bình phương tối thiểu chỉ với $X\bv$, $X^\top\bu$.
+  \item Tiền điều kiện $M\approx A$, dễ giải: Jacobi (= chuẩn hoá thang đo), \code{ichol} (Cholesky bỏ điền đầy). Mục tiêu: $\kappa(M^{-1}A)$ nhỏ, trị riêng tụ cụm.
+  \item \code{Ridge(solver="sparse\_cg")}: CG trên $(X^\top X+\alpha I)\bw=X^\top\by$ qua \code{LinearOperator}; \code{Ridge(solver="lsqr")}: LSQR với \code{damp}$=\sqrt\alpha$. Cả hai không tạo $X^\top X$, nhanh trên dữ liệu thưa; chậm khi đặc trưng lệch thang đo.
+\end{enumerate}
+\end{tongket}
+
+\begin{tukiemtra}
+\begin{enumerate}
+  \item Chứng minh $\nabla f(\bx)=A\bx-\bb$ với $f=\frac12\bx^\top A\bx-\bb^\top\bx$, $A$ đối xứng. Vì sao cần $A$ xác định dương để ``giải hệ = tìm cực tiểu''?
+  \item Viết hàm mất mát Ridge $\frac12\|X\bw-\by\|^2+\frac\alpha2\|\bw\|^2$ dưới dạng $f$; chỉ ra $A$ và $\bb$.
+  \item Vì sao với line search chính xác, hai hướng liên tiếp của giảm nhanh nhất vuông góc? Điều đó gây ra gì trên bát dẹt?
+  \item Hai vector liên hợp-$A$ là gì? Cho ví dụ với $A=\diag(1,4)$.
+  \item Viết thuật toán CG. Mỗi vòng tốn bao nhiêu phép nhân ma trận--vector, bao nhiêu bộ nhớ?
+  \item $\kappa=10^4$: ước lượng tỉ số số vòng giữa giảm nhanh nhất và CG.
+  \item Vì sao CG có thể hội tụ trong 5 vòng cho một ma trận $1000\times1000$?
+  \item Không gian Krylov là gì? Vì sao gradient descent, giảm nhanh nhất, CG đều cho nghiệm trong đó, nhưng CG tốt nhất?
+  \item Vì sao không dùng CG cho ma trận không đối xứng? GMRES khắc phục thế nào, và trả giá gì?
+  \item Giải thích cho bạn cùng lớp bằng lời: vì sao \code{StandardScaler} làm \code{Ridge(solver="sparse\_cg")} chạy nhanh hơn?
+  \item Giải thích cho bạn cùng lớp bằng lời: \code{Ridge(solver="lsqr")} giải bài toán gì, và vì sao không cần tạo $X^\top X$?
+  \item Giải thích cho bạn cùng lớp bằng lời: CG giống và khác gradient descent có momentum ở điểm nào?
+\end{enumerate}
+\end{tukiemtra}
+
+\section*{Thuật ngữ Việt -- Anh}
+\addcontentsline{toc}{section}{Thuật ngữ Việt -- Anh}
+{\small
+\begin{longtable}{@{}p{0.42\linewidth}p{0.52\linewidth}@{}}
+\toprule
+\textbf{Tiếng Việt} & \textbf{Tiếng Anh} \\
+\midrule
+\endhead
+hàm năng lượng / hàm bậc hai & energy functional / quadratic form \\
+chuẩn năng lượng, chuẩn $A$ & energy norm, $A$-norm \\
+gradient descent; learning rate & gradient descent; step size, learning rate \\
+phương pháp giảm nhanh nhất & steepest descent \\
+tìm kiếm theo đường (chính xác) & (exact) line search \\
+liên hợp-$A$, trực giao theo $A$ & $A$-conjugate, $A$-orthogonal \\
+gradient liên hợp & conjugate gradient (CG) \\
+momentum, quả cầu nặng & momentum, heavy ball \\
+không gian Krylov & Krylov subspace \\
+quá trình Arnoldi / Lanczos & Arnoldi / Lanczos process \\
+ma trận Hessenberg & Hessenberg matrix \\
+phần dư cực tiểu tổng quát & generalized minimal residual (GMRES) \\
+khởi động lại & restart \\
+song chéo hoá Golub--Kahan & Golub--Kahan bidiagonalization \\
+tiền điều kiện & preconditioner, preconditioning \\
+tiền điều kiện Jacobi (đường chéo) & Jacobi (diagonal) preconditioner \\
+Cholesky không đầy đủ & incomplete Cholesky (IC, \code{ichol}) \\
+LU không đầy đủ & incomplete LU (ILU) \\
+toán tử tuyến tính (chỉ biết nhân) & linear operator (matrix-free) \\
+đối lưu -- khuếch tán & convection--diffusion \\
+trị riêng tụ cụm & clustered eigenvalues \\
+\bottomrule
+\end{longtable}
+}
+
+\begin{doichieu}[title={Đọc thêm từ sách}]
+\begin{itemize}
+  \item \sach{GVL 11.3}{649}: gradient liên hợp. 11.3.1 bài toán tối ưu \sach{GVL}{650}; 11.3.2 giảm nhanh nhất \sach{GVL}{650}; 11.3.3 chiến lược không gian con (Lanczos) \sach{GVL}{652}; 11.3.6 các gradient trực giao, hướng liên hợp \sach{GVL}{657}; 11.3.7 dạng Hestenes--Stiefel \sach{GVL}{658}; 11.3.8 chi tiết thực hành và cận (11.3.27) \sach{GVL}{659--660}; 11.3.9 CG trên $A^\top A$ \sach{GVL}{660}.
+  \item \sach{GVL 11.4.2}{665}: LSQR, LSMR; 11.4.3 GMRES \sach{GVL}{666}; 11.4.5 BiCG, BiCGstab \sach{GVL}{669}.
+  \item \sach{GVL 11.5}{674}: tiền điều kiện; 11.5.2 PCG và GMRES có tiền điều kiện \sach{GVL}{675}; 11.5.3 Jacobi, SSOR \sach{GVL}{677}; 11.5.8 Cholesky không đầy đủ \sach{GVL}{681}.
+  \item \sach{GVL 10.1.1}{570}: không gian Krylov và Lanczos; \sach{GVL 10.5}{603}: Arnoldi.
+  \item \sach{HJ ch.7}{444}: ma trận xác định dương.
+  \item \sachmuc{Wendland ch.6} (CG, GMRES cho hệ thưa lớn), \sachmuc{Wendland ch.7} (Lanczos, Arnoldi cho trị riêng), \sachmuc{Wendland ch.8} (tiền điều kiện).
+\end{itemize}
+\end{doichieu}
+
+\end{document}

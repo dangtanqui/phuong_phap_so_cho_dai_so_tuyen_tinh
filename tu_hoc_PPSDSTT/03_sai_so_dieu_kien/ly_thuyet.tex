@@ -1,0 +1,1088 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 3: SAI SỐ \& SỐ ĐIỀU KIỆN}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 3. Số trên máy tính, chuẩn và số điều kiện}
+\def\coversubtitle{Vì sao máy tính đúng ``gần như'' mà đôi khi sai be bét? --- Dấu phẩy động, triệt tiêu, chuẩn vector/ma trận, số điều kiện, ổn định}
+\input{../_template/preamble.tex}
+\providecommand{\fl}{\operatorname{fl}}
+\providecommand{\eps}{\varepsilon_{\mathrm{mach}}}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+% =====================================================================
+\section*{Mở đầu}
+\addcontentsline{toc}{section}{Mở đầu}
+
+\begin{dongco}[title={Câu hỏi của bài này}]
+\textbf{Vì sao máy tính đúng ``gần như'' mà đôi khi sai be bét?}
+
+Bạn đã gặp những chuyện như sau mà chưa ai giải thích:
+\begin{itemize}
+  \item Gõ \code{0.1 + 0.2 == 0.3} trong Python, máy trả lời \code{False}.
+  \item Hồi quy giá nhà với \code{PolynomialFeatures} bậc cao: hệ số ra những con số khổng lồ, đổi dấu loạn xạ, dù dự đoán trên tập huấn luyện vẫn đẹp (thí nghiệm (1) ở bài 01).
+  \item Thêm cột ``diện tích (feet$^2$)'' bên cạnh cột ``diện tích (m$^2$)'': hệ số của diện tích bỗng \emph{âm} --- nhà càng to càng rẻ?
+  \item SciPy in ra \code{LinAlgWarning: An ill-conditioned matrix detected}. Nghĩa là gì? Có nên lo không?
+\end{itemize}
+Bài này trả lời cả bốn câu, và cho bạn một con số duy nhất để ``đo độ nguy hiểm'' của một bài toán: \textbf{số điều kiện} $\kappa(A)$.
+\end{dongco}
+
+\noindent\textbf{Sau bài này bạn sẽ:}
+\begin{enumerate}
+  \item Giải thích được vì sao $0.1+0.2\ne0.3$ trên máy, $\eps$ (eps máy) là gì, khi nào xảy ra tràn trên/tràn dưới (và mẹo \emph{trừ max} trong softmax).
+  \item Nhận ra \textbf{triệt tiêu} (trừ hai số gần bằng nhau) và sửa được hai ví dụ kinh điển: công thức nghiệm bậc hai và phương sai ``một lượt''.
+  \item Tính tay chuẩn vector $\|\cdot\|_1,\|\cdot\|_2,\|\cdot\|_\infty$, chuẩn ma trận $\|A\|_1,\|A\|_\infty,\|A\|_F$, hiểu chuẩn ma trận là ``hệ số phóng đại lớn nhất''.
+  \item Tính số điều kiện $\kappa(A)$, chứng minh được bất đẳng thức nhiễu $\frac{\|\delta\bx\|}{\|\bx\|}\le\kappa(A)\frac{\|\delta\bb\|}{\|\bb\|}$ và dùng quy tắc ``mất khoảng $\log_{10}\kappa$ chữ số''.
+  \item Phân biệt \textbf{bài toán xấu} (lỗi của dữ liệu) với \textbf{thuật toán không ổn định} (lỗi của cách tính); biết vì sao \emph{phần dư nhỏ không có nghĩa là nghiệm đúng}.
+  \item Giải thích bằng con số thật vì sao nên \textbf{chuẩn hoá đặc trưng} và vì sao \textbf{Ridge} ($+\alpha I$) làm bài toán ``lành'' hơn.
+\end{enumerate}
+
+\noindent\textbf{Cần nhớ từ bài trước:}
+\begin{itemize}
+  \item Hồi quy tuyến tính: dự đoán $=X\mathbf w$, \code{fit} $=$ giải (gần đúng) một hệ tuyến tính (bài 01). Thí nghiệm PolynomialFeatures bậc cao cho \code{cond} khổng lồ --- bài này giải thích con số đó.
+  \item Độ dài vector $\|\bx\|=\sqrt{\bx^\top\bx}$, tích vô hướng; độc lập tuyến tính và đa cộng tuyến (cột ``giá VND'' $=$ hằng số $\times$ cột ``giá USD'') (bài 02, mục ``Độc lập tuyến tính, span, cơ sở, số chiều'').
+  \item Nghịch đảo $A^{-1}$, ma trận Gram $X^\top X$; vì sao giải $A\bx=\bb$ bằng \code{A\textbackslash b} chứ không \code{inv(A)*b} (bài 02).
+\end{itemize}
+
+% =====================================================================
+\section{Số trên máy tính: dấu phẩy động}
+\sach{GVL 2.7}{117} \sachmuc{Wendland ch.2}
+
+\subsection{Thí nghiệm mở màn}
+
+\begin{dongco}[title={Máy tính có ``biết'' số 0.1 không?}]
+Mọi con số trong bộ dữ liệu của bạn --- giá nhà, nhiệt độ, xác suất --- khi vào máy đều bị \emph{làm tròn} về một tập số hữu hạn. Sai số làm tròn mỗi lần cực nhỏ, nhưng sau hàng triệu phép tính (huấn luyện mô hình, giải hệ $10^4$ ẩn) chúng có thể cộng dồn hoặc bị \emph{khuếch đại}. Hiểu nó là bước đầu tiên để biết khi nào kết quả đáng tin.
+\end{dongco}
+
+Gõ thử trong Octave:
+\begin{lstlisting}
+a = 0.1 + 0.2;
+a == 0.3
+printf("%.20f\n", a)
+printf("%.20f\n", 0.3)
+s = 0;
+for k = 1:10
+  s = s + 0.1;
+end
+s == 1
+1 - s
+\end{lstlisting}
+\begin{ketqua}
+ans = 0
+0.30000000000000004441
+0.29999999999999998890
+ans = 0
+ans = 1.1102e-16
+\end{ketqua}
+Hai điều cần thấy: (1) máy \emph{không lưu đúng} $0.3$ (in 20 chữ số thì lộ ra $0.2999\ldots9889$); (2) $0.1+0.2$ và $0.3$ bị làm tròn về \emph{hai} số máy khác nhau, lệch nhau khoảng $5.6\cdot10^{-17}$. Cộng $0.1$ mười lần thì thiếu $1.1\cdot10^{-16}$ so với $1$.
+
+\begin{pycode}
+import numpy as np, math
+print(0.1 + 0.2 == 0.3, f"{0.1 + 0.2:.20f}")
+s = 0.0
+for k in range(10):
+    s += 0.1
+print(s == 1.0, 1.0 - s)
+print(sum([0.1] * 10), math.fsum([0.1] * 10))  # sum có bù sai số (Python >= 3.12)
+print(np.finfo(float).eps, np.spacing(1e16), np.finfo(float).max)
+\end{pycode}
+\begin{ketqua}
+False 0.30000000000000004441
+False 1.1102230246251565e-16
+1.0 1.0
+2.220446049250313e-16 2.0 1.7976931348623157e+308
+\end{ketqua}
+(Từ Python 3.12, hàm \code{sum} dùng phép cộng có bù sai số nên trả về đúng $1.0$; vòng \code{for} thì không.)
+
+\begin{luuy}[title={Bẫy: so sánh số thực bằng \code{==}}]
+Đừng viết \code{if x == 0.3}. Hãy so với sai số cho phép: \code{abs(x - 0.3) < 1e-12} (Octave) hoặc \code{np.isclose(x, 0.3)} / \code{math.isclose} (Python). Trong kiểm thử mô hình (unit test), dùng \code{np.testing.assert\_allclose}.
+\end{luuy}
+
+\subsection{Vì sao: máy tính đếm bằng hệ nhị phân}
+
+Bạn biết $\frac13=0.3333\ldots$ không viết hết được bằng hệ thập phân. Máy tính dùng \textbf{hệ nhị phân} (cơ số 2), và trong hệ 2 thì chính $0.1$ là số ``vô hạn tuần hoàn''. Đổi $0.1$ sang hệ 2 bằng cách nhân 2 liên tiếp, lấy phần nguyên làm chữ số:
+\[
+\begin{array}{r@{\;\to\;}l@{\qquad}r@{\;\to\;}l}
+0.1\times2=0.2 & \text{chữ số }0 & 0.6\times2=1.2 & \text{chữ số }1\ (\text{còn }0.2)\\
+0.2\times2=0.4 & 0 & 0.2\times2=0.4 & 0\\
+0.4\times2=0.8 & 0 & 0.4\times2=0.8 & 0\\
+0.8\times2=1.6 & 1\ (\text{còn }0.6) & 0.8\times2=1.6 & 1\ \ldots\text{(lặp lại)}
+\end{array}
+\]
+Vậy $0.1=(0.0\,0011\,0011\,0011\ldots)_2$ --- chuỗi ``0011'' lặp mãi. Máy chỉ giữ được 53 chữ số nhị phân nên phải \textbf{cắt và làm tròn}. Đó là toàn bộ bí mật của $0.1+0.2\ne0.3$.
+
+\subsection{Một máy tính ``đồ chơi'' 3 chữ số}
+
+Để thấy cơ chế, tưởng tượng một máy tính thập phân chỉ giữ \textbf{3 chữ số có nghĩa}: mỗi số có dạng $\pm d_1.d_2d_3\times10^{e}$, $d_1\ne0$ (ví dụ của \sach{GVL 2.7.1}{117}).
+\begin{itemize}
+  \item $\frac13$ được lưu thành $3.33\times10^{-1}$ (sai số tương đối $\approx0.1\%$).
+  \item $1.23+0.00456$: kết quả đúng $1.23456$, máy làm tròn về $1.23$. Số nhỏ bị ``nuốt''.
+  \item $1000+1=1001$, nhưng 3 chữ số chỉ ghi được $1.00\times10^3$: lại bị nuốt.
+\end{itemize}
+Quan sát quan trọng: sai số \emph{tuyệt đối} khi lưu $x$ phụ thuộc độ lớn của $x$ (lưu $1001$ sai $1$ đơn vị, lưu $0.001001$ sai $10^{-6}$), nhưng sai số \emph{tương đối} thì luôn cỡ $\frac12\times10^{-2}$. Máy dấu phẩy động \textbf{giữ sai số tương đối đều}, không giữ sai số tuyệt đối đều.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=1.9cm]
+  \draw[->] (-0.1,0) -- (8.4,0);
+  \foreach \v in {0.5,0.625,0.75,0.875,1,1.25,1.5,1.75,2,2.5,3,3.5,4,5,6,7,8}
+     \draw[thick, blue!70!black] (\v,-0.12) -- (\v,0.12);
+  \draw (0,-0.12) -- (0,0.12) node[above] {$0$};
+  \foreach \v in {1,2,4,8} \node[below] at (\v,-0.15) {$\v$};
+  \node[below] at (0.5,-0.15) {$\tfrac12$};
+  \draw[decorate,decoration={brace,amplitude=4pt}] (1,0.25) -- (1.25,0.25) node[midway,above=3pt] {\scriptsize $\tfrac14$};
+  \draw[decorate,decoration={brace,amplitude=4pt}] (2,0.25) -- (2.5,0.25) node[midway,above=3pt] {\scriptsize $\tfrac12$};
+  \draw[decorate,decoration={brace,amplitude=4pt}] (4,0.25) -- (5,0.25) node[midway,above=3pt] {\scriptsize $1$};
+\end{tikzpicture}
+\caption{Một hệ dấu phẩy động nhị phân ``đồ chơi'' với 3 chữ số nhị phân ($1.b_1b_2\times2^e$). Giữa hai luỹ thừa liên tiếp của 2 luôn có đúng 4 số; khoảng cách \emph{gấp đôi} mỗi khi qua một luỹ thừa của 2. Số thực rơi vào khe giữa hai vạch sẽ bị làm tròn về vạch gần nhất.}
+\label{fig:luoi}
+\end{figure}
+
+\subsection{Số thực kép (double) và eps máy}
+
+Octave, NumPy, PyTorch (mặc định \code{float64}) đều dùng chuẩn IEEE 754 \textbf{double}: 64 bit gồm 1 bit dấu, 11 bit số mũ, 52 bit phần định trị. Tức là mỗi số có dạng
+\[
+x=\pm(1.b_1b_2\ldots b_{52})_2\times2^{e},\qquad -1022\le e\le1023 .
+\]
+Hình~\ref{fig:luoi} vẫn đúng, chỉ là mỗi ``khoảng giữa hai luỹ thừa của 2'' có $2^{52}$ số thay vì 4.
+
+\begin{dinhnghia}[title={Eps máy và đơn vị làm tròn}]
+\textbf{Eps máy} $\eps$ là khoảng cách từ $1$ đến số máy kế tiếp lớn hơn $1$. Với double, $\eps=2^{-52}\approx2.22\times10^{-16}$.
+
+Ký hiệu $\fl(x)$ là số máy gần $x$ nhất (``$x$ sau khi làm tròn''). Khi đó với mọi $x$ trong phạm vi biểu diễn
+\[
+\fl(x)=x(1+\delta),\qquad |\delta|\le u:=\tfrac12\eps\approx1.11\times10^{-16}.
+\]
+$u$ gọi là \textbf{đơn vị làm tròn}. Đọc thành lời: \emph{mỗi lần lưu (hoặc mỗi phép $+,-,\times,\div$) gây sai số tương đối tối đa khoảng $10^{-16}$} --- tức double giữ được khoảng \textbf{16 chữ số thập phân có nghĩa}.
+\end{dinhnghia}
+
+\begin{lstlisting}
+eps                 % khoảng cách từ 1 đến số máy kế tiếp
+2^-52
+1 + eps/2 == 1      % cộng nửa eps: bị làm tròn mất
+1 + eps   == 1
+eps(1e16)           % khoảng cách giữa các số máy gần 1e16
+1e16 + 1 == 1e16
+realmax             % số lớn nhất
+realmin             % số dương nhỏ nhất (dạng chuẩn)
+\end{lstlisting}
+\begin{ketqua}
+ans = 2.2204e-16
+ans = 2.2204e-16
+ans = 1
+ans = 0
+ans = 2
+ans = 1
+ans = 1.7977e+308
+ans = 2.2251e-308
+\end{ketqua}
+Gần $10^{16}$, hai số máy liên tiếp cách nhau $2$, nên $10^{16}+1$ rơi đúng giữa khe và bị làm tròn về $10^{16}$. Đây là phiên bản thật của ``$1000+1=1000$'' trên máy đồ chơi.
+
+\begin{ungdung}[title={Dùng ở đâu trong KHDL: float32, float16}]
+GPU huấn luyện mạng nơ-ron thường dùng \code{float32} ($\eps\approx1.2\times10^{-7}$, khoảng 7 chữ số) hoặc \code{float16}/\code{bfloat16} ($\eps\approx10^{-3}$, chỉ 3 chữ số --- đúng như máy đồ chơi!). Vì vậy mới có ``mixed precision training'': tính phần lớn ở độ chính xác thấp cho nhanh, nhưng cộng dồn gradient ở \code{float32}. Mọi hiện tượng trong bài này xuất hiện sớm hơn rất nhiều khi bạn dùng độ chính xác thấp. Thử \code{np.finfo(np.float32).eps}.
+\end{ungdung}
+
+\subsection{Tràn trên, tràn dưới --- và mẹo softmax}
+
+Số mũ chỉ có 11 bit nên double có giới hạn: lớn nhất $\approx1.8\times10^{308}$, nhỏ nhất (dạng chuẩn) $\approx2.2\times10^{-308}$. Vượt quá thì \textbf{tràn trên} (overflow) thành \code{Inf}; nhỏ quá thì \textbf{tràn dưới} (underflow) thành $0$.
+\begin{lstlisting}
+1e308 * 10          % tràn trên
+exp(709)
+exp(710)
+1e-300 * 1e-20      % rất nhỏ nhưng vẫn biểu diễn được (dạng dưới chuẩn)
+1e-300 * 1e-30      % tràn dưới: thành 0
+z = [1000 1001 1002];          % "điểm số" (logit) của 3 lớp
+p = exp(z) ./ sum(exp(z))      % softmax ngây thơ
+zz = z - max(z);               % trừ giá trị lớn nhất trước
+p = exp(zz) ./ sum(exp(zz))    % softmax ổn định
+\end{lstlisting}
+\begin{ketqua}
+ans = Inf
+ans = 8.2184e+307
+ans = Inf
+ans = 9.9999e-321
+ans = 0
+p =
+
+   NaN   NaN   NaN
+
+p =
+
+   0.090031   0.244728   0.665241
+
+\end{ketqua}
+
+\noindent\textbf{Vì sao trừ max vẫn đúng?} Với mọi hằng số $c$:
+\[
+\frac{e^{z_i}}{\sum_j e^{z_j}}=\frac{e^{z_i}e^{-c}}{\sum_j e^{z_j}e^{-c}}=\frac{e^{z_i-c}}{\sum_j e^{z_j-c}} .
+\]
+Chọn $c=\max_j z_j$ thì mọi số mũ $\le0$, không thể tràn trên; và có ít nhất một số hạng bằng $e^0=1$ nên mẫu số $\ge1$, không thể chia cho $0$. Cùng một công thức toán, hai cách tính: một cách hỏng, một cách tốt. Ta sẽ gặp lại ý này nhiều lần.
+
+\begin{pycode}
+import numpy as np
+from scipy.special import softmax
+z = np.array([1000.0, 1001.0, 1002.0])
+with np.errstate(all="ignore"):              # tắt cảnh báo cho gọn
+    print(np.exp(z) / np.exp(z).sum())       # tràn -> nan
+print(softmax(z))                            # scipy đã trừ max bên trong
+p = np.full(1000, 0.01)                      # 1000 xác suất, mỗi cái 0.01
+print(np.prod(p), np.log(p).sum())           # tích tràn dưới; tổng log ổn
+\end{pycode}
+\begin{ketqua}
+[nan nan nan]
+[0.09003057 0.24472847 0.66524096]
+0.0 -4605.17018598809
+\end{ketqua}
+
+\begin{ungdung}[title={Vì sao mọi thư viện ML làm việc với \emph{log}-likelihood}]
+Khả năng (likelihood) của $1000$ quan sát là tích của $1000$ xác suất. Mỗi xác suất $0.01$ thì tích là $10^{-2000}$ --- tràn dưới thành $0$, và mọi so sánh giữa các mô hình trở nên vô nghĩa. Lấy log biến tích thành tổng: $\sum\log p_i=-4605.17$, hoàn toàn bình thường. Đó là lý do \code{log\_loss}, \code{score\_samples} của sklearn, \code{CrossEntropyLoss} của PyTorch đều tính trong ``thế giới log'', và hàm \code{logsumexp} (trừ max trước khi \code{exp}) có mặt ở khắp nơi.
+\end{ungdung}
+
+\subsection{Sai số tuyệt đối, sai số tương đối, số chữ số đúng}
+
+Nếu $\hat x$ là giá trị tính được của đại lượng đúng $x\ne0$:
+\[
+\text{sai số tuyệt đối}=|\hat x-x|,\qquad \text{sai số tương đối}=\frac{|\hat x-x|}{|x|}.
+\]
+Ví dụ: đo cân nặng $70$ kg sai $1$ kg là sai số tương đối $1.4\%$; đo khoảng cách Trái Đất--Mặt Trăng sai $1$ km là sai số tương đối $2.6\times10^{-6}$. Sai số tương đối mới cho biết ``đúng bao nhiêu chữ số'':
+\[
+\text{số chữ số thập phân đúng}\approx-\log_{10}(\text{sai số tương đối}).
+\]
+Sai số tương đối $10^{-6}$ nghĩa là đúng khoảng $6$ chữ số. Với vector, ta thay $|\cdot|$ bằng một \emph{chuẩn} --- chủ đề của mục~\ref{sec:chuanvector}.
+
+% =====================================================================
+\section{Triệt tiêu: khi phép trừ ``ăn mất'' các chữ số}
+\sach{GVL 2.7}{121}
+
+\begin{dongco}
+Mỗi phép tính chỉ sai khoảng $10^{-16}$. Vậy làm sao kết quả có thể sai tới $25\%$, thậm chí ra \emph{phương sai âm}? Thủ phạm phổ biến nhất có tên: \textbf{triệt tiêu} (cancellation).
+\end{dongco}
+
+\subsection{Ví dụ trên máy 3 chữ số}
+Hai số đã bị làm tròn: $a=1.234\to1.23$, $b=1.226\to1.23$. Mỗi số chỉ sai khoảng $0.3\%$. Nhưng
+\[
+a-b=0.008\ (\text{đúng}),\qquad \fl(a)-\fl(b)=1.23-1.23=0\ (\text{máy}).
+\]
+Sai số tương đối của hiệu là $100\%$! Phép trừ \emph{tự nó} không sai (trừ hai số máy là chính xác); nó chỉ \textbf{phơi bày} sai số đã có sẵn trong $a$, $b$: các chữ số đầu giống nhau bị triệt tiêu, chỉ còn lại các chữ số cuối --- vốn là ``rác'' làm tròn.
+
+\begin{tinhchat}[title={Quy tắc triệt tiêu}]
+Nếu $a\approx b$ và mỗi số có sai số tương đối $u$, thì $a-b$ có sai số tương đối khoảng
+\[
+u\cdot\frac{|a|+|b|}{|a-b|}.
+\]
+Hai số càng gần nhau, hệ số $\frac{|a|+|b|}{|a-b|}$ càng lớn. Với $a=10^9+4$, $b=10^9$ hệ số này là $5\times10^8$: từ 16 chữ số đúng chỉ còn khoảng 7.
+\end{tinhchat}
+
+\subsection{Công thức nghiệm bậc hai}
+Giải $x^2-10^8x+1=0$. Hai nghiệm đúng là $x_1\approx10^8$ và $x_2\approx10^{-8}$ (vì $x_1x_2=1$). Công thức cấp ba:
+\[
+x_{2}=\frac{10^8-\sqrt{10^{16}-4}}{2}.
+\]
+Trên máy, $\sqrt{10^{16}-4}$ chỉ khác $10^8$ ở chữ số thứ 17, nên tử số là hiệu của hai số gần như bằng nhau: triệt tiêu! Cách sửa: tính nghiệm lớn bằng phép \emph{cộng} cùng dấu ($x_1=\frac{10^8+\sqrt{\cdots}}2$, không triệt tiêu), rồi dùng Vi-ét $x_1x_2=\frac ca$ để có $x_2=\frac{c}{a\,x_1}$.
+
+\lstinputlisting[caption={\code{code/nghiem\_bac\_hai.m}}]{code/nghiem_bac_hai.m}
+\begin{lstlisting}
+[x1, x2] = nghiem_bac_hai(1, -1e8, 1, 'ngay_tho');
+printf("ngay tho: x1 = %.15e   x2 = %.15e\n", x1, x2);
+[x1, x2] = nghiem_bac_hai(1, -1e8, 1, 'on_dinh');
+printf("on dinh : x1 = %.15e   x2 = %.15e\n", x1, x2);
+\end{lstlisting}
+\begin{ketqua}
+ngay tho: x1 = 1.000000000000000e+08   x2 = 7.450580596923828e-09
+on dinh : x1 = 1.000000000000000e+08   x2 = 1.000000000000000e-08
+\end{ketqua}
+Cách ngây thơ cho $x_2=7.45\times10^{-9}$, sai $25\%$ (đáp án $10^{-8}$ đúng tới mọi chữ số in ra). Lưu ý: \emph{bài toán} tìm nghiệm nhỏ không hề khó --- chỉ \emph{cách tính} là tồi. Ta sẽ đặt tên cho hiện tượng này ở mục~\ref{sec:ondinh}.
+
+\subsection{Phương sai ``một lượt'' --- ví dụ KHDL}
+Phương sai mẫu có hai công thức tương đương về toán học:
+\[
+s^2=\frac1{n-1}\sum_{i=1}^n(x_i-\bar x)^2
+\qquad\text{và}\qquad
+s^2=\frac1{n-1}\Big(\sum_{i=1}^n x_i^2-n\bar x^2\Big).
+\]
+Công thức thứ hai hấp dẫn vì chỉ cần đọc dữ liệu \emph{một lượt} (cộng dồn $\sum x_i$ và $\sum x_i^2$ cùng lúc) --- rất tiện với dữ liệu lớn đọc từ đĩa. Thử với 4 mốc thời gian Unix (đơn vị giây, cỡ $10^9$ --- cột \code{timestamp} rất hay gặp):
+\[
+x=10^9+(4,\,7,\,13,\,16),\qquad \bar x=10^9+10,\qquad s^2=\frac{36+9+9+36}{3}=30 .
+\]
+\lstinputlisting[caption={\code{code/phuong\_sai\_mot\_luot.m}}]{code/phuong_sai_mot_luot.m}
+\lstinputlisting[caption={\code{code/phuong\_sai\_hai\_luot.m}}]{code/phuong_sai_hai_luot.m}
+\begin{lstlisting}
+x = 1e9 + [4 7 13 16];     % ví dụ: 4 mốc thời gian (giây), giá trị rất lớn
+phuong_sai_mot_luot(x)
+phuong_sai_hai_luot(x)
+phuong_sai_welford(x)
+var(x)                      % hàm có sẵn của Octave
+\end{lstlisting}
+\begin{ketqua}
+ans = -170.67
+ans = 30
+ans = 30
+ans = 30
+\end{ketqua}
+\textbf{Phương sai âm!} Vì $\sum x_i^2\approx4\times10^{18}$ và $n\bar x^2\approx4\times10^{18}$ gần như bằng nhau, hiệu của chúng (đáng lẽ là $90$) bị chôn dưới sai số làm tròn cỡ $4\times10^{18}\times10^{-16}=400$. Công thức hai lượt trừ trung bình \emph{trước} khi bình phương nên các số cần cộng chỉ cỡ $36$, không triệt tiêu.
+
+Nếu bắt buộc chỉ được đọc một lượt (dữ liệu luồng), dùng \textbf{thuật toán Welford}: cập nhật dần trung bình và tổng bình phương độ lệch.
+\lstinputlisting[caption={\code{code/phuong\_sai\_welford.m}}]{code/phuong_sai_welford.m}
+
+\begin{pycode}
+import numpy as np
+x = 1e9 + np.array([4.0, 7, 13, 16])
+n = len(x)
+mot_luot = (np.sum(x**2) - n * np.mean(x)**2) / (n - 1)
+print(mot_luot, np.var(x, ddof=1))           # np.var: hai lượt, ổn định
+\end{pycode}
+\begin{ketqua}
+-170.66666666666666 30.0
+\end{ketqua}
+
+\begin{ungdung}[title={Dùng ở đâu trong KHDL}]
+\begin{itemize}
+  \item \code{StandardScaler.partial\_fit} của sklearn cập nhật trung bình/phương sai theo từng lô bằng công thức kiểu Welford, chính vì lý do trên.
+  \item Đặc trưng có \emph{giá trị lớn nhưng dao động nhỏ} (timestamp, năm sinh 1990--2005, toạ độ GPS $106.6\ldots$) là ứng viên số một cho triệt tiêu. Trừ đi một mốc (ví dụ ``số ngày kể từ 2020-01-01'') trước khi tính toán là thói quen tốt.
+\end{itemize}
+\end{ungdung}
+
+\begin{luuy}[title={Bài học chung}]
+\begin{enumerate}
+  \item Hai công thức bằng nhau trên giấy có thể cho kết quả rất khác trên máy.
+  \item Tránh trừ hai số lớn gần bằng nhau; nếu phải trừ, hãy tìm cách biến đổi đại số (Vi-ét, trừ trung bình trước, $\sqrt{a}-\sqrt{b}=\frac{a-b}{\sqrt a+\sqrt b}$\dots).
+  \item Phép trừ không \emph{tạo ra} sai số, nó \emph{phơi bày} sai số có sẵn.
+\end{enumerate}
+\end{luuy}
+
+\begin{thuchanh}
+Tính $f(x)=\dfrac{1-\cos x}{x^2}$ tại $x=10^{-8}$ trong Octave. Giá trị đúng $\approx\frac12$. Máy cho gì? Viết lại $1-\cos x=2\sin^2(x/2)$ và tính lại.
+\end{thuchanh}
+
+% =====================================================================
+\section{Chuẩn vector: đo ``độ lớn'' bằng một con số}
+\label{sec:chuanvector}
+\sach{GVL 2.2}{92} \sach{HJ 5.1}{333}
+
+\begin{dongco}
+Mô hình dự đoán giá $3$ căn nhà, sai lệch (tỷ đồng) là $\mathbf e=(3,-4,0)$. Mô hình ``sai bao nhiêu''? Cần gộp cả vector thành \emph{một} con số. Có nhiều cách gộp hợp lý --- và bạn đã dùng chúng mà không gọi tên: MAE, RMSE, sai số lớn nhất.
+\end{dongco}
+
+\subsection{Ba cách đo, làm tay}
+Với $\mathbf e=(3,-4,0)$:
+\begin{align*}
+\|\mathbf e\|_1&=|3|+|-4|+|0|=7 &&\text{(tổng trị tuyệt đối --- giống MAE nhân $n$)}\\
+\|\mathbf e\|_2&=\sqrt{3^2+(-4)^2+0^2}=\sqrt{25}=5 &&\text{(độ dài Euclid --- giống RMSE nhân $\sqrt n$)}\\
+\|\mathbf e\|_\infty&=\max(|3|,|-4|,|0|)=4 &&\text{(sai lệch tệ nhất)}
+\end{align*}
+Ba con số khác nhau, nhưng cùng ``đồng ý'' rằng $\mathbf e=\bzero$ thì sai số bằng $0$, và gấp đôi $\mathbf e$ thì sai số gấp đôi.
+
+\begin{dinhnghia}[title={Chuẩn vector}]
+Một \textbf{chuẩn} trên $\R^n$ ($\R^n$ là tập các vector cột gồm $n$ số thực) là hàm $\|\cdot\|:\R^n\to\R$ thoả ba điều kiện, với mọi $\bx,\by\in\R^n$, mọi số thực $\alpha$:
+\begin{enumerate}
+  \item $\|\bx\|\ge0$, và $\|\bx\|=0$ chỉ khi $\bx=\bzero$ \hfill (dương)
+  \item $\|\alpha\bx\|=|\alpha|\,\|\bx\|$ \hfill (co giãn)
+  \item $\|\bx+\by\|\le\|\bx\|+\|\by\|$ \hfill (bất đẳng thức tam giác: ``đi thẳng không xa hơn đi vòng'')
+\end{enumerate}
+Ba chuẩn hay dùng ($x_i$ là thành phần thứ $i$ của $\bx$):
+\[
+\|\bx\|_1=\sum_{i=1}^n|x_i|,\qquad
+\|\bx\|_2=\Big(\sum_{i=1}^n x_i^2\Big)^{1/2}=\sqrt{\bx^\top\bx},\qquad
+\|\bx\|_\infty=\max_{1\le i\le n}|x_i|.
+\]
+Tổng quát, chuẩn $p$ là $\|\bx\|_p=(\sum|x_i|^p)^{1/p}$, $p\ge1$. Khi viết $\|\bx\|$ không ghi chỉ số, ngầm hiểu là chuẩn 2.
+\end{dinhnghia}
+
+\noindent\textbf{Vì sao $\|\cdot\|_\infty$ là chuẩn?} (1) và (2) kiểm trực tiếp. Với (3): với mỗi $i$, $|x_i+y_i|\le|x_i|+|y_i|\le\|\bx\|_\infty+\|\by\|_\infty$; lấy max theo $i$ ở vế trái được điều phải chứng minh. (Chuẩn 2 thoả (3) nhờ bất đẳng thức Cauchy--Schwarz ở bài 02.)
+
+\subsection{Hình dạng: quả bóng đơn vị}
+Tập các vector có ``độ dài 1'' theo từng chuẩn trông rất khác nhau trong $\R^2$:
+
+\begin{center}
+\begin{tikzpicture}[scale=1.25]
+  \foreach \dx/\name/\lbl in {0/1/{\|\bx\|_1=1:\ |x_1|+|x_2|=1}, 4.2/2/{\|\bx\|_2=1:\ x_1^2+x_2^2=1}, 8.4/inf/{\|\bx\|_\infty=1:\ \max(|x_1|,|x_2|)=1}} {
+    \begin{scope}[xshift=\dx cm]
+      \draw[->, gray] (-1.5,0) -- (1.6,0) node[right] {\scriptsize $x_1$};
+      \draw[->, gray] (0,-1.5) -- (0,1.6) node[above] {\scriptsize $x_2$};
+      \node[below] at (0,-1.6) {\small $\lbl$};
+    \end{scope}
+  }
+  \draw[very thick, red!70!black, fill=red!8] (1,0) -- (0,1) -- (-1,0) -- (0,-1) -- cycle;
+  \draw[very thick, blue!70!black, fill=blue!8] (4.2,0) circle (1);
+  \draw[very thick, green!45!black, fill=green!8] (7.4,-1) rectangle (9.4,1);
+  \foreach \dx in {0,4.2,8.4} {\node[below right] at (\dx+1,0) {\scriptsize 1};}
+\end{tikzpicture}
+\end{center}
+Hình thoi (chuẩn 1), hình tròn (chuẩn 2), hình vuông (chuẩn $\infty$). Hình thoi có \textbf{góc nhọn nằm trên các trục} --- chi tiết này giải thích vì sao Lasso cho nghiệm thưa (xem hộp ứng dụng).
+
+\begin{tinhchat}[title={Các chuẩn ``tương đương''}]
+Với mọi $\bx\in\R^n$:\quad $\|\bx\|_\infty\le\|\bx\|_2\le\|\bx\|_1\le\sqrt n\,\|\bx\|_2\le n\|\bx\|_\infty$.
+
+Với $\mathbf e=(3,-4,0)$: $4\le5\le7\le\sqrt3\cdot5\approx8.66\le12$. Hệ quả: một vector ``nhỏ'' theo chuẩn này thì cũng nhỏ theo chuẩn kia (sai khác tối đa một hệ số phụ thuộc $n$). Vì vậy khi nói ``sai số nhỏ'' ta thường không cần quá bận tâm chuẩn nào --- trừ khi $n$ rất lớn.
+\end{tinhchat}
+
+\begin{lstlisting}
+x = [3; -4; 0];
+[norm(x,1), norm(x,2), norm(x,Inf)]
+\end{lstlisting}
+\begin{ketqua}
+ans =
+
+   7   5   4
+
+\end{ketqua}
+\begin{pycode}
+import numpy as np
+x = np.array([3.0, -4.0, 0.0])
+print(np.array([np.linalg.norm(x, p) for p in (1, 2, np.inf)]))
+\end{pycode}
+\begin{ketqua}
+[7. 5. 4.]
+\end{ketqua}
+
+\begin{ungdung}[title={Chuẩn vector trong KHDL}]
+\begin{itemize}
+  \item \textbf{Khoảng cách}: $\|\bx-\by\|_2$ là khoảng cách Euclid, $\|\bx-\by\|_1$ là khoảng cách Manhattan (đi theo ô bàn cờ). \code{KNeighborsClassifier(metric="manhattan")} hay \code{"euclidean"} chính là chọn chuẩn. Chuẩn 1 ít bị một đặc trưng lệch lớn chi phối hơn chuẩn 2.
+  \item \textbf{Hàm mất mát}: MAE $=\frac1n\|\mathbf e\|_1$, RMSE $=\frac1{\sqrt n}\|\mathbf e\|_2$, sai số lớn nhất $=\|\mathbf e\|_\infty$. RMSE phạt nặng sai số lớn (bình phương), MAE ``bền'' hơn với ngoại lai.
+  \item \textbf{Chính quy hoá}: Ridge phạt $\alpha\|\mathbf w\|_2^2$, Lasso phạt $\alpha\|\mathbf w\|_1$. Lasso cho nhiều hệ số \emph{đúng bằng 0} (chọn đặc trưng) vì quả bóng chuẩn 1 có góc nhọn nằm trên trục: đường đồng mức của hàm mất mát thường chạm hình thoi ở một góc, tức một toạ độ bằng 0.
+\end{itemize}
+\end{ungdung}
+
+% =====================================================================
+\section{Chuẩn ma trận: hệ số phóng đại lớn nhất}
+\sach{GVL 2.3}{95} \sach{HJ 5.6}{359}
+
+\begin{dongco}
+Ở mục sau ta cần trả lời: ``nếu dữ liệu $\bb$ sai một chút, nghiệm $\bx=A^{-1}\bb$ sai bao nhiêu?'' Sai lệch của nghiệm là $A^{-1}\delta\bb$. Vậy câu hỏi thật là: \textbf{một ma trận có thể làm vector dài ra tối đa bao nhiêu lần?} Con số đó là chuẩn ma trận.
+\end{dongco}
+
+\subsection{Ví dụ làm tay: hình tròn biến thành ellipse}
+Lấy $A=\begin{bmatrix}2&1\\1&2\end{bmatrix}$ và thử vài vector độ dài 1:
+\[
+A\begin{bmatrix}1\\0\end{bmatrix}=\begin{bmatrix}2\\1\end{bmatrix}\ (\text{dài }\sqrt5\approx2.24),\quad
+A\tfrac1{\sqrt2}\begin{bmatrix}1\\1\end{bmatrix}=\tfrac1{\sqrt2}\begin{bmatrix}3\\3\end{bmatrix}\ (\text{dài }3),\quad
+A\tfrac1{\sqrt2}\begin{bmatrix}1\\-1\end{bmatrix}=\tfrac1{\sqrt2}\begin{bmatrix}1\\-1\end{bmatrix}\ (\text{dài }1).
+\]
+Mỗi hướng bị kéo dãn một mức khác nhau: hướng $(1,1)$ dãn gấp 3, hướng $(1,-1)$ giữ nguyên. Ảnh của cả đường tròn đơn vị là một ellipse:
+
+\begin{center}
+\begin{tikzpicture}[scale=0.85]
+  \draw[->, gray] (-3.4,0) -- (3.6,0);
+  \draw[->, gray] (0,-3.4) -- (0,3.6);
+  \draw[thick, blue!70!black] (0,0) circle (1);
+  \draw[thick, red!70!black, rotate=45] (0,0) ellipse (3 and 1);
+  \draw[-{Stealth}, thick, blue!70!black] (0,0) -- (0.707,0.707);
+  \draw[-{Stealth}, very thick, red!70!black] (0,0) -- (2.121,2.121) node[above right] {\small $A\bx$, dài 3 (lớn nhất)};
+  \draw[-{Stealth}, thick, blue!70!black] (0,0) -- (0.707,-0.707);
+  \draw[-{Stealth}, thick, red!70!black, dashed] (0,0) -- (0.707,-0.707);
+  \node[red!70!black, right] at (1.2,-1.0) {\small dài 1 (nhỏ nhất)};
+  \draw[red!70!black, thin] (0.75,-0.75) -- (1.25,-1.0);
+  \node[blue!70!black, left] at (-1.75,0.25) {\small $\|\bx\|_2=1$};
+  \draw[blue!70!black, thin] (-1.8,0.25) -- (-0.97,0.25);
+  \node[red!70!black] at (-2.4,-1.9) {\small ảnh $\{A\bx\}$};
+\end{tikzpicture}
+\end{center}
+``Hệ số phóng đại lớn nhất'' theo chuẩn 2 là nửa trục lớn của ellipse: $3$. Ta viết $\|A\|_2=3$.
+
+\begin{dinhnghia}[title={Chuẩn ma trận cảm sinh}]
+Cho một chuẩn vector $\|\cdot\|$. Với $A\in\R^{m\times n}$ ($A$ có $m$ hàng, $n$ cột, phần tử thực), \textbf{chuẩn cảm sinh} (induced norm) là
+\[
+\|A\|=\max_{\bx\ne\bzero}\frac{\|A\bx\|}{\|\bx\|}=\max_{\|\bx\|=1}\|A\bx\| .
+\]
+Đọc: ``tỉ số độ dài đầu ra / đầu vào lớn nhất có thể''. Chuẩn vector $1,2,\infty$ cảm sinh ra $\|A\|_1,\|A\|_2,\|A\|_\infty$.
+\end{dinhnghia}
+
+\begin{tinhchat}[title={Ba hệ quả dùng suốt môn học}]
+\begin{enumerate}
+  \item $\|A\bx\|\le\|A\|\,\|\bx\|$ với mọi $\bx$. (Chính là định nghĩa: tỉ số không vượt quá max.)
+  \item $\|AB\|\le\|A\|\,\|B\|$. \emph{Vì sao:} $\|AB\bx\|\le\|A\|\,\|B\bx\|\le\|A\|\,\|B\|\,\|\bx\|$; chia cho $\|\bx\|$ rồi lấy max.
+  \item $\|I\|=1$ (ma trận đơn vị không phóng đại gì).
+\end{enumerate}
+\end{tinhchat}
+
+\subsection{Công thức tính: $\|A\|_1$ và $\|A\|_\infty$ dễ, $\|A\|_2$ khó hơn}
+
+\begin{congthuc}[title={Chuẩn 1 và chuẩn $\infty$ của ma trận}]
+\begin{align*}
+\|A\|_1&=\max_{j}\sum_{i=1}^m|a_{ij}|&&(\text{tổng trị tuyệt đối theo cột, lấy cột lớn nhất}),\\
+\|A\|_\infty&=\max_{i}\sum_{j=1}^n|a_{ij}|&&(\text{tổng trị tuyệt đối theo hàng, lấy hàng lớn nhất}).
+\end{align*}
+Mẹo nhớ: chữ số \textbf{1} đứng thẳng như một \textbf{cột}; ký hiệu $\boldsymbol\infty$ nằm ngang như một \textbf{hàng}.
+\end{congthuc}
+
+\begin{vidu}[title={Làm tay}]
+$A=\begin{bmatrix}1&-2\\3&4\end{bmatrix}$.
+\begin{itemize}
+  \item Tổng trị tuyệt đối theo cột: cột 1: $1+3=4$; cột 2: $2+4=6$. Vậy $\|A\|_1=6$. Vector đạt max: $\bx=\be_2=(0,1)$, $A\be_2=(-2,4)$, $\|A\be_2\|_1=6=6\|\be_2\|_1$. \checkmark
+  \item Tổng theo hàng: hàng 1: $1+2=3$; hàng 2: $3+4=7$. Vậy $\|A\|_\infty=7$. Vector đạt max: lấy dấu của hàng 2, $\bx=(1,1)$, $A\bx=(-1,7)$, $\|A\bx\|_\infty=7=7\|\bx\|_\infty$. \checkmark
+\end{itemize}
+\end{vidu}
+
+\begin{tinhchat}[title={Đọc thêm: chứng minh công thức $\|A\|_1$ và $\|A\|_\infty$}]
+\textbf{Chuẩn 1.} Viết $A\bx=\sum_j x_j\mathbf a_j$ ($\mathbf a_j$ là cột $j$; đây là cách nhìn ``trộn cột'' của bài 02). Theo bất đẳng thức tam giác:
+\[
+\|A\bx\|_1\le\sum_j|x_j|\,\|\mathbf a_j\|_1\le\Big(\max_j\|\mathbf a_j\|_1\Big)\sum_j|x_j|=\Big(\max_j\|\mathbf a_j\|_1\Big)\|\bx\|_1 .
+\]
+Dấu bằng đạt khi $\bx=\be_k$ với $k$ là cột có tổng lớn nhất. Vậy max đúng bằng tổng cột lớn nhất.
+
+\textbf{Chuẩn $\infty$.} Thành phần $i$ của $A\bx$ là $\sum_j a_{ij}x_j$, nên $|(A\bx)_i|\le\sum_j|a_{ij}|\,|x_j|\le\big(\sum_j|a_{ij}|\big)\|\bx\|_\infty$. Lấy max theo $i$ được $\|A\bx\|_\infty\le(\max_i\sum_j|a_{ij}|)\|\bx\|_\infty$. Dấu bằng: chọn $x_j=\pm1$ cùng dấu với $a_{kj}$ ở hàng $k$ lớn nhất.
+\end{tinhchat}
+
+\noindent\textbf{Chuẩn 2.} Không có công thức ``cộng hàng/cột''. Nó bằng nửa trục lớn của ellipse ảnh:
+\[
+\|A\|_2=\sigma_{\max}(A)\quad(\text{giá trị kỳ dị lớn nhất}).
+\]
+Bài 08 (SVD) sẽ chứng minh và cho cách tính. Hiện giờ ta chỉ dùng: \code{norm(A)} trong Octave tính nó. Có một trường hợp dễ: nếu $D=\diag(d_1,\dots,d_n)$ là ma trận đường chéo thì $D\bx=(d_1x_1,\dots,d_nx_n)$ chỉ co giãn từng trục, nên
+\[
+\|D\|_2=\max_i|d_i| .
+\]
+(Chứng minh: $\|D\bx\|_2^2=\sum d_i^2x_i^2\le(\max_i d_i^2)\sum x_i^2$, dấu bằng tại $\bx=\be_k$.)
+
+\begin{dinhnghia}[title={Chuẩn Frobenius}]
+$\displaystyle\|A\|_F=\Big(\sum_{i=1}^m\sum_{j=1}^n a_{ij}^2\Big)^{1/2}$ --- coi ma trận như một vector dài $mn$ số rồi lấy chuẩn 2. Ví dụ trên: $\|A\|_F=\sqrt{1+4+9+16}=\sqrt{30}\approx5.477$.
+
+Chuẩn Frobenius \emph{không} phải chuẩn cảm sinh (vì $\|I_n\|_F=\sqrt n\ne1$), nhưng vẫn thoả $\|A\bx\|_2\le\|A\|_F\|\bx\|_2$, và $\|A\|_2\le\|A\|_F$.
+\end{dinhnghia}
+
+\lstinputlisting[caption={\code{code/chuan\_ma\_tran.m}}]{code/chuan_ma_tran.m}
+\begin{lstlisting}
+A = [1 -2; 3 4];
+[norm(A,1), norm(A,Inf), norm(A,2), norm(A,'fro')]
+[n1, ninf, nfro] = chuan_ma_tran(A)
+\end{lstlisting}
+\begin{ketqua}
+ans =
+
+   6.0000   7.0000   5.1167   5.4772
+
+n1 = 6
+ninf = 7
+nfro = 5.4772
+\end{ketqua}
+Để ``thấy'' định nghĩa max, ta thử 100\,000 hướng ngẫu nhiên với ma trận của hình ellipse:
+\begin{lstlisting}
+A = [2 1; 1 2];
+randn("seed", 1);
+X = randn(2, 100000);                % 100000 hướng ngẫu nhiên
+ti_so = sqrt(sum((A*X).^2)) ./ sqrt(sum(X.^2));   % ||Ax|| / ||x||
+printf("max ti so = %.8f   norm(A) = %.8f\n", max(ti_so), norm(A));
+printf("min ti so = %.8f\n", min(ti_so));
+\end{lstlisting}
+\begin{ketqua}
+max ti so = 3.00000000   norm(A) = 3.00000000
+min ti so = 1.00000000
+\end{ketqua}
+Tỉ số lớn nhất đúng bằng nửa trục lớn ($3$), nhỏ nhất đúng bằng nửa trục nhỏ ($1$) của ellipse.
+\begin{pycode}
+A = np.array([[1.0, -2.0], [3.0, 4.0]])
+print(np.array([np.linalg.norm(A, p) for p in (1, np.inf, 2, "fro")]))
+\end{pycode}
+\begin{ketqua}
+[6.         7.         5.11667274 5.47722558]
+\end{ketqua}
+
+\begin{ungdung}[title={Chuẩn ma trận trong KHDL}]
+\begin{itemize}
+  \item \textbf{Frobenius}: hệ gợi ý phân rã ma trận tối thiểu $\|R-UV^\top\|_F^2$ (bài 08); ``weight decay'' trong mạng nơ-ron là phạt $\|W\|_F^2$.
+  \item \textbf{Chuẩn 2 (chuẩn phổ)}: một lớp tuyến tính $\bx\mapsto W\bx$ phóng đại nhiễu đầu vào tối đa $\|W\|_2$ lần. ``Spectral normalization'' trong GAN chia $W$ cho $\|W\|_2$ để mạng không quá nhạy với nhiễu.
+\end{itemize}
+\end{ungdung}
+
+% =====================================================================
+\section{Số điều kiện: bài toán nhạy cảm đến mức nào?}
+\sach{GVL 2.6}{111} \sach{HJ 5.8}{400}
+
+\subsection{Hai đường thẳng gần song song}
+
+\begin{dongco}
+Giá nhà bạn thu thập có sai số (làm tròn, nhập liệu). Nếu sai số $0.005\%$ trong dữ liệu có thể làm nghiệm thay đổi $100\%$, thì mọi kết luận rút ra từ nghiệm đều vô giá trị. Ta cần biết trước: \emph{bài toán này khuếch đại sai số bao nhiêu lần?}
+\end{dongco}
+
+Giải hai hệ chỉ khác nhau ở chữ số thứ 5 của vế phải:
+\[
+\begin{cases}x_1+x_2=2\\ x_1+1.0001x_2=2.0001\end{cases}
+\qquad\text{và}\qquad
+\begin{cases}x_1+x_2=2\\ x_1+1.0001x_2=2.0002\end{cases}
+\]
+Làm tay: lấy phương trình 2 trừ phương trình 1: $0.0001\,x_2=0.0001$ (hệ trái) hoặc $0.0002$ (hệ phải). Vậy
+\[
+\bx=(1,\,1)\qquad\text{và}\qquad\bx'=(0,\,2).
+\]
+Vế phải đổi $0.0001$ (tương đối $\approx5\times10^{-5}$), nghiệm đổi từ $(1,1)$ sang $(0,2)$ (tương đối $100\%$). Hệ số khuếch đại khoảng $20\,000$ lần!
+
+\begin{center}
+\begin{tikzpicture}[scale=1.1]
+  \begin{scope}
+    \draw[->, gray] (-0.3,0) -- (3.2,0) node[right] {\small $x_1$};
+    \draw[->, gray] (0,-0.3) -- (0,3.2) node[above] {\small $x_2$};
+    \draw[thick, blue!70!black] (-0.2,2.2) -- (2.6,-0.6);
+    \draw[thick, red!70!black] (-0.2,2.25) -- (2.6,-0.48);
+    \fill (1,1) circle (1.5pt) node[above right] {\small $(1,1)$};
+    \fill (0,2) circle (1.5pt) node[left] {\small $(0,2)$};
+    \node[align=center] at (1.5,-1.1) {\small Gần song song:\\ \small dịch nhẹ một đường, giao điểm chạy xa};
+  \end{scope}
+  \begin{scope}[xshift=6.5cm]
+    \draw[->, gray] (-0.3,0) -- (3.2,0) node[right] {\small $x_1$};
+    \draw[->, gray] (0,-0.3) -- (0,3.2) node[above] {\small $x_2$};
+    \draw[thick, blue!70!black] (-0.2,2.2) -- (2.6,-0.6);
+    \draw[thick, red!70!black] (-0.2,-0.2) -- (2.6,2.6);
+    \draw[thick, red!70!black, dashed] (-0.2,-0.1) -- (2.5,2.6);
+    \fill (1,1) circle (1.5pt) node[right=3pt] {\small $(1,1)$};
+    \node[align=center] at (1.5,-1.1) {\small Vuông góc ($x_1+x_2=2$, $x_1-x_2=0$):\\ \small dịch nhẹ, giao điểm gần như đứng yên};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+Hai phương trình của hệ trái gần như \emph{là một} (hai hàng của ma trận gần phụ thuộc tuyến tính --- nhớ đa cộng tuyến ở bài 02). Ma trận ``gần suy biến'' thì nghiệm cực nhạy.
+
+\subsection{Định nghĩa số điều kiện}
+Sai lệch của nghiệm do sai lệch vế phải: $A(\bx+\delta\bx)=\bb+\delta\bb\Rightarrow\delta\bx=A^{-1}\delta\bb$. Ma trận $A^{-1}$ có thể phóng đại $\delta\bb$ tối đa $\|A^{-1}\|$ lần. Còn $\|A\|$ cho biết $\bb=A\bx$ lớn tối đa bao nhiêu so với $\bx$. Ghép hai con số:
+
+\begin{dinhnghia}[title={Số điều kiện}]
+Với $A\in\R^{n\times n}$ khả nghịch và một chuẩn ma trận cảm sinh $\|\cdot\|$:
+\[
+\kappa(A)=\|A\|\,\|A^{-1}\| .
+\]
+Viết $\kappa_1,\kappa_2,\kappa_\infty$ khi muốn chỉ rõ chuẩn. Nếu $A$ suy biến, quy ước $\kappa(A)=\infty$. Octave: \code{cond(A)} (chuẩn 2), \code{cond(A,1)}, \code{cond(A,Inf)}.
+\end{dinhnghia}
+
+\begin{vidu}[title={Tính tay $\kappa_\infty$ cho hệ ở trên}]
+$A=\begin{bmatrix}1&1\\1&1.0001\end{bmatrix}$, $\det A=1.0001-1=0.0001$. Nghịch đảo $2\times2$:
+\[
+A^{-1}=\frac1{0.0001}\begin{bmatrix}1.0001&-1\\-1&1\end{bmatrix}=\begin{bmatrix}10001&-10000\\-10000&10000\end{bmatrix}.
+\]
+Tổng hàng lớn nhất: $\|A\|_\infty=1+1.0001=2.0001$, $\|A^{-1}\|_\infty=10001+10000=20001$. Vậy
+\[
+\kappa_\infty(A)=2.0001\times20001\approx40\,004 .
+\]
+\end{vidu}
+\begin{lstlisting}
+A = [1 1; 1 1.0001];
+x1 = A \ [2; 2.0001]
+x2 = A \ [2; 2.0002]
+inv(A)
+[norm(A,Inf), norm(inv(A),Inf), cond(A,Inf)]
+cond(A)          % mặc định: chuẩn 2
+\end{lstlisting}
+\begin{ketqua}
+x1 =
+
+   1
+   1
+
+x2 =
+
+  -4.4409e-16
+   2.0000e+00
+
+ans =
+
+   10001  -10000
+  -10000   10000
+
+ans =
+
+   2.0001e+00   2.0001e+04   4.0004e+04
+
+ans = 4.0002e+04
+\end{ketqua}
+(Để ý \code{x2} có thành phần đầu là $-4.4\times10^{-16}$ thay vì $0$: đó là dấu vết làm tròn, vì chính $1.0001$ và $2.0002$ cũng không lưu đúng được trong hệ nhị phân. Định lý ở mục sau cho biết sai số tương đối loại này có thể lớn tới cỡ $\kappa\cdot u\approx4\times10^4\times10^{-16}=4\times10^{-12}$; ở đây ta gặp may, nhỏ hơn nhiều.)
+
+\begin{tinhchat}[title={Tính chất của $\kappa$}]
+\begin{enumerate}
+  \item $\kappa(A)\ge1$. \emph{Vì sao:} $1=\|I\|=\|AA^{-1}\|\le\|A\|\,\|A^{-1}\|$.
+  \item $\kappa(\alpha A)=\kappa(A)$ với $\alpha\ne0$: nhân cả ma trận với một số không làm bài toán khó hay dễ hơn.
+  \item Ma trận đường chéo: $\kappa_2(D)=\dfrac{\max|d_i|}{\min|d_i|}$ (vì $D^{-1}=\diag(1/d_i)$). Tổng quát $\kappa_2(A)=\sigma_{\max}/\sigma_{\min}$ (bài 08).
+  \item $\kappa=1$: ma trận đơn vị, ma trận trực giao (bài 06) --- ``bài toán hoàn hảo''.
+\end{enumerate}
+\end{tinhchat}
+
+\subsection{Định lý nhiễu: $\kappa$ là hệ số khuếch đại sai số tương đối}
+
+\begin{dinhly}[title={Nhiễu vế phải}]
+Cho $A$ khả nghịch, $A\bx=\bb$ với $\bb\ne\bzero$, và $A(\bx+\delta\bx)=\bb+\delta\bb$. Khi đó
+\[
+\boxed{\ \frac{\|\delta\bx\|}{\|\bx\|}\le\kappa(A)\,\frac{\|\delta\bb\|}{\|\bb\|}\ }
+\]
+\end{dinhly}
+\noindent\textbf{Chứng minh.} Trừ hai phương trình: $A\,\delta\bx=\delta\bb$, nên $\delta\bx=A^{-1}\delta\bb$ và
+\[
+\|\delta\bx\|\le\|A^{-1}\|\,\|\delta\bb\|. \tag{a}
+\]
+Mặt khác $\bb=A\bx$ nên $\|\bb\|\le\|A\|\,\|\bx\|$, tức
+\[
+\frac1{\|\bx\|}\le\frac{\|A\|}{\|\bb\|}. \tag{b}
+\]
+Nhân (a) với (b): $\dfrac{\|\delta\bx\|}{\|\bx\|}\le\|A\|\,\|A^{-1}\|\dfrac{\|\delta\bb\|}{\|\bb\|}$. \hfill$\square$
+
+\medskip
+\noindent\textbf{Kiểm tra bằng số} (chuẩn $\infty$, hệ ở mục trước): $\frac{\|\delta\bb\|_\infty}{\|\bb\|_\infty}=\frac{0.0001}{2.0001}\approx5\times10^{-5}$; $\frac{\|\delta\bx\|_\infty}{\|\bx\|_\infty}=\frac{\|(-1,1)\|_\infty}{\|(1,1)\|_\infty}=1$. Cận trên: $40004\times5\times10^{-5}\approx2$. Thật vậy $1\le2$; và cận không quá ``lỏng'' --- bất đẳng thức này gần như đạt được.
+
+\begin{dinhly}[title={Nhiễu ma trận}]
+Nếu $A\bx=\bb$ và $(A+\delta A)(\bx+\delta\bx)=\bb$ thì
+\[
+\frac{\|\delta\bx\|}{\|\bx+\delta\bx\|}\le\kappa(A)\,\frac{\|\delta A\|}{\|A\|}.
+\]
+\end{dinhly}
+\noindent\textbf{Chứng minh.} Khai triển: $A\bx+A\delta\bx+\delta A(\bx+\delta\bx)=\bb$, trừ $A\bx=\bb$: $A\delta\bx=-\delta A(\bx+\delta\bx)$. Nhân $A^{-1}$ rồi lấy chuẩn: $\|\delta\bx\|\le\|A^{-1}\|\,\|\delta A\|\,\|\bx+\delta\bx\|$. Viết $\|A^{-1}\|\,\|\delta A\|=\kappa(A)\frac{\|\delta A\|}{\|A\|}$. \hfill$\square$
+
+\begin{ynghia}[title={Đọc định lý bằng lời}]
+\emph{Sai số tương đối của nghiệm $\le\kappa\times$ sai số tương đối của dữ liệu.} $\kappa$ là ``hệ số khuếch đại sai số'' của \textbf{bài toán} --- nó không phụ thuộc bạn giải bằng thuật toán nào. Thuật toán tốt nhất thế giới cũng không cứu được bài toán có $\kappa=10^{16}$.
+\end{ynghia}
+
+\subsection{Quy tắc ``mất $\log_{10}\kappa$ chữ số''}
+
+Trên máy, dữ liệu $A,\bb$ ngay khi được lưu đã có sai số tương đối cỡ $u\approx10^{-16}$. Theo định lý, dù tính hoàn hảo, nghiệm cũng chỉ đúng tới sai số tương đối cỡ $\kappa\cdot10^{-16}$, tức
+\[
+\boxed{\text{số chữ số đúng của nghiệm}\ \approx\ 16-\log_{10}\kappa(A).}
+\]
+\begin{center}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+$\kappa(A)$ & $10^{2}$ & $10^{8}$ & $10^{16}$\\
+\midrule
+chữ số đúng (double) & $\approx14$ & $\approx8$ & $\approx0$ (vô nghĩa)\\
+chữ số đúng (float32, 7 chữ số) & $\approx5$ & $\approx0$ & vô nghĩa\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\textbf{Thí nghiệm: ma trận Hilbert.} $H_n$ có phần tử $h_{ij}=\frac1{i+j-1}$, ví dụ $H_3=\begin{bmatrix}1&\frac12&\frac13\\[2pt]\frac12&\frac13&\frac14\\[2pt]\frac13&\frac14&\frac15\end{bmatrix}$. Nó xuất hiện khi khớp đa thức bình phương tối thiểu trên $[0,1]$ với cơ sở $1,x,x^2,\dots$ (ma trận Gram của các hàm $x^{j}$). Ta ``biết trước đáp án'' $\bx=(1,\dots,1)$, tạo $\bb=H\bx$, giải lại và đo sai số:
+\lstinputlisting[caption={\code{code/kiem\_tra\_nghiem.m}}]{code/kiem_tra_nghiem.m}
+\begin{lstlisting}
+warning("off", "Octave:nearly-singular-matrix");   % tắt cảnh báo cho gọn
+printf(" n    cond(A)    sai so     phan du    so chu so dung\n");
+for n = [4 6 8 10 12 14]
+  A = hilb(n);                                  % ma trận Hilbert n x n
+  [e, r, k] = kiem_tra_nghiem(A, ones(n,1));
+  printf("%2d  %9.2e  %9.2e  %9.2e    %4.1f\n", n, k, e, r, -log10(e));
+end
+\end{lstlisting}
+\begin{ketqua}
+ n    cond(A)    sai so     phan du    so chu so dung
+ 4   1.55e+04   2.81e-13   3.70e-17    12.6
+ 6   1.50e+07   2.82e-10   9.70e-17     9.6
+ 8   1.53e+10   2.36e-07   1.27e-16     6.6
+10   1.60e+13   2.21e-04   8.50e-17     3.7
+12   1.78e+16   1.81e-01   1.22e-16     0.7
+14   4.77e+17   1.10e+01   1.75e-17    -1.0
+\end{ketqua}
+Đọc bảng: $n=8$, $\kappa\approx10^{10}$, quy tắc dự đoán $16-10=6$ chữ số đúng, thực đo $6.6$. Với $n=12$ chỉ còn chưa tới 1 chữ số đúng; $n=14$ nghiệm sai hơn $100\%$. Nếu không tắt cảnh báo, với $n=12$ Octave tự báo động: \code{warning: matrix singular to machine precision, rcond = 2.59262e-17} --- \code{rcond} là ước lượng của $1/\kappa_1$ (tính rẻ, xem \sach{GVL 3.5.4}{164}).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.82\linewidth]{hinh/chu_so_mat_hilbert.png}
+\caption{Số chữ số đúng khi giải $H_n\bx=\bb$ (NumPy, \code{np.linalg.solve}) so với dự báo $16-\log_{10}\kappa$. Các điểm bám sát đường thẳng: mỗi khi $\kappa$ tăng 10 lần, ta mất một chữ số.}
+\label{fig:hilbert}
+\end{figure}
+
+\begin{pycode}
+import numpy as np, warnings
+from scipy.linalg import hilbert, solve
+A = np.array([[1.0, 1.0], [1.0, 1.0001]])
+print(np.linalg.solve(A, [2, 2.0002]), np.linalg.cond(A, np.inf), np.linalg.cond(A))
+H = hilbert(12)
+with warnings.catch_warnings(record=True) as canh_bao:
+    warnings.simplefilter("always")
+    x = solve(H, H @ np.ones(12))            # scipy kiểm tra rcond
+print(canh_bao[0].message)
+print(np.linalg.norm(x - 1) / np.sqrt(12))   # sai số tương đối
+\end{pycode}
+\begin{ketqua}
+[0. 2.] 40004.0001000044 40002.00007491187
+An ill-conditioned matrix detected: slice 0 has rcond = 2.5560824980624142e-17.
+0.18035211768730652
+\end{ketqua}
+Đây chính là \code{LinAlgWarning} bạn từng thấy: SciPy ước lượng $1/\kappa\approx2.6\times10^{-17}<\eps$ và cảnh báo rằng nghiệm có thể không còn chữ số đúng nào.
+
+\begin{luuy}[title={Định thức nhỏ KHÔNG có nghĩa là gần suy biến}]
+Ma trận $0.1\,I_{100}$ có $\det=10^{-100}$ nhưng $\kappa=1$ (hoàn hảo!). Ngược lại ma trận Hilbert $H_4$ có $\det\approx1.65\times10^{-7}$ và $\kappa\approx1.5\times10^4$; nhân nó với $100$ thì $\det$ thành $16.5$ còn $\kappa$ không đổi. Muốn đo ``gần suy biến'', dùng $\kappa$ (hoặc \code{rcond}), \textbf{không} dùng $\det$ \sach{GVL 2.6.3}{113}. Bài 04 nói thêm về định thức.
+\end{luuy}
+
+\subsection{Số điều kiện trong dữ liệu thật}
+
+\paragraph{(a) Đặc trưng đa thức (ma trận Vandermonde).} Hồi quy giá nhà theo diện tích bằng đa thức bậc $d$ nghĩa là ma trận thiết kế có các cột $1,x,x^2,\dots,x^d$ (ma trận Vandermonde). Với diện tích $x\in[40,200]$ m$^2$, cột $x^8$ cỡ $10^{18}$ trong khi cột $1$ cỡ $1$; các cột $x^6,x^7,x^8$ lại gần như song song (đều tăng rất nhanh, hình dạng giống nhau). Hai lý do đó làm $\kappa$ bùng nổ. Với ma trận chữ nhật $X$, \code{cond(X)} vẫn tính được (bằng $\sigma_{\max}/\sigma_{\min}$, bài 08) và ý nghĩa ``khuếch đại sai số'' giữ nguyên cho bài toán bình phương tối thiểu (bài 06).
+\begin{pycode}
+import numpy as np
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
+rng = np.random.default_rng(0)
+dien_tich = rng.uniform(40, 200, size=50).reshape(-1, 1)   # m^2
+print(" bac   tho        chuan_hoa_sau   chuan_hoa_truoc")
+for bac in [1, 2, 3, 4, 6, 8]:
+    X_tho = PolynomialFeatures(bac).fit_transform(dien_tich)
+    # (a) chuẩn hoá từng cột SAU khi tạo đặc trưng đa thức (giữ cột 1)
+    Z = StandardScaler().fit_transform(X_tho[:, 1:])
+    X_sau = np.hstack([np.ones((50, 1)), Z])
+    # (b) chuẩn hoá diện tích TRƯỚC rồi mới tạo đa thức
+    x_chuan = StandardScaler().fit_transform(dien_tich)
+    X_truoc = PolynomialFeatures(bac).fit_transform(x_chuan)
+    print(f"{bac:3d}  {np.linalg.cond(X_tho):10.2e}  {np.linalg.cond(X_sau):10.2e}  {np.linalg.cond(X_truoc):10.2e}")
+\end{pycode}
+\begin{ketqua}
+ bac   tho        chuan_hoa_sau   chuan_hoa_truoc
+  1    3.78e+02    1.00e+00    1.00e+00
+  2    1.35e+05    1.09e+01    2.77e+00
+  3    5.60e+07    1.04e+02    6.71e+00
+  4    2.70e+10    9.65e+02    1.84e+01
+  6    6.31e+15    6.53e+04    1.51e+02
+  8    1.74e+21    3.89e+06    1.14e+03
+\end{ketqua}
+Bậc 8 trên dữ liệu thô: $\kappa\approx10^{21}$ --- vượt $10^{16}$, các hệ số hồi quy hoàn toàn là rác. Chuẩn hoá \emph{trước} khi lũy thừa (đưa $x$ về quanh $0$, cỡ $1$) giảm $\kappa$ xuống $10^3$: giữ được khoảng 13 chữ số. Đây là lời giải cho thí nghiệm (1) của bài 01.
+
+\paragraph{(b) Đa cộng tuyến.} Bảng giá nhà $50$ căn, có cả cột diện tích m$^2$ và feet$^2$ ($\approx10.764\times$ m$^2$, làm tròn đến số nguyên): hai cột gần như song song. ``Đo lại'' giá hai lần với nhiễu rất nhỏ ($0.05$ tỷ) và khớp lại:
+\begin{pycode}
+import numpy as np
+from sklearn.linear_model import LinearRegression
+rng = np.random.default_rng(0)
+n = 50
+m2    = rng.uniform(40, 200, n)                     # diện tích (m^2)
+phong = np.clip(np.round(m2/35 + rng.normal(0, 0.7, n)), 1, 6)  # số phòng
+tuoi  = rng.uniform(0, 40, n)                       # tuổi nhà (năm)
+ft2   = np.round(m2 * 10.764)                       # diện tích (feet^2)
+gia   = 0.03*m2 + 0.2*phong - 0.02*tuoi + rng.normal(0, 0.3, n)  # tỷ đồng
+X = np.column_stack([m2, ft2, phong, tuoi])
+print(f"cond([1 X]) = {np.linalg.cond(np.column_stack([np.ones(n), X])):.2e}")
+for lan in range(2):                                # "đo lại" giá 2 lần
+    y = gia + rng.normal(0, 0.05, n)                # nhiễu rất nhỏ
+    mh = LinearRegression().fit(X, y)
+    print("he so:", np.round(mh.coef_, 3), " du doan nha 1:", np.round(mh.predict(X[:1]), 3))
+\end{pycode}
+\begin{ketqua}
+cond([1 X]) = 5.76e+04
+he so: [-0.162  0.018  0.071 -0.015]  du doan nha 1: [4.446]
+he so: [-0.788  0.076  0.076 -0.015]  du doan nha 1: [4.454]
+\end{ketqua}
+Hệ số của m$^2$ \emph{âm} và nhảy từ $-0.16$ sang $-0.79$ chỉ vì nhiễu nhỏ; hệ số ft$^2$ ``bù lại'' (lần 1: $-0.162+0.018\times10.764\approx0.032$, gần đúng hệ số thật $0.03$ của diện tích --- máy chỉ ``thấy'' được tổng của hai hệ số, không tách được từng cái). Thế mà dự đoán cho căn nhà 1 gần như không đổi ($4.446$ so với $4.454$). Đây là bức tranh điển hình của \textbf{bài toán xấu}: \emph{dự đoán} ổn định nhưng \emph{hệ số} vô nghĩa. Nếu bạn dùng hệ số để giải thích (``thêm 1 m$^2$ thì giá tăng bao nhiêu?''), bạn sẽ kết luận sai.
+
+\begin{ungdung}[title={Dấu hiệu nhận biết trong thực hành}]
+\begin{itemize}
+  \item Hệ số đổi dấu / đổi độ lớn mạnh khi thêm bớt vài quan sát (thử bootstrap).
+  \item \code{np.linalg.cond(X)} lớn (quy tắc thô: $>10^3$ trên dữ liệu đã chuẩn hoá là đáng ngờ).
+  \item Thống kê: VIF (variance inflation factor) lớn --- cùng một hiện tượng nhìn từ phía thống kê.
+\end{itemize}
+\end{ungdung}
+
+% =====================================================================
+\section{Bài toán xấu hay thuật toán tồi?}
+\label{sec:ondinh}
+\sach{GVL 2.7.9}{124} \sach{GVL 3.5.1}{162}
+
+\begin{dongco}
+Khi kết quả sai, ta cần biết đổ lỗi cho ai để sửa đúng chỗ. Nếu lỗi do \textbf{bài toán} (dữ liệu nhạy cảm), đổi thuật toán vô ích --- phải đổi bài toán (bỏ cột trùng, chuẩn hoá, chính quy hoá). Nếu lỗi do \textbf{thuật toán}, đổi bài toán vô ích --- phải đổi cách tính.
+\end{dongco}
+
+\subsection{Hai thủ phạm}
+\begin{center}
+{\small
+\begin{tabular}{@{}p{0.22\linewidth}p{0.36\linewidth}p{0.34\linewidth}@{}}
+\toprule
+ & \textbf{Bài toán xấu} (ill-conditioned) & \textbf{Thuật toán không ổn định}\\
+\midrule
+Là tính chất của & dữ liệu / bài toán ($\kappa$ lớn) & cách tính\\
+Ví dụ trong bài & hệ Hilbert, đặc trưng đa thức thô, cột m$^2$ và ft$^2$ & công thức nghiệm bậc hai ngây thơ, phương sai một lượt, softmax không trừ max\\
+Đổi thuật toán có giúp? & Không & Có (Vi-ét, hai lượt/Welford, trừ max)\\
+Cách chữa & đổi bài toán: chuẩn hoá, bỏ đặc trưng, Ridge & đổi thuật toán\\
+\bottomrule
+\end{tabular}}
+\end{center}
+Ví dụ nghiệm bậc hai: \emph{bài toán} ``tìm nghiệm nhỏ của $x^2-10^8x+1$'' có điều kiện tốt (đổi hệ số $c=1$ một chút thì nghiệm nhỏ đổi tương ứng một chút), nên một thuật toán tốt (Vi-ét) cho đủ 16 chữ số. Cách ngây thơ hỏng hoàn toàn vì tự tạo ra phép trừ triệt tiêu. Bài 04 (mục ``Chọn trụ: vì sao máy phải đổi hàng'') sẽ cho một ví dụ cùng loại cho hệ tuyến tính: khử Gauss \emph{không chọn trụ} trên một ma trận rất lành ($\kappa_2\approx2{,}6$) vẫn cho nghiệm sai be bét.
+
+\subsection{Ổn định lùi: tiêu chuẩn vàng cho thuật toán}
+
+Không thuật toán nào tránh được sai số làm tròn. Vậy ``thuật toán tốt'' nghĩa là gì? Ý tưởng của Wilkinson: thay vì hỏi ``nghiệm tính được sai bao nhiêu?'' (\textbf{sai số tiến}), hãy hỏi
+\begin{center}
+\emph{``Nghiệm tính được $\hat\bx$ là nghiệm \textbf{đúng} của bài toán \textbf{gần} bài toán gốc đến mức nào?''} (\textbf{sai số lùi})
+\end{center}
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth, every node/.style={font=\small}]
+  \node[draw, rounded corners, fill=blue!5, minimum width=3.2cm, minimum height=2.4cm] (D) at (0,0) {};
+  \node[draw, rounded corners, fill=green!5, minimum width=3.2cm, minimum height=2.4cm] (S) at (7,0) {};
+  \node[above] at (D.north) {Không gian dữ liệu};
+  \node[above] at (S.north) {Không gian nghiệm};
+  \fill (-0.6,0.5) circle (2pt) node[left] {$(A,\bb)$};
+  \fill (0.6,-0.5) circle (2pt) node[below] {$(A+E,\bb)$};
+  \fill (6.4,0.5) circle (2pt) node[left] {$\bx$};
+  \fill (7.7,-0.6) circle (2pt) node[right] {$\hat\bx$};
+  \draw[->, thick] (-0.5,0.55) to[bend left=15] node[above] {bài toán đúng} (6.3,0.55);
+  \draw[->, thick, red!70!black] (-0.5,0.4) to[bend right=8] node[pos=0.55, above, sloped] {thuật toán trên máy} (7.6,-0.5);
+  \draw[->, dashed, green!40!black] (0.7,-0.6) to[bend right=12] node[below] {bài toán đúng, dữ liệu hơi khác} (7.6,-0.7);
+  \draw[<->, blue!70!black] (-0.55,0.4) -- (0.55,-0.4) node[midway, left=2pt] {\scriptsize lùi};
+  \draw[<->, red!70!black] (6.45,0.4) -- (7.65,-0.5) node[midway, right=2pt] {\scriptsize tiến};
+\end{tikzpicture}
+\end{center}
+
+\begin{dinhnghia}[title={Ổn định lùi (ý tưởng)}]
+Thuật toán giải $A\bx=\bb$ là \textbf{ổn định lùi} nếu nghiệm tính được $\hat\bx$ thoả đúng $(A+E)\hat\bx=\bb$ với một nhiễu $E$ rất nhỏ: $\dfrac{\|E\|}{\|A\|}$ chỉ cỡ vài lần $u\approx10^{-16}$ (nhân một hằng số vừa phải theo $n$).
+\end{dinhnghia}
+Nói nôm na: \emph{thuật toán ổn định lùi trả lời đúng một câu hỏi gần như đúng câu hỏi của bạn}. Vì bản thân dữ liệu đã có sai số làm tròn cỡ $u$ (thậm chí sai số đo đạc lớn hơn nhiều), ta không thể đòi hỏi hơn. Kết hợp với định lý nhiễu ma trận:
+\[
+\boxed{\ \text{sai số tiến}\ \lesssim\ \kappa(A)\times\text{sai số lùi}\ }
+\]
+Thuật toán ổn định lùi $\Rightarrow$ sai số lùi $\approx u$ $\Rightarrow$ sai số tiến $\approx\kappa u$: đúng quy tắc ``mất $\log_{10}\kappa$ chữ số'', và \emph{không tệ hơn}. \code{A\textbackslash b} (khử Gauss có chọn trụ, bài 04) trong thực tế là ổn định lùi; QR (bài 06) cũng vậy.
+
+\subsection{Phần dư nhỏ $\ne$ sai số nhỏ}
+
+Sai số $\hat\bx-\bx$ không đo được (vì không biết $\bx$). Thứ đo được là \textbf{phần dư} $\mathbf r=\bb-A\hat\bx$. Hai sự thật:
+
+\begin{tinhchat}[title={Phần dư và sai số}]
+\begin{enumerate}
+  \item \textbf{Phần dư tương đối nhỏ $\iff$ sai số lùi nhỏ.} Nếu đặt $E=\dfrac{\mathbf r\,\hat\bx^\top}{\hat\bx^\top\hat\bx}$ thì $(A+E)\hat\bx=A\hat\bx+\mathbf r=\bb$, và $\|E\|_2=\dfrac{\|\mathbf r\|_2}{\|\hat\bx\|_2}$. Vậy $\hat\bx$ là nghiệm đúng của bài toán bị nhiễu tương đối $\dfrac{\|\mathbf r\|}{\|A\|\,\|\hat\bx\|}$.
+  \item \textbf{Sai số tiến bị chặn bởi $\kappa\times$ phần dư:} vì $\hat\bx-\bx=-A^{-1}\mathbf r$, áp dụng định lý nhiễu vế phải với $\delta\bb=-\mathbf r$:
+  \[
+  \frac{\|\hat\bx-\bx\|}{\|\bx\|}\le\kappa(A)\frac{\|\mathbf r\|}{\|\bb\|}.
+  \]
+\end{enumerate}
+\end{tinhchat}
+Quay lại bảng Hilbert: cột ``phần dư'' luôn cỡ $10^{-16}$ (\code{A\textbackslash b} ổn định lùi), nhưng cột ``sai số'' tăng theo $\kappa$. Xem riêng $n=12$:
+\begin{lstlisting}
+warning("off", "Octave:nearly-singular-matrix");
+A = hilb(12);  x = ones(12,1);  b = A*x;
+xh = A \ b;
+r  = b - A*xh;
+norm(r) / norm(b)                  % phần dư tương đối: cực nhỏ
+norm(xh - x) / norm(x)             % sai số tương đối: lớn
+cond(A) * norm(r) / norm(b)        % cận trên từ định lý
+\end{lstlisting}
+\begin{ketqua}
+ans = 1.4745e-16
+ans = 0.1811
+ans = 2.6180
+\end{ketqua}
+Phần dư $10^{-16}$ --- ``hoàn hảo'' --- nhưng nghiệm sai $18\%$. Định lý cho cận $2.6$ (tức $260\%$), không mâu thuẫn.
+
+\begin{luuy}[title={Bẫy trong KHDL: ``mô hình khớp tốt'' không có nghĩa là ``hệ số đúng''}]
+Trong hồi quy, phần dư nhỏ (MSE huấn luyện thấp, $R^2$ cao) chỉ nói rằng $X\hat{\mathbf w}\approx\mathbf y$. Nếu $X$ có $\kappa$ lớn (đa cộng tuyến), nhiều vector $\mathbf w$ rất khác nhau cho cùng một $X\mathbf w$ --- như ví dụ m$^2$/ft$^2$ ở trên. Muốn tin hệ số, phải nhìn $\kappa$.
+\end{luuy}
+
+% =====================================================================
+\section{Kết nối KHDL: vì sao chuẩn hoá, vì sao Ridge}
+
+\subsection{Chuẩn hoá đặc trưng làm giảm $\kappa$}
+Khi các cột có đơn vị rất khác nhau (diện tích $\sim100$, số phòng $\sim3$, cột hằng $1$), ma trận $X$ ``nghiêng'' về cột lớn: một hướng bị phóng đại rất mạnh, hướng khác rất yếu, nên $\sigma_{\max}/\sigma_{\min}$ lớn. Ví dụ tay: $X=\begin{bmatrix}1000&0\\0&1\end{bmatrix}$ (hai đặc trưng độc lập hoàn toàn, chỉ khác đơn vị) có $\kappa_2=1000$; đổi đơn vị cột 1 (chia cho 1000) thì $\kappa_2=1$. \textbf{Phần $\kappa$ do đơn vị gây ra} bị \code{StandardScaler} xoá; phần do \textbf{cột gần song song} thì không. Tiếp tục ví dụ giá nhà (chạy tiếp cùng phiên với đoạn code mục trước):
+\begin{pycode}
+from sklearn.linear_model import Ridge
+from sklearn.preprocessing import StandardScaler
+X3 = np.column_stack([m2, phong, tuoi])             # bỏ cột trùng ft2
+print(f"cond [1 X3]: {np.linalg.cond(np.column_stack([np.ones(n), X3])):.2e}")
+print(f"cond chuan hoa X3: {np.linalg.cond(StandardScaler().fit_transform(X3)):.2e}")
+Z = StandardScaler().fit_transform(X)               # chuẩn hoá cả 4 cột
+print(f"cond chuan hoa X : {np.linalg.cond(Z):.2e}")
+\end{pycode}
+\begin{ketqua}
+cond [1 X3]: 4.24e+02
+cond chuan hoa X3: 4.48e+00
+cond chuan hoa X : 4.50e+03
+\end{ketqua}
+Bỏ cột trùng và chuẩn hoá: $\kappa$ từ $5.8\times10^4$ còn $4.5$. Nhưng nếu giữ cả m$^2$ lẫn ft$^2$, chuẩn hoá chỉ đưa về $4.5\times10^3$ --- vì vấn đề thật là hai cột song song, không phải đơn vị.
+
+\begin{ungdung}[title={Khi nào chuẩn hoá là bắt buộc?}]
+Với \code{LinearRegression} (giải bằng SVD/\code{lstsq}), chuẩn hoá không đổi \emph{dự đoán}, chỉ giúp đọc hệ số và giảm $\kappa$. Với thuật toán \emph{lặp} (gradient descent, \code{SGDRegressor}, \code{Ridge(solver="sparse\_cg")}, mạng nơ-ron) thì $\kappa$ quyết định \textbf{tốc độ hội tụ}: $\kappa$ lớn $\Rightarrow$ cần rất nhiều vòng lặp (bài 10 sẽ giải thích qua hình ellipse đồng mức). Đó là lý do sklearn khuyên ``scale your data''.
+\end{ungdung}
+
+\subsection{Ridge: cộng $\alpha I$ để ``chữa'' ma trận}
+Bài 06 sẽ chỉ ra hồi quy dẫn tới hệ $X^\top X\mathbf w=X^\top\mathbf y$, còn Ridge dẫn tới
+\[
+(X^\top X+\alpha I)\,\mathbf w=X^\top\mathbf y .
+\]
+\textbf{Ví dụ tay.} Giả sử $X^\top X=G=\diag(100,\ 0.01)$ (một hướng dữ liệu rất mạnh, một hướng gần như không có thông tin). Theo tính chất ma trận đường chéo:
+\[
+\kappa_2(G)=\frac{100}{0.01}=10^4,\qquad
+\kappa_2(G+1\cdot I)=\frac{101}{1.01}=100,\qquad
+\kappa_2(G+10I)=\frac{110}{10.01}\approx11 .
+\]
+Cộng $\alpha$ vào đường chéo \textbf{nâng phần nhỏ nhất} lên (từ $0.01$ lên $1.01$) trong khi phần lớn nhất hầu như không đổi. Với ma trận đối xứng bất kỳ, điều tương tự xảy ra với các trị riêng: $\kappa_2(G+\alpha I)=\frac{\lambda_{\max}+\alpha}{\lambda_{\min}+\alpha}$ (bài 07 sẽ giải thích). Đo thật trên dữ liệu giá nhà có cột trùng:
+\begin{pycode}
+G = Z.T @ Z                                         # ma trận Gram
+for a in [0, 0.01, 0.1, 1, 10]:
+    k = np.linalg.cond(G + a*np.eye(4))
+    mh = Ridge(alpha=a).fit(Z, y) if a > 0 else LinearRegression().fit(Z, y)
+    print(f"alpha={a:<5} cond={k:9.2e}  he so={np.round(mh.coef_, 3)}")
+\end{pycode}
+\begin{ketqua}
+alpha=0     cond= 2.02e+07  he so=[-36.761  38.27    0.12   -0.183]
+alpha=0.01  cond= 1.46e+04  he so=[ 0.725  0.779  0.125 -0.182]
+alpha=0.1   cond= 1.46e+03  he so=[ 0.746  0.752  0.13  -0.181]
+alpha=1     cond= 1.47e+02  he so=[ 0.722  0.723  0.174 -0.178]
+alpha=10    cond= 1.56e+01  he so=[ 0.596  0.596  0.332 -0.143]
+\end{ketqua}
+\begin{itemize}
+  \item $\alpha=0$: $\kappa(G)=2\times10^7$ và hệ số hai cột diện tích là $-36.8$ và $+38.3$ (``cộng trừ khổng lồ triệt tiêu nhau'').
+  \item Chỉ cần $\alpha=0.01$: $\kappa$ giảm hơn $1000$ lần, hai cột diện tích nhận hệ số hợp lý, gần bằng nhau (Ridge ``chia đều'' công cho hai cột trùng).
+  \item $\alpha$ quá lớn ($10$): $\kappa$ rất đẹp nhưng hệ số bị kéo về 0 nhiều --- đánh đổi \emph{chệch}. Chọn $\alpha$ bằng kiểm định chéo (\code{RidgeCV}).
+\end{itemize}
+Để ý thêm: $\kappa(Z^\top Z)=2.02\times10^7\approx(4.50\times10^3)^2=\kappa(Z)^2$. Lập ma trận Gram \emph{bình phương} số điều kiện --- bài 06 (mục ``Vì sao phương trình chuẩn nguy hiểm'') giải thích vì sao vì thế người ta tránh phương trình chuẩn; bài 08 chứng minh đẳng thức này bằng SVD.
+
+\begin{ynghia}[title={Ba cách nhìn cùng một mẹo $+\alpha I$}]
+\textbf{Số học}: giảm $\kappa$, nghiệm ít nhạy với nhiễu. \textbf{Thống kê}: giảm phương sai của ước lượng hệ số (đổi lấy chút chệch). \textbf{Học máy}: chính quy hoá, chống quá khớp. Ba ngôn ngữ, một hiện tượng.
+\end{ynghia}
+
+% =====================================================================
+\section*{Tổng kết bài 3}
+\addcontentsline{toc}{section}{Tổng kết bài 3}
+\begin{tongket}
+\begin{enumerate}
+  \item Máy lưu số thực ở dạng dấu phẩy động nhị phân; mỗi phép tính có sai số tương đối $\le u=\frac12\eps\approx1.1\times10^{-16}$ (khoảng 16 chữ số). $0.1$ không lưu đúng được. Tràn trên/dưới: dùng mẹo trừ max (softmax) và làm việc với log.
+  \item \textbf{Triệt tiêu}: trừ hai số gần bằng nhau phơi bày sai số có sẵn. Sửa bằng biến đổi đại số (Vi-ét, hai lượt/Welford).
+  \item Chuẩn vector $\|\cdot\|_1,\|\cdot\|_2,\|\cdot\|_\infty$ đo độ lớn; chuẩn ma trận cảm sinh $=$ hệ số phóng đại lớn nhất: $\|A\|_1$ tổng cột lớn nhất, $\|A\|_\infty$ tổng hàng lớn nhất, $\|A\|_2=\sigma_{\max}$; Frobenius $=$ chuẩn 2 của mọi phần tử.
+  \item $\kappa(A)=\|A\|\|A^{-1}\|\ge1$; $\frac{\|\delta\bx\|}{\|\bx\|}\le\kappa\frac{\|\delta\bb\|}{\|\bb\|}$; trên máy mất khoảng $\log_{10}\kappa$ chữ số. Đo gần suy biến bằng $\kappa$, không bằng $\det$.
+  \item Bài toán xấu ($\kappa$ lớn, đổi bài toán) $\ne$ thuật toán không ổn định (đổi cách tính). Ổn định lùi: nghiệm đúng của bài toán gần đúng; sai số tiến $\lesssim\kappa\times$ sai số lùi. Phần dư nhỏ $\ne$ sai số nhỏ.
+  \item KHDL: đặc trưng đa thức thô và cột trùng lặp làm $\kappa$ bùng nổ; chuẩn hoá xoá phần do đơn vị; Ridge $+\alpha I$ nâng hướng yếu, giảm $\kappa$ mạnh.
+\end{enumerate}
+\end{tongket}
+
+\begin{tukiemtra}
+\begin{enumerate}
+  \item Vì sao $0.1+0.2\ne0.3$ trên máy nhưng $0.5+0.25=0.75$ thì đúng tuyệt đối?
+  \item $\eps$ là gì? Vì sao $10^{16}+1=10^{16}$ trên máy nhưng $1+10^{-10}\ne1$?
+  \item Giải thích mẹo trừ max trong softmax: vì sao vẫn đúng toán học, và nó chặn được những lỗi nào?
+  \item Triệt tiêu là gì? Cho một ví dụ trong dữ liệu thật và cách tránh.
+  \item Tính tay $\|A\|_1$, $\|A\|_\infty$, $\|A\|_F$ cho $A=\begin{bmatrix}2&-1\\0&3\end{bmatrix}$.
+  \item Chuẩn ma trận cảm sinh ``đo'' cái gì? Vì sao $\|AB\|\le\|A\|\|B\|$?
+  \item Phát biểu và chứng minh định lý nhiễu vế phải. Mỗi bất đẳng thức trong chứng minh đến từ đâu?
+  \item $\kappa(A)=10^{10}$. Giải bằng double, bạn kỳ vọng bao nhiêu chữ số đúng? Bằng float32?
+  \item Vì sao không dùng $\det A$ để đo ``gần suy biến''? Cho phản ví dụ.
+  \item \textbf{Giải thích cho bạn cùng lớp bằng lời} (không công thức): khác nhau giữa ``bài toán xấu'' và ``thuật toán không ổn định''; mỗi loại sửa thế nào.
+  \item Phần dư $10^{-16}$ có đảm bảo nghiệm đúng 16 chữ số không? Khi nào thì có?
+  \item Vì sao Ridge giảm $\kappa$? Tính $\kappa_2(\diag(4,\,0.04)+\alpha I)$ với $\alpha=0$ và $\alpha=1$.
+\end{enumerate}
+\end{tukiemtra}
+
+\section*{Bảng thuật ngữ Việt--Anh}
+\addcontentsline{toc}{section}{Bảng thuật ngữ Việt--Anh}
+\begin{center}
+{\small
+\begin{tabular}{@{}p{0.42\linewidth}p{0.5\linewidth}@{}}
+\toprule
+\textbf{Tiếng Việt} & \textbf{Tiếng Anh}\\
+\midrule
+số dấu phẩy động & floating-point number\\
+eps máy; đơn vị làm tròn & machine epsilon; unit roundoff\\
+làm tròn & rounding\\
+tràn trên / tràn dưới & overflow / underflow\\
+số dưới chuẩn & subnormal (denormal) number\\
+triệt tiêu & (catastrophic) cancellation\\
+sai số tuyệt đối / tương đối & absolute / relative error\\
+chuẩn vector; chuẩn ma trận & vector norm; matrix norm\\
+chuẩn cảm sinh & induced (operator) norm\\
+chuẩn Frobenius; chuẩn phổ & Frobenius norm; spectral norm\\
+quả bóng đơn vị & unit ball\\
+số điều kiện & condition number\\
+bài toán điều kiện xấu & ill-conditioned problem\\
+đa cộng tuyến & multicollinearity\\
+ổn định / không ổn định & stable / unstable\\
+sai số tiến / sai số lùi & forward error / backward error\\
+ổn định lùi & backward stable\\
+phần dư & residual\\
+chính quy hoá & regularization\\
+chuẩn hoá đặc trưng & feature scaling / standardization\\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+\begin{doichieu}[title={Đọc thêm từ sách}]
+\begin{itemize}
+  \item \textbf{Golub--Van Loan} (trang PDF): 2.7 số học hữu hạn \sach{GVL 2.7}{117} --- máy tính 3 chữ số (2.7.1, tr.~117), IEEE (2.7.2, tr.~118), triệt tiêu (tr.~121), sai số tiến/lùi (2.7.9, tr.~124), ``bộ giải lý tưởng'' (2.7.11, tr.~126); chuẩn vector, sai số tương đối \sach{GVL 2.2}{92}; chuẩn ma trận \sach{GVL 2.3}{95}, chuẩn 2 (2.3.3, tr.~97); độ nhạy của hệ vuông, số điều kiện (2.6.2, tr.~111), định thức và gần suy biến (2.6.3, tr.~113), Theorem 2.6.2 \sach{GVL}{114}; phần dư và độ chính xác, scaling \sach{GVL 3.5.1--3.5.2}{162}; ước lượng số điều kiện \sach{GVL 3.5.4}{164}. Bài tập gốc: P2.6.2 \sach{GVL}{116}, P2.7.10 (nghiệm bậc hai) \sach{GVL}{127}.
+  \item \textbf{Horn--Johnson}: chuẩn vector \sach{HJ 5.1}{333}; chuẩn ma trận \sach{HJ 5.6}{359}, chuẩn tổng cột/tổng hàng (Example 5.6.4--5.6.5) \sach{HJ}{363--364}; số điều kiện \sach{HJ 5.8}{400}.
+  \item \textbf{Wendland} \sachmuc{Wendland ch.2}: sai số, số điều kiện, ổn định --- cùng mạch với bài này, trình bày chặt chẽ hơn.
+\end{itemize}
+\end{doichieu}
+
+\end{document}

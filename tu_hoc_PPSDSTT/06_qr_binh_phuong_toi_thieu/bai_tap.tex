@@ -1,0 +1,392 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 6 (BÀI TẬP)}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 6. Trực giao, QR và hồi quy tuyến tính --- Bài tập}
+\def\coversubtitle{17 bài: hiểu khái niệm, tính tay, Octave/Python với hồi quy trên dữ liệu; có gợi ý và lời giải đầy đủ}
+\input{../_template/preamble.tex}
+\providecommand{\bv}{\mathbf{v}}
+\providecommand{\bw}{\mathbf{w}}
+\providecommand{\bp}{\mathbf{p}}
+\providecommand{\br}{\mathbf{r}}
+\providecommand{\bq}{\mathbf{q}}
+\providecommand{\ba}{\mathbf{a}}
+\providecommand{\bc}{\mathbf{c}}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+\section*{Hướng dẫn}
+\addcontentsline{toc}{section}{Hướng dẫn}
+\begin{itemize}
+  \item Phần A: hiểu khái niệm. Phần B: tính tay. Phần C: Octave/Python. Độ khó tăng dần.
+  \item Các hàm sau nằm trong \code{code/} của bài 6 (gõ \code{addpath('code')} trước):\\ \code{gram\_schmidt\_cd}, \code{gram\_schmidt\_cb}, \code{householder\_qr},\\ \code{bptt\_qr}, \code{bptt\_pt\_chuan}, \code{ridge\_bptt}.
+  \item Tự làm trước; \textsf{Gợi ý} chỉ đọc khi bí; lời giải ở mục cuối, mọi con số đã chạy lại bằng máy.
+\end{itemize}
+
+% =====================================================================
+\section{Phần A --- Hiểu khái niệm}
+
+\begin{baitap}[title={Bài A1 (đúng hay sai? giải thích)}]
+\begin{enumerate}
+  \item[(a)] Bài toán BPTT $\min\|A\bx-\bb\|$ luôn có ít nhất một nghiệm.
+  \item[(b)] Nếu $Q\in\R^{m\times n}$ ($m>n$) có $Q^\top Q=I$ thì $QQ^\top=I$.
+  \item[(c)] Nếu $Q$ vuông trực giao thì $\det Q=\pm1$.
+  \item[(d)] Phần dư của BPTT vuông góc với vector dự đoán $A\hat\bx$.
+  \item[(e)] Thêm một đặc trưng vào hồi quy (có hệ số chặn) không bao giờ làm $R^2$ trên tập huấn luyện giảm.
+  \item[(f)] Hai cách giải bằng phương trình chuẩn và bằng QR cho cùng nghiệm trên máy tính.
+\end{enumerate}
+\end{baitap}
+
+\begin{baitap}[title={Bài A2 (ma trận chiếu)}]
+(a) Cho $\ba=(1,2,2)^\top$. Viết ma trận chiếu $P=\dfrac{\ba\ba^\top}{\ba^\top\ba}$ lên đường thẳng $\Span\{\ba\}$ và tính hình chiếu của $\bb=(3,0,0)^\top$.
+(b) Với $A$ có cột độc lập, $P=A(A^\top A)^{-1}A^\top$. Chứng minh $P^\top=P$, $P^2=P$, và nếu $A=QR$ thì $P=QQ^\top$. Ý nghĩa hình học của $P^2=P$?
+\end{baitap}
+
+\begin{baitap}[title={Bài A3 (hệ số chặn và tổng phần dư)}]
+Giải thích vì sao trong hồi quy có hệ số chặn, tổng phần dư bằng 0 và đường hồi quy đi qua điểm trung bình $(\bar\bx,\bar y)$. Nếu \code{fit\_intercept=False}, tổng phần dư có còn bằng 0 không? Cho một ví dụ nhỏ.
+\end{baitap}
+
+\begin{baitap}[title={Bài A4 (chữ số đúng)}]
+Với $\varepsilon_{\mathrm{mach}}\approx10^{-16}$, lập bảng số chữ số đúng (xấp xỉ) của nghiệm khi giải BPTT bằng phương trình chuẩn và bằng QR, với $\kappa(A)=10^2,10^4,10^6,10^8$ (giả sử phần dư nhỏ). Dữ liệu \code{PolynomialFeatures(degree=10)} trên $[0,1]$ có $\kappa\approx2\cdot10^7$ thì sao?
+\end{baitap}
+
+% =====================================================================
+\section{Phần B --- Tính tay}
+
+\begin{baitap}[title={Bài B1 (khớp đường thẳng, biến tấu GVL 5.3)}]
+Khớp $y\approx w_0+w_1t$ qua 4 điểm $(0,0),(1,1),(2,1),(3,3)$. (a) Lập và giải phương trình chuẩn. (b) Tính phần dư, kiểm tra nó vuông góc với hai cột. (c) Tính $R^2$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B2 (Gram--Schmidt $4\times3$)}]
+Tìm $A=QR$ bằng Gram--Schmidt cho $A=\begin{bmatrix}1&1&3\\1&3&1\\1&1&1\\1&3&3\end{bmatrix}$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B3 (phản xạ Householder)}]
+Cho $\bx=(2,1,2)^\top$. (a) Tìm $\bv$ sao cho $H=I-\dfrac{2\bv\bv^\top}{\bv^\top\bv}$ đưa $\bx$ về $(-3,0,0)^\top$. (b) Viết $15H$ dạng số nguyên, kiểm tra $H$ đối xứng và $H^2=I$ ở một phần tử. (c) Tính $H\by$ với $\by=(1,1,1)^\top$ \emph{không tạo $H$}, chỉ dùng công thức $H\by=\by-\frac{2\bv^\top\by}{\bv^\top\bv}\bv$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B4 (phép quay Givens)}]
+Tìm $c,s$ để $G=\begin{bmatrix}c&s\\-s&c\end{bmatrix}$ đưa $(3,4)^\top$ về $(5,0)^\top$. Dùng $G$ để đưa $A=\begin{bmatrix}3&1\\4&2\end{bmatrix}$ về tam giác trên. Viết $A=QR$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B5 (Ridge = BPTT mở rộng)}]
+(a) Chứng minh $\left\|\begin{bmatrix}A\\\sqrt\alpha I\end{bmatrix}\bx-\begin{bmatrix}\bb\\\bzero\end{bmatrix}\right\|^2=\|A\bx-\bb\|^2+\alpha\|\bx\|^2$ và suy ra phương trình chuẩn của nó là $(A^\top A+\alpha I)\bx=A^\top\bb$.
+(b) Với $A=\begin{bmatrix}1\\1\end{bmatrix}$, $\bb=\begin{bmatrix}1\\3\end{bmatrix}$: tìm nghiệm BPTT thường và nghiệm Ridge với $\alpha=2$. Ridge ``co'' nghiệm về đâu?
+\end{baitap}
+
+\begin{baitap}[title={Bài B6 (đếm chi phí)}]
+Dữ liệu $m=10^6$ dòng, $n=100$ đặc trưng. Ước lượng số flop của (a) phương trình chuẩn + Cholesky; (b) Householder QR; (c) nếu lỡ tạo $Q$ đầy đủ $m\times m$ thì bộ nhớ cần bao nhiêu? Vì sao thư viện chỉ lưu các vector $\bv_k$?
+\end{baitap}
+
+\begin{baitap}[title={Bài B7 (hình chiếu qua $Q$)}]
+Trong ví dụ ba căn nhà ($A=\begin{bmatrix}1&1\\1&2\\1&3\end{bmatrix}$, $\bb=(1,2,2)^\top$), lý thuyết đã có $\bq_1=\tfrac1{\sqrt3}(1,1,1)$, $\bq_2=\tfrac1{\sqrt2}(-1,0,1)$. Tính hình chiếu $\bp=QQ^\top\bb=(\bq_1^\top\bb)\bq_1+(\bq_2^\top\bb)\bq_2$ và phần dư $\bb-\bp$, không giải hệ nào.
+\end{baitap}
+
+% =====================================================================
+\section{Phần C --- Octave/Python}
+
+\begin{baitap}[title={Bài C1 (Läuchli với $\varepsilon$ thay đổi)}]
+Với $A=\begin{bmatrix}1&1\\\varepsilon&0\\0&\varepsilon\end{bmatrix}$, $\bb=(2,\varepsilon,\varepsilon)^\top$ (nghiệm đúng $(1,1)$), $\varepsilon\in\{10^{-3},10^{-5},10^{-7},10^{-8},10^{-9}\}$, so sai số $\|\bx-(1,1)\|$ của \code{bptt\_pt\_chuan} và \code{bptt\_qr}. Giải thích kết quả bằng $\kappa(A)\approx\sqrt2/\varepsilon$.
+\end{baitap}
+
+\begin{baitap}[title={Bài C2 (Gram--Schmidt hai lần)}]
+Với $A$ là ma trận đa thức $50\times10$ (cột $t^0,\dots,t^9$, $t$ đều trên $[0,1]$), đo $\|Q^\top Q-I\|$ cho: CGS, CGS chạy lại lần hai trên $Q$ vừa tính (``CGS2''), MGS, Householder. Kiểm tra CGS2 vẫn cho phân rã đúng: $A=Q_2(R_2R_1)$.
+\end{baitap}
+\begin{goiy}
+\code{[Q1,R1] = gram\_schmidt\_cd(A); [Q2,R2] = gram\_schmidt\_cd(Q1);} Khi đó $A=Q_1R_1=Q_2R_2R_1$, và $R_2R_1$ vẫn tam giác trên.
+\end{goiy}
+
+\begin{baitap}[title={Bài C3 (khớp đa thức bậc 3)}]
+Sinh 30 điểm $t$ đều trên $[-1,1]$, $y=1-2t+3t^3+0.2\,\text{nhiễu}$ (\code{randn("seed",4)}). Khớp đa thức bậc 3 bằng \code{bptt\_qr}, so với \code{polyfit}. Kiểm tra $A^\top\be\approx\bzero$ và $\|\be\|$ bằng giá trị \code{bptt\_qr} trả về.
+\end{baitap}
+
+\begin{baitap}[title={Bài C4 (\code{load\_diabetes}: tự làm \code{LinearRegression})}]
+Tái hiện \code{LinearRegression().fit(X, y)} trên \code{load\_diabetes} bằng QR theo hai cách: (1) thêm cột 1 vào $X$; (2) trung tâm hoá rồi QR, sau đó tính hệ số chặn. So với scikit-learn; tính $R^2$ bằng công thức, tổng phần dư và $\max|X^\top\be|$. So $\kappa$ của hai ma trận ở (1) và (2).
+\end{baitap}
+
+\begin{baitap}[title={Bài C5 (thiếu hạng: m$^2$ và feet$^2$)}]
+Năm căn nhà diện tích $50,70,80,100,120$ m$^2$, giá $2.0,2.9,3.1,4.1,4.8$ tỷ. Thêm cột feet$^2=10.764\times$ m$^2$. (a) Octave: \code{[Q,R] = qr(X,0)} với $X=[\mathbf1,\ \text{m}^2,\ \text{ft}^2]$; nhìn đường chéo của $R$, kết luận gì? (b) Python: \code{LinearRegression} trên hai cột diện tích cho \code{coef\_} và \code{rank\_} bằng bao nhiêu? So với hồi quy chỉ dùng m$^2$. Giải thích cách scikit-learn ``chia'' hệ số giữa hai cột.
+\end{baitap}
+\begin{goiy}
+(b) Nếu $\beta$ là hệ số khi chỉ dùng m$^2$, mọi cặp $(c_1,c_2)$ với $c_1+10.764\,c_2=\beta$ cho cùng dự đoán. Nghiệm có chuẩn nhỏ nhất trong số đó là hình chiếu của gốc lên đường thẳng này.
+\end{goiy}
+
+\begin{baitap}[title={Bài C6 (đường đi Ridge)}]
+Trên \code{load\_diabetes}, giải Ridge bằng QR của ma trận mở rộng với $\alpha\in\{0.01,1,100\}$. In $\|\bw\|$, $R^2$ trên tập huấn luyện và chênh lệch với \code{Ridge(alpha)}. Nhận xét xu hướng.
+\end{baitap}
+
+% =====================================================================
+\newpage
+\section{Lời giải}
+
+\subsection*{Phần A}
+
+\begin{loigiai}[title={Lời giải A1}]
+(a) \textbf{Đúng.} Hình chiếu của $\bb$ lên $\Range(A)$ luôn tồn tại; $\hat\bx$ là bất kỳ $\bx$ nào có $A\bx$ bằng hình chiếu đó (duy nhất nếu cột độc lập, vô số nếu không).
+
+(b) \textbf{Sai.} $QQ^\top$ là $m\times m$ có hạng $n<m$, không thể là $I_m$. Ví dụ $Q=\be_1\in\R^{2\times1}$: $QQ^\top=\begin{bmatrix}1&0\\0&0\end{bmatrix}$.
+
+(c) \textbf{Đúng.} $1=\det(Q^\top Q)=(\det Q)^2$.
+
+(d) \textbf{Đúng.} $(A\hat\bx)^\top\br=\hat\bx^\top(A^\top\br)=0$.
+
+(e) \textbf{Đúng.} Mô hình mới chứa mô hình cũ (đặt hệ số mới bằng 0), nên tổng bình phương phần dư tối ưu không tăng; mẫu số của $R^2$ không đổi. Đó là lý do không chọn mô hình bằng $R^2$ huấn luyện.
+
+(f) \textbf{Sai.} Toán học thì cùng nghiệm; trên máy phương trình chuẩn có sai số $\sim\kappa^2\varepsilon$, QR $\sim\kappa\varepsilon$ (lý thuyết mục 3: bậc 10 cho $3\cdot10^{-3}$ so với $6\cdot10^{-10}$).
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A2}]
+(a) $\ba^\top\ba=9$, $P=\tfrac19\begin{bmatrix}1&2&2\\2&4&4\\2&4&4\end{bmatrix}$, $P\bb=\tfrac19(3,6,6)=(\tfrac13,\tfrac23,\tfrac23)$. Phần dư $\bb-P\bb=(\tfrac83,-\tfrac23,-\tfrac23)$, và $\ba^\top(\bb-P\bb)=\tfrac83-\tfrac43-\tfrac43=0$ \checkmark. (Octave: \code{P*9} cho đúng ma trận số nguyên trên, \code{P*[3;0;0]} cho \code{0.3333 0.6667 0.6667}.)
+
+(b) $P^\top=(A^\top)^\top\big((A^\top A)^{-1}\big)^\top A^\top=A(A^\top A)^{-1}A^\top=P$ (vì $A^\top A$ đối xứng). $P^2=A(A^\top A)^{-1}(A^\top A)(A^\top A)^{-1}A^\top=P$. Với $A=QR$: $A^\top A=R^\top R$, $P=QR(R^\top R)^{-1}R^\top Q^\top=QRR^{-1}R^{-\top}R^\top Q^\top=QQ^\top$.
+$P^2=P$: chiếu một vector đã nằm trên mặt phẳng thì nó đứng yên --- chiếu hai lần như chiếu một lần.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A3}]
+Cột toàn số 1 là một cột của $A$, phần dư vuông góc với mọi cột nên $\mathbf1^\top\br=\sum r_i=0$. Chia cho $m$: $\bar y-\hat w_0-\bar\bx^\top\hat\bw=0$, tức $\bar y=\hat w_0+\bar\bx^\top\hat\bw$: mô hình đi qua điểm trung bình.
+
+Không có hệ số chặn: không có cột $\mathbf1$, tổng phần dư nói chung $\ne0$. Ví dụ: khớp $y\approx wt$ qua $(1,2),(2,2)$: $w=\tfrac{1\cdot2+2\cdot2}{1+4}=\tfrac65$, phần dư $(2-\tfrac65,\ 2-\tfrac{12}5)=(\tfrac45,-\tfrac25)$, tổng $\tfrac25\ne0$ (nhưng vẫn vuông góc với cột $t$: $\tfrac45-\tfrac45=0$).
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A4}]
+Quy tắc ``mất $\log_{10}\kappa$ chữ số'' (bài 03), với phương trình chuẩn dùng $\kappa^2$:
+
+\begin{center}
+\begin{tabular}{@{}ccc@{}}
+\toprule
+$\kappa(A)$ & Phương trình chuẩn & QR\\
+\midrule
+$10^2$ & $\approx12$ & $\approx14$\\
+$10^4$ & $\approx8$ & $\approx12$\\
+$10^6$ & $\approx4$ & $\approx10$\\
+$10^8$ & $\approx0$ (hoặc \code{chol} thất bại) & $\approx8$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Với $\kappa\approx2\cdot10^7$: phương trình chuẩn còn khoảng 2 chữ số, QR khoảng 9 --- khớp thí nghiệm bậc 10 trong lý thuyết ($3.0\cdot10^{-3}$ và $5.9\cdot10^{-10}$).
+\end{loigiai}
+
+\subsection*{Phần B}
+
+\begin{loigiai}[title={Lời giải B1}]
+(a) $A=\begin{bmatrix}1&0\\1&1\\1&2\\1&3\end{bmatrix}$, $\bb=(0,1,1,3)^\top$.
+$A^\top A=\begin{bmatrix}4&6\\6&14\end{bmatrix}$, $A^\top\bb=\begin{bmatrix}5\\0+1+2+9\end{bmatrix}=\begin{bmatrix}5\\12\end{bmatrix}$.
+Nhân phương trình đầu với $\tfrac32$: $6w_0+9w_1=7.5$; trừ khỏi phương trình hai: $5w_1=4.5\Rightarrow w_1=0.9$; $w_0=(5-5.4)/4=-0.1$.
+
+(b) $\bp=(-0.1,\,0.8,\,1.7,\,2.6)$, $\br=\bb-\bp=(0.1,\,0.2,\,-0.7,\,0.4)$. $\sum r_i=0$ \checkmark; $\sum t_ir_i=0+0.2-1.4+1.2=0$ \checkmark.
+
+(c) $\|\br\|^2=0.01+0.04+0.49+0.16=0.70$; $\bar b=1.25$, $\sum(b_i-\bar b)^2=1.5625+0.0625+0.0625+3.0625=4.75$; $R^2=1-0.70/4.75\approx0.8526$.
+
+Kiểm tra: \code{x = bptt\_qr(A, b)} cho $(-0.1,\ 0.9)$, phần dư $(0.1,0.2,-0.7,0.4)$, \code{R2 = 0.8526}.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B2}]
+$\ba_1=(1,1,1,1)$: $r_{11}=2$, $\bq_1=\tfrac12(1,1,1,1)$.
+
+$\ba_2=(1,3,1,3)$: $r_{12}=\bq_1^\top\ba_2=\tfrac{8}{2}=4$; $\bv_2=\ba_2-4\bq_1=(1,3,1,3)-(2,2,2,2)=(-1,1,-1,1)$; $r_{22}=2$; $\bq_2=\tfrac12(-1,1,-1,1)$.
+
+$\ba_3=(3,1,1,3)$: $r_{13}=\tfrac82=4$; $r_{23}=\bq_2^\top\ba_3=\tfrac{-3+1-1+3}{2}=0$; $\bv_3=(3,1,1,3)-(2,2,2,2)-0=(1,-1,-1,1)$; $r_{33}=2$; $\bq_3=\tfrac12(1,-1,-1,1)$.
+\[
+Q=\frac12\begin{bmatrix}1&-1&1\\1&1&-1\\1&-1&-1\\1&1&1\end{bmatrix},\qquad R=\begin{bmatrix}2&4&4\\0&2&0\\0&0&2\end{bmatrix}.
+\]
+\code{gram\_schmidt\_cb(A)} cho đúng $Q$ (các phần tử $\pm0.5$) và $R$ này. $r_{23}=0$: cột 3 không có thành phần theo $\bq_2$.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B3}]
+(a) $\|\bx\|=3$, $x_1>0$: $\bv=\bx+3\be_1=(5,1,2)$, $\bv^\top\bv=30$.
+
+(b) $H=I-\tfrac{2}{30}\bv\bv^\top=I-\tfrac1{15}\begin{bmatrix}25&5&10\\5&1&2\\10&2&4\end{bmatrix}$, nên
+\[
+15H=\begin{bmatrix}-10&-5&-10\\-5&14&-2\\-10&-2&11\end{bmatrix}.
+\]
+Đối xứng \checkmark. Phần tử $(1,1)$ của $H^2$: $\tfrac{1}{225}(100+25+100)=1$ \checkmark. $H\bx$: hàng 1 là $\tfrac1{15}(-20-5-20)=-3$, hàng 2: $\tfrac1{15}(-10+14-4)=0$, hàng 3: $\tfrac1{15}(-20-2+22)=0$ \checkmark.
+
+(c) $\bv^\top\by=8$, $H\by=\by-\tfrac{16}{30}\bv=(1,1,1)-\tfrac8{15}(5,1,2)=\big(1-\tfrac83,\ 1-\tfrac8{15},\ 1-\tfrac{16}{15}\big)=\big(-\tfrac53,\ \tfrac7{15},\ -\tfrac1{15}\big)$.
+Máy: \code{H*[1;1;1]} cho \code{-1.666667, 0.466667, -0.066667}.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B4}]
+$c=\tfrac35$, $s=\tfrac45$: $G\begin{bmatrix}3\\4\end{bmatrix}=\begin{bmatrix}\tfrac{9+16}5\\\tfrac{-12+12}5\end{bmatrix}=\begin{bmatrix}5\\0\end{bmatrix}$.
+Cột 2: $G\begin{bmatrix}1\\2\end{bmatrix}=\begin{bmatrix}\tfrac{3+8}5\\\tfrac{-4+6}5\end{bmatrix}=\begin{bmatrix}2.2\\0.4\end{bmatrix}$. Vậy $GA=R=\begin{bmatrix}5&2.2\\0&0.4\end{bmatrix}$ và $A=G^\top R$, tức $Q=G^\top=\begin{bmatrix}0.6&-0.8\\0.8&0.6\end{bmatrix}$. (Máy in phần tử $(2,1)$ là $-4.4\cdot10^{-16}$: số 0 của máy.)
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B5}]
+(a) Bình phương chuẩn của vector ghép = tổng bình phương chuẩn hai khối: $\|A\bx-\bb\|^2+\|\sqrt\alpha\bx-\bzero\|^2=\|A\bx-\bb\|^2+\alpha\|\bx\|^2$. Phương trình chuẩn: $\tilde A^\top\tilde A=A^\top A+\sqrt\alpha I\cdot\sqrt\alpha I=A^\top A+\alpha I$; $\tilde A^\top\tilde\bb=A^\top\bb+\sqrt\alpha I\cdot\bzero=A^\top\bb$.
+
+(b) $A^\top A=2$, $A^\top\bb=4$. BPTT thường: $x=2$ (trung bình của 1 và 3). Ridge: $(2+2)x=4\Rightarrow x=1$. Ridge co nghiệm \textbf{về 0} (một nửa ở đây): đánh đổi một chút độ khớp lấy hệ số nhỏ hơn.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B6}]
+(a) $mn^2+\tfrac13n^3=10^6\cdot10^4+\tfrac13\cdot10^6\approx1.0\cdot10^{10}$ flop (tạo $A^\top A$ là chính; Cholesky $100\times100$ không đáng kể).
+(b) $2mn^2-\tfrac23n^3\approx2\cdot10^{10}$ flop --- gấp đôi (a), cùng bậc.
+(c) $Q$ đầy đủ $10^6\times10^6$: $8\cdot10^{12}$ byte $=8000$ GB. Các $\bv_k$ chỉ cần $mn$ số ($\approx800$ MB, và có thể đè lên chỗ của $A$); áp $Q^\top$ lên $\bb$ qua các $\bv_k$ tốn $\approx4mn$ flop. Ngay cả $Q$ rút gọn ($m\times n$) cũng không cần tạo.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B7}]
+$\bq_1^\top\bb=\tfrac{5}{\sqrt3}$, $\bq_2^\top\bb=\tfrac{1}{\sqrt2}$.
+$\bp=\tfrac5{\sqrt3}\cdot\tfrac1{\sqrt3}(1,1,1)+\tfrac1{\sqrt2}\cdot\tfrac1{\sqrt2}(-1,0,1)=\tfrac53(1,1,1)+\tfrac12(-1,0,1)=\big(\tfrac76,\tfrac{10}6,\tfrac{13}6\big)$, $\bb-\bp=\big(-\tfrac16,\tfrac26,-\tfrac16\big)$ --- đúng như lý thuyết mục 2.3, chỉ bằng hai tích vô hướng.
+\end{loigiai}
+
+\subsection*{Phần C}
+
+\begin{loigiai}[title={Lời giải C1}]
+\begin{lstlisting}
+addpath('code');
+for ep = [1e-3 1e-5 1e-7 1e-8 1e-9]
+  A = [1 1; ep 0; 0 ep];  b = [2; ep; ep];
+  try
+    s1 = sprintf("%.1e", norm(bptt_pt_chuan(A, b) - [1;1]));
+  catch
+    s1 = "LOI chol";
+  end
+  printf("eps = %.0e: pt chuan %s   QR %.1e\n", ep, s1, norm(bptt_qr(A,b) - [1;1]));
+end
+\end{lstlisting}
+\begin{ketqua}
+eps = 1e-03: pt chuan 1.6e-10   QR 5.0e-16
+eps = 1e-05: pt chuan 0.0e+00   QR 0.0e+00
+eps = 1e-07: pt chuan 1.6e-02   QR 7.0e-16
+eps = 1e-08: pt chuan LOI chol   QR 0.0e+00
+eps = 1e-09: pt chuan LOI chol   QR 0.0e+00
+\end{ketqua}
+$\kappa(A)\approx\sqrt2/\varepsilon$ nên $\kappa(A^\top A)\approx2/\varepsilon^2$: $\varepsilon=10^{-3}$ cho $\kappa^2\varepsilon_{\mathrm{mach}}\approx10^{-10}$ (khớp $1.6\cdot10^{-10}$); $\varepsilon=10^{-7}$ cho $\approx10^{-2}$ (khớp); từ $\varepsilon=10^{-8}$, $1+\varepsilon^2$ làm tròn thành 1 và \code{chol} thất bại. Dòng $\varepsilon=10^{-5}$ cho sai số 0 là \emph{may mắn} (các phép làm tròn tình cờ triệt tiêu nhau) --- đừng rút kết luận từ một lần chạy. QR luôn ở mức sai số máy.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C2}]
+\begin{lstlisting}
+t = linspace(0, 1, 50)';  A = t .^ (0:9);
+printf("cond(A) = %.1e\n", cond(A));
+[Q1, R1] = gram_schmidt_cd(A);
+[Q2, R2] = gram_schmidt_cd(Q1);         % trực giao hoá lần 2
+[Q3, R3] = gram_schmidt_cb(A);
+[Q4, R4] = householder_qr(A);
+d = @(Q) norm(Q'*Q - eye(10));
+printf("CGS: %.1e   CGS2: %.1e   MGS: %.1e   Householder: %.1e\n", d(Q1), d(Q2), d(Q3), d(Q4));
+printf("|| A - Q2*(R2*R1) || / ||A|| = %.1e\n", norm(A - Q2*(R2*R1))/norm(A));
+\end{lstlisting}
+\begin{ketqua}
+cond(A) = 3.6e+06
+CGS: 2.5e-02   CGS2: 5.6e-16   MGS: 1.4e-10   Householder: 1.5e-15
+|| A - Q2*(R2*R1) || / ||A|| = 6.9e-17
+\end{ketqua}
+CGS mất trực giao $2.5\%$ (ước lượng thô $\kappa^2\varepsilon_{\mathrm{mach}}\approx3\cdot10^{-3}$; lệch một bậc vì đó chỉ là quy luật tăng, không phải công thức chính xác), MGS $1.4\cdot10^{-10}$, cỡ $\kappa\varepsilon_{\mathrm{mach}}\approx8\cdot10^{-10}$. Chạy CGS lần hai trên $Q_1$ (đã ``gần trực giao'', nên $\kappa(Q_1)\approx1$) cho $Q_2$ trực giao tới sai số máy, và $A=Q_2(R_2R_1)$ vẫn đúng. Quy tắc dân gian: ``twice is enough''. CGS2 tốn gấp đôi nhưng dễ song song hoá hơn MGS.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C3}]
+\begin{lstlisting}
+randn("seed", 4);
+t = linspace(-1, 1, 30)';
+y = 1 - 2*t + 3*t.^3 + 0.2*randn(30,1);
+A = t .^ (0:3);
+[x, rn] = bptt_qr(A, y)
+p = polyfit(t, y, 3)
+e = y - A*x;
+printf("A' * e = %s,  ||e|| = %.4f\n", mat2str((A'*e)', 2), norm(e));
+\end{lstlisting}
+\begin{ketqua}
+x =
+   0.9438
+  -2.1352
+   0.2148
+   3.2989
+rn = 1.1918
+p =
+   3.2989   0.2148  -2.1352   0.9438
+A' * e = [1.7e-14 6.6e-15 5.8e-15 4.9e-15],  ||e|| = 1.1918
+\end{ketqua}
+\code{polyfit} cho cùng hệ số, chỉ khác thứ tự (bậc cao trước). Hệ số tìm được gần $(1,-2,0,3)$; hệ số $t^2$ là $0.21$ thay vì 0 do nhiễu. $A^\top\be\approx\bzero$ và $\|\be\|$ trùng với \code{rn} $=\|\bc_2\|$ của QR.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C4}]
+\begin{pycode}
+import numpy as np
+import scipy.linalg as sl
+from sklearn.datasets import load_diabetes
+from sklearn.linear_model import LinearRegression, Ridge
+
+X, y = load_diabetes(return_X_y=True)
+lr = LinearRegression().fit(X, y)
+# Cách 1: thêm cột 1 rồi QR
+A = np.column_stack([np.ones(len(y)), X])
+Q, R = np.linalg.qr(A)
+w1 = sl.solve_triangular(R, Q.T @ y)
+# Cách 2: trung tâm hoá rồi QR (giống sklearn)
+Xc, yc = X - X.mean(axis=0), y - y.mean()
+Q, R = np.linalg.qr(Xc)
+coef = sl.solve_triangular(R, Q.T @ yc)
+b0 = y.mean() - X.mean(axis=0) @ coef
+print(f"cách 1 vs sklearn: {np.abs(w1 - np.r_[lr.intercept_, lr.coef_]).max():.1e}")
+print(f"cách 2 vs sklearn: {np.abs(np.r_[b0, coef] - np.r_[lr.intercept_, lr.coef_]).max():.1e}")
+e = y - lr.predict(X)
+print(f"R^2 = {1 - e@e / (yc@yc):.4f}  (score: {lr.score(X, y):.4f})")
+print(f"tổng phần dư = {e.sum():.1e},  max|X^T e| = {np.abs(X.T @ e).max():.1e}")
+print(f"cond(A) = {np.linalg.cond(A):.1f},  cond(Xc) = {np.linalg.cond(Xc):.1f}")
+\end{pycode}
+\begin{ketqua}
+cách 1 vs sklearn: 6.8e-13
+cách 2 vs sklearn: 7.4e-13
+R^2 = 0.5177  (score: 0.5177)
+tổng phần dư = -1.3e-12,  max|X^T e| = 1.1e-12
+cond(A) = 227.2,  cond(Xc) = 21.7
+\end{ketqua}
+Cả hai cách trùng scikit-learn. Trung tâm hoá còn làm số điều kiện giảm 10 lần ($227\to22$): cột hằng số và các cột có trung bình khác 0 ``nghiêng'' vào nhau; trừ trung bình làm chúng vuông góc với cột 1. Đây là một lý do nữa để \code{fit} trung tâm hoá. ($R^2=0.52$: tuyến tính chỉ giải thích được khoảng một nửa biến động của chỉ số bệnh.)
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C5}]
+(a)
+\begin{lstlisting}
+dt = [50; 70; 80; 100; 120];  gia = [2.0; 2.9; 3.1; 4.1; 4.8];
+X = [ones(5,1), dt, 10.764*dt];
+[Q, R] = qr(X, 0);
+diag(R)'
+\end{lstlisting}
+\begin{ketqua}
+ans =
+  -2.2361e+00   5.4037e+01  -2.8740e-13
+\end{ketqua}
+$r_{33}\approx3\cdot10^{-13}$ (cỡ sai số làm tròn so với $r_{22}\approx54$): cột 3 \emph{không có phần mới} sau khi trừ hình chiếu lên hai cột đầu --- ma trận thiếu hạng. Thế ngược $R\bx=Q^\top\bb$ sẽ chia cho số gần 0, cho hệ số vô nghĩa. QR thường cần \emph{chọn cột trụ} để phát hiện thiếu hạng; SVD làm việc này tự nhiên (bài 08).
+
+(b)
+\begin{pycode}
+dt = np.array([50, 70, 80, 100, 120.0])
+gia = np.array([2.0, 2.9, 3.1, 4.1, 4.8])
+F = np.column_stack([dt, 10.764 * dt])
+lr = LinearRegression().fit(F, gia)
+print("coef_ =", lr.coef_, " rank_ =", lr.rank_)
+print("dự đoán =", np.round(lr.predict(F), 4))
+lr1 = LinearRegression().fit(dt[:, None], gia)
+print("chỉ dùng m2: coef =", lr1.coef_, " -> chia ra:",
+      np.round(lr1.coef_[0] * np.array([1, 10.764]) / (1 + 10.764**2), 6))
+\end{pycode}
+\begin{ketqua}
+coef_ = [0.00034404 0.00370322]  rank_ = 1
+dự đoán = [2.013  2.8171 3.2192 4.0233 4.8274]
+chỉ dùng m2: coef = [0.04020548]  -> chia ra: [0.000344 0.003703]
+\end{ketqua}
+scikit-learn không báo lỗi: \code{rank\_ = 1} cho biết hai cột (sau trung tâm hoá) chỉ có một chiều thông tin. Dự đoán giống hệt mô hình chỉ dùng m$^2$ ($\beta=0.0402$ tỷ/m$^2$). Trong vô số cặp $(c_1,c_2)$ với $c_1+10.764c_2=\beta$, \code{lstsq} (SVD) chọn cặp có chuẩn nhỏ nhất: $(c_1,c_2)=\beta\,\dfrac{(1,\ 10.764)}{1+10.764^2}$ --- đúng như in ra. Chi tiết: nghiệm chuẩn nhỏ nhất và giả nghịch đảo, bài 08.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C6}]
+\begin{pycode}
+p = X.shape[1]
+for alpha in [0.01, 1.0, 100.0]:
+    A_mr = np.vstack([Xc, np.sqrt(alpha) * np.eye(p)])
+    b_mr = np.r_[yc, np.zeros(p)]
+    Q, R = np.linalg.qr(A_mr)
+    w = sl.solve_triangular(R, Q.T @ b_mr)
+    rg = Ridge(alpha=alpha).fit(X, y)
+    print(f"alpha = {alpha:6g}: ||w|| = {np.linalg.norm(w):8.2f}, "
+          f"R^2 = {rg.score(X, y):.4f}, chênh lệch sklearn = {np.abs(w - rg.coef_).max():.1e}")
+\end{pycode}
+\begin{ketqua}
+alpha =   0.01: ||w|| =   987.63, R^2 = 0.5166, chênh lệch sklearn = 8.1e-12
+alpha =      1: ||w|| =   511.60, R^2 = 0.4512, chênh lệch sklearn = 5.7e-13
+alpha =    100: ||w|| =    18.88, R^2 = 0.0277, chênh lệch sklearn = 1.8e-14
+\end{ketqua}
+(Dùng lại \code{X, y, Xc, yc} của bài C4.) $\alpha$ tăng: $\|\bw\|$ giảm mạnh (hệ số bị co về 0) và $R^2$ huấn luyện giảm --- đánh đổi độ khớp lấy độ ổn định. $\alpha$ tốt nhất phải chọn bằng kiểm định chéo (\code{RidgeCV}), không bằng $R^2$ huấn luyện. Với $\alpha=1$ hệ số trùng bài 05 (Cholesky) và lý thuyết mục 9.
+\end{loigiai}
+
+\end{document}

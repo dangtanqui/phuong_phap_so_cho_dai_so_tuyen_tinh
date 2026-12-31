@@ -1,0 +1,919 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- PHỤ LỤC: SLIDE BUỔI 1}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Phụ lục. Chép lại slide buổi 1 (lec1.pdf)}
+\def\coversubtitle{Bản bám sát slide của thầy, dùng để đối chiếu khi lên lớp. Học chính theo các bài 01--11.}
+\input{../_template/preamble.tex}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+\section*{Phụ lục này dùng để làm gì?}
+\addcontentsline{toc}{section}{Phụ lục này dùng để làm gì?}
+\begin{luuy}[title={Đây không phải bài học chính}]
+File này chép lại sát nội dung slide buổi 1 của thầy (\texttt{lec1.pdf}, từ 45 ảnh chụp), kèm ghi chú tay của thầy. Nó \emph{khô} vì đi theo đúng thứ tự slide. \textbf{Hãy học theo các bài 01--11}; chỉ mở phụ lục này khi cần đối chiếu với những gì thầy giảng trên lớp. Bảng dưới cho biết mỗi phần của slide được giải thích kỹ ở bài nào.
+\end{luuy}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}p{0.30\linewidth}p{0.14\linewidth}p{0.48\linewidth}@{}}
+\toprule
+\textbf{Phần slide} & \textbf{Trang lec1} & \textbf{Học kỹ ở} \\
+\midrule
+Nội suy, ma trận Vandermonde & 6--10 & Bài 03 (ví dụ số điều kiện); bài 06 (khớp đa thức bằng bình phương tối thiểu) \\
+Bài toán giá trị biên (truyền nhiệt) & 11--17 & Bài 05 (hệ ba đường chéo); bài 09 (lưới 2D, phương pháp lặp) \\
+Phương trình tích phân, Galerkin & 19--23 & \emph{Lược bỏ} (không dùng lại; chỉ có ở phụ lục này) \\
+Ký hiệu ma trận, vector, các lớp ma trận & 29--35 & Bài 01 (Octave), bài 02 \\
+Độ phức tạp, big-O, Lemma 1.3 & 37--38 & Bài 02 (chi phí tính toán) \\
+Chia để trị (Lemma 1.4), Strassen & 39 & Bài 02 (đọc thêm); chứng minh đầy đủ ở mục 5 phụ lục này \\
+Ảnh, hạch, hạng, công thức chiều & 43--44 & Bài 02 \\
+Đối xứng, trực giao, xác định dương & 45 & Bài 02, 05 (xác định dương), 06 (trực giao) \\
+Định lý phổ & 46 & Bài 07 \\
+Chuẩn & 48 & Bài 03 \\
+Trực giao, Gram--Schmidt & 51--52 & Bài 06 \\
+SVD, giả nghịch đảo & 54--56 & Bài 08 \\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+% =====================================================================
+\section*{Bản đồ chủ đề}
+\addcontentsline{toc}{section}{Bản đồ chủ đề}
+
+\begin{doichieu}[title={Đối chiếu: slide lec1.pdf, Wendland (WEN), Golub--Van Loan (GVL)}]
+Trang slide là số trang PDF của \texttt{lec1.pdf} (58 trang). Trang GVL là số trang PDF của file \texttt{golub-van-loan-matrix-computations-2012-edition-4th.pdf}. Sách Wendland chưa có file nên chỉ ghi mục.
+
+\medskip
+\begin{tabular}{@{}p{0.36\linewidth}p{0.17\linewidth}p{0.17\linewidth}p{0.22\linewidth}@{}}
+\toprule
+\textbf{Mục trong tài liệu} & \textbf{Slide lec1} & \textbf{WEN} & \textbf{GVL (tr.~PDF)} \\
+\midrule
+1. Nội suy & tr.~6--10 & ch.1, §1.1 & 4.6 Vandermonde, tr.~227 \\
+2. Bài toán giá trị biên & tr.~11--17 & ch.1, §1.1 & 4.3.6 tr.~204; 4.8 tr.~243 \\
+3. Phương trình tích phân & tr.~19--23 & ch.1, §1.1 & --- \\
+4. Ký hiệu chung, ma trận, vector & tr.~29--35 & ch.1, §1.2 & 1.1 tr.~26; 1.2 tr.~39--43 \\
+5. Độ phức tạp tính toán & tr.~37--39 & ch.1, Lemma 1.3, 1.4 & 1.1.15--16 tr.~36; 1.3.11 tr.~54 \\
+6. Ảnh, hạch, hạng; các lớp ma trận & tr.~43--45 & ch.1, §1.4 & 2.1 tr.~88--90 \\
+7. Giá trị riêng, định lý phổ & tr.~46 & ch.1, §1.4 & 2.1.7 tr.~90; 8.1 tr.~464 \\
+8. Chuẩn, tích vô hướng, Gram--Schmidt & tr.~48--52 & ch.1, §1.4 & 2.2 tr.~92; 5.2.7--8 tr.~278 \\
+9. SVD và giả nghịch đảo & tr.~54--56 & ch.1, §1.4 & 2.4 tr.~100; 5.5 tr.~314 \\
+\bottomrule
+\end{tabular}
+\end{doichieu}
+
+\begin{doichieu}[title={Đối chiếu thêm: Horn--Johnson, Matrix Analysis 2nd ed. (HJ) --- có lẽ là tài liệu [1]--[3] trên slide}]
+Trang là số trang PDF của file \texttt{Matrix Analysis (2nd Edition) - Roger A. Horn, Charles R. Johnson.pdf}.
+
+\medskip
+\begin{tabular}{@{}p{0.45\linewidth}p{0.47\linewidth}@{}}
+\toprule
+\textbf{Mục} & \textbf{HJ} \\
+\midrule
+Ảnh, hạch, hạng, công thức chiều & 0.2.3 tr.~25; 0.4 tr.~31--32 \\
+Tích vô hướng, chuẩn Euclid, Gram--Schmidt & 0.6 tr.~34--35 (0.6.4) \\
+Các lớp ma trận đặc biệt & 0.9 tr.~49 \\
+Giá trị riêng & 1.1 tr.~63 \\
+Định lý phổ (Hermitian/đối xứng) & Thm 2.5.6 tr.~154; Thm 4.1.5 tr.~248 \\
+SVD & Thm 2.6.3 tr.~169; 7.3 tr.~467 \\
+Giả nghịch đảo Moore--Penrose & 7.3 (bài tập) tr.~472 \\
+Chuẩn vector & 5.1--5.2 tr.~333--339 \\
+Xác định dương & 7.1 tr.~448 \\
+\bottomrule
+\end{tabular}
+\end{doichieu}
+
+\begin{doichieu}[title={Dàn bài của thầy (slide tr.~41, ``Outline'')}]
+\textbf{1.1 Bài toán dẫn đến hệ tuyến tính}: nội suy; bài toán giá trị biên; phương trình tích phân.\\
+\textbf{1.2 Một số khái niệm và ký hiệu cơ bản}: ký hiệu chung; ma trận, vector; ký hiệu độ phức tạp tính toán.\\
+\textbf{1.3 Cơ sở đại số tuyến tính}: giải tích ma trận; chuẩn và tích vô hướng; phân rã SVD.
+\end{doichieu}
+
+\noindent\textbf{Ý tưởng xuyên suốt cả môn.} Rất nhiều bài toán ``thật'' (khớp dữ liệu, mô phỏng truyền nhiệt, bài toán tích phân, học máy) sau khi rời rạc hoá đều quy về \emph{một hệ phương trình tuyến tính} $A\bx=\bb$ hoặc \emph{một bài toán giá trị riêng} $A\bx=\lambda\bx$ --- thường với $n$ rất lớn (hàng nghìn tới hàng triệu ẩn). Môn \emph{Phương pháp số cho ĐSTT} trả lời: giải các bài toán đó \textbf{nhanh} (độ phức tạp), \textbf{chính xác} (sai số, ổn định) và \textbf{tận dụng cấu trúc} (ma trận thưa, ba đường chéo, đối xứng\dots) như thế nào. Bài 1 dựng nền: ba ví dụ dẫn tới hệ tuyến tính, ngôn ngữ ký hiệu, cách đo chi phí, và các công cụ ĐSTT sẽ dùng suốt môn.
+
+\begin{thuchanh}[title={Chuẩn bị Octave}]
+Cài GNU Octave (\url{https://octave.org/download}). Mở Octave, gõ thử (đây chính là ví dụ đầu tiên thầy gõ trên lớp, ảnh 02):
+\begin{lstlisting}
+A = [1,2,3; 0,1,0; 0,0,0]   % dấu ; ngăn cách hàng, dấu , ngăn cách cột
+size(A)                     % cỡ ma trận: [số hàng, số cột]
+size(A,1)                   % số hàng
+size(A,2)                   % số cột
+\end{lstlisting}
+\begin{ketqua}
+A =
+   1   2   3
+   0   1   0
+   0   0   0
+ans =
+   3   3
+ans = 3
+ans = 3
+\end{ketqua}
+Trên lớp thầy gõ nhầm một ký tự lạ trước dấu \texttt{[} nên Octave báo \texttt{error: syntax error} --- nếu gặp lỗi đó, kiểm tra bộ gõ tiếng Việt (Unikey) đã tắt chưa.
+\end{thuchanh}
+
+% =====================================================================
+\section{Bài toán dẫn đến hệ tuyến tính (1): Nội suy}
+\slide{lec1}{6--10} \sachmuc{Wendland ch.1, §1.1} \sach{GVL 4.6}{227}
+
+\begin{dongco}
+Bạn đo được nhiệt độ tại vài thời điểm, hoặc giá cổ phiếu tại vài ngày, và muốn một \emph{hàm} đi qua đúng các điểm đo để dự báo giá trị ở giữa. Đó là nội suy. Điều bất ngờ: dù hàm cần tìm có thể ``cong'' tuỳ ý, việc tìm nó lại quy về giải \textbf{một hệ phương trình tuyến tính}.
+\end{dongco}
+
+\begin{dinhnghia}[title={Bài toán nội suy \slide{lec1}{6}}]
+Cho trước họ dữ kiện đầu vào $X=\{\bx^{(1)},\dots,\bx^{(n)}\}\subset\R^d$ (các điểm đo, đôi một phân biệt) và các quan sát $f_1,\dots,f_n\in\R$. Tìm một hàm $f:\R^d\to\R$ sao cho
+\begin{equation}
+f\big(\bx^{(j)}\big)=f_j,\qquad j=1,\dots,n. \tag{1}
+\end{equation}
+\end{dinhnghia}
+
+\begin{luuy}
+Bài toán (1) có \emph{vô số} lời giải (có vô số hàm đi qua $n$ điểm). Để có \emph{một} lời giải xác định, ta phải giới hạn hàm tìm kiếm vào một không gian hữu hạn chiều --- đó là bước ``chọn cơ sở'' dưới đây.
+\end{luuy}
+
+\subsection{Lời giải: chọn cơ sở, khớp giá trị}
+\begin{phuongphap}[title={Lời giải bài toán nội suy \slide{lec1}{7--8}}]
+Chọn $n$ hàm cơ sở $\phi_1,\dots,\phi_n$ (``các thành phần dự báo cơ sở'') và tìm lời giải dạng
+\[
+s(\bx)=\sum_{j=1}^n \alpha_j\phi_j(\bx),
+\]
+trong đó $\alpha_j$ là ``trọng số đóng góp của $\phi_j$''. Điều kiện khớp giá trị $s(\bx^{(i)})=f_i$ cho $n$ phương trình:
+\[
+\begin{aligned}
+\alpha_1\phi_1(\bx^{(1)})+\alpha_2\phi_2(\bx^{(1)})+\dots+\alpha_n\phi_n(\bx^{(1)})&=f_1\\
+&\ \,\vdots\\
+\alpha_1\phi_1(\bx^{(n)})+\alpha_2\phi_2(\bx^{(n)})+\dots+\alpha_n\phi_n(\bx^{(n)})&=f_n
+\end{aligned}
+\]
+tức là hệ tuyến tính
+\begin{equation}
+\underbrace{\begin{bmatrix}
+\phi_1(\bx^{(1)}) & \phi_2(\bx^{(1)}) & \cdots & \phi_n(\bx^{(1)})\\
+\vdots & \vdots & \ddots & \vdots\\
+\phi_1(\bx^{(n)}) & \phi_2(\bx^{(n)}) & \cdots & \phi_n(\bx^{(n)})
+\end{bmatrix}}_{A}
+\underbrace{\begin{bmatrix}\alpha_1\\ \vdots\\ \alpha_n\end{bmatrix}}_{\bx}
+=\underbrace{\begin{bmatrix}f_1\\ \vdots\\ f_n\end{bmatrix}}_{\bb}. \tag{2}
+\end{equation}
+Phần tử $(i,j)$ của $A$ là $a_{ij}=\phi_j(\bx^{(i)})$: \textbf{hàng} ứng với điểm đo, \textbf{cột} ứng với hàm cơ sở.
+\end{phuongphap}
+
+\begin{ynghia}
+Ẩn của hệ \emph{không phải} giá trị hàm mà là các \emph{hệ số} $\alpha_j$. Hàm $s$ phi tuyến theo $\bx$ (có thể cong tuỳ ý) nhưng \textbf{tuyến tính theo các hệ số} $\alpha_j$ --- đó là lý do bài toán quy về hệ tuyến tính. Trên bảng thầy viết gọn thành $A\,\bx=\bb$ (ảnh 40).
+\end{ynghia}
+
+\subsection{Trường hợp riêng: nội suy đa thức một chiều}
+\begin{vidu}[title={Ma trận Vandermonde \slide{lec1}{9--10}}]
+Với $d=1$ và hàm cơ sở $\phi_j(x)=x^{j-1}$ (tức $1,x,x^2,\dots,x^{n-1}$), $s$ là đa thức bậc $\le n-1$ và hệ (2) trở thành
+\begin{equation}
+\begin{bmatrix}
+1 & x_1 & \cdots & x_1^{n-1}\\
+1 & x_2 & \cdots & x_2^{n-1}\\
+\vdots & \vdots & \ddots & \vdots\\
+1 & x_n & \cdots & x_n^{n-1}
+\end{bmatrix}
+\begin{bmatrix}\alpha_1\\ \vdots\\ \alpha_n\end{bmatrix}
+=\begin{bmatrix}f_1\\ \vdots\\ f_n\end{bmatrix}. \tag{3}
+\end{equation}
+Ma trận này gọi là \textbf{ma trận Vandermonde} $V$.
+\end{vidu}
+
+\begin{dinhly}[title={Tồn tại duy nhất (ghi chú tay của thầy, slide tr.~10)}]
+Nếu $x_1,\dots,x_n$ \textbf{đôi một phân biệt} thì hệ (3) có nghiệm duy nhất $\alpha_1,\dots,\alpha_n$: tồn tại duy nhất đa thức bậc $\le n-1$ nội suy $n$ điểm.
+\end{dinhly}
+\begin{proof}[Chứng minh ngắn]
+Ta chỉ cần chứng minh $V\boldsymbol\alpha=\bzero$ kéo theo $\boldsymbol\alpha=\bzero$. Nếu $V\boldsymbol\alpha=\bzero$ thì đa thức $p(x)=\sum\alpha_jx^{j-1}$ (bậc $\le n-1$) có $n$ nghiệm phân biệt $x_1,\dots,x_n$. Một đa thức khác 0 bậc $\le n-1$ có tối đa $n-1$ nghiệm, nên $p\equiv0$, tức $\boldsymbol\alpha=\bzero$. Vậy $\ker V=\{\bzero\}$, $V$ khả nghịch. (Cách khác: $\det V=\prod_{i<j}(x_j-x_i)\ne0$.)
+\end{proof}
+
+\begin{thuchanh}[title={Nội suy 4 điểm bằng Octave}]
+Tìm đa thức bậc $\le3$ đi qua $(0,1),(1,2),(2,0),(3,5)$.
+\begin{lstlisting}
+x = [0;1;2;3];  f = [1;2;0;5];
+V = fliplr(vander(x))   % vander() của Octave xếp lũy thừa GIẢM dần -> lật lại
+alpha = V \ f           % giải hệ V*alpha = f (dấu \ = "chia trái")
+V*alpha                 % kiểm tra: phải ra lại f
+\end{lstlisting}
+\begin{ketqua}
+V =
+    1    0    0    0
+    1    1    1    1
+    1    2    4    8
+    1    3    9   27
+alpha =
+   1.0000
+   5.8333
+  -6.5000
+   1.6667
+ans =
+   1
+   2
+   0
+   5
+\end{ketqua}
+Vậy $s(x)=1+\tfrac{35}{6}x-\tfrac{13}{2}x^2+\tfrac53x^3$.
+\end{thuchanh}
+
+\begin{luuy}[title={Lý thuyết ``có nghiệm duy nhất'' $\neq$ tính toán ``dễ''}]
+Vandermonde khả nghịch, nhưng rất \textbf{xấu về số} khi $n$ lớn. Với $n$ điểm cách đều trên $[0,1]$, số điều kiện (sẽ học ở bài 2 --- đo độ khuếch đại sai số) tăng vọt:
+\begin{lstlisting}
+for n = [5 10 15 20]
+  x = linspace(0,1,n)';
+  printf("n = %2d   cond(V) = %.3e\n", n, cond(fliplr(vander(x))));
+end
+\end{lstlisting}
+\begin{ketqua}
+n =  5   cond(V) = 6.864e+02
+n = 10   cond(V) = 1.519e+07
+n = 15   cond(V) = 4.032e+11
+n = 20   cond(V) = 1.143e+16
+\end{ketqua}
+Với $n=20$, cond $\approx 10^{16}$ --- bằng nghịch đảo độ chính xác máy, nghĩa là nghiệm tính ra có thể \emph{không còn chữ số đúng nào}. Đây là lý do môn học quan tâm tới thuật toán và cấu trúc, không chỉ ``có nghiệm hay không''. GVL 4.6 \sach{GVL 4.6}{227} trình bày thuật toán $O(n^2)$ riêng cho hệ Vandermonde.
+\end{luuy}
+
+\begin{ungdung}
+Nội suy đa thức/hàm cơ sở bán kính (RBF) dùng trong đồ hoạ, dựng bề mặt địa hình từ điểm đo, xấp xỉ hàm tốn kém (surrogate model) trong tối ưu. Khi số điểm lớn hơn số hàm cơ sở, ta không khớp đúng được nữa mà \emph{khớp gần đúng} --- đó là bài toán \textbf{bình phương tối thiểu}, sẽ gặp lại với SVD (mục~\ref{sec:svd}).
+\end{ungdung}
+
+% =====================================================================
+\section{Bài toán dẫn đến hệ tuyến tính (2): Bài toán giá trị biên}
+\slide{lec1}{11--17} \sachmuc{Wendland ch.1, §1.1} \sach{GVL 4.3.6}{204}
+
+\begin{dongco}
+Mô phỏng truyền nhiệt, dao động dây, dòng chảy\dots{} đều mô tả bởi \emph{phương trình vi phân}. Máy tính không làm việc với hàm liên tục, nên ta thay hàm bằng giá trị tại các nút lưới. Kết quả: một hệ tuyến tính \emph{rất lớn nhưng rất thưa} --- loại hệ quan trọng nhất của môn học (thầy ghi trên slide: ``boundary-value problem'', ``banded matrix'').
+\end{dongco}
+
+\begin{dinhnghia}[title={Phương trình truyền nhiệt dừng, $d=1$ chiều \slide{lec1}{12}}]
+Tìm hàm $u:[0;1]\to\R$ thoả mãn
+\begin{equation}
+\begin{cases}
+-u''(x)=f(x), & 0<x<1,\\
+u(0)=u(1)=0.
+\end{cases}\tag{4}
+\end{equation}
+$u(x)$ là nhiệt độ (``trạng thái'') của thanh kim loại, $f$ là nguồn nhiệt, hai đầu thanh giữ ở nhiệt độ 0.
+\end{dinhnghia}
+
+\begin{ynghia}
+Ghi chú của thầy: bài toán thật là \emph{chuyển động nhiệt 3 chiều} với \emph{biến trạng thái biến thiên theo thời gian}; (4) là trường hợp đơn giản nhất (1 chiều, đã cân bằng --- không đổi theo thời gian). ``Giải số'' nghĩa là \textbf{xấp xỉ $u$}, không tìm công thức chính xác.
+\end{ynghia}
+
+\subsection{Xấp xỉ sai phân và nghiệm tuyến tính từng khúc}
+\begin{congthuc}[title={Xấp xỉ sai phân \slide{lec1}{14}}]
+\[
+u'(x)\approx\frac{u(x+h)-u(x)}{h},\qquad
+u''(x)\approx\frac{u(x+h)-2u(x)+u(x-h)}{h^2}.
+\]
+Khai triển Taylor cho thấy sai số của công thức thứ hai là $\frac{h^2}{12}u^{(4)}(\xi)=O(h^2)$.
+\end{congthuc}
+
+\begin{phuongphap}[title={Nghiệm tuyến tính từng khúc \slide{lec1}{14--16}}]
+Dựng \textbf{lưới đều} $x_i=ih$, $h=\frac{1}{n+1}$, $i=0,1,\dots,n+1$. Tìm nghiệm gần đúng dạng đường gấp khúc nối các giá trị nút $u_i$:
+\begin{equation}
+u_h(x)=u_i+\frac{u_{i+1}-u_i}{h}(x-x_i),\qquad x_i<x<x_{i+1}. \tag{5--6}
+\end{equation}
+($u_i$ = ``giá trị dự báo tại nút thứ $i$''; ở đầu khúc $u_h=u_i$, ở cuối khúc $u_h=u_{i+1}$.) Các giá trị $u_i=u_h(x_i)$ được xác định bởi điều kiện biên và phương trình sai phân tại mỗi nút trong:
+\begin{equation}
+u_0=u_{n+1}=0;\qquad -\frac{u_{i+1}-2u_i+u_{i-1}}{h^2}=f(x_i),\quad i=1,\dots,n. \tag{7}
+\end{equation}
+\end{phuongphap}
+
+\begin{center}
+\begin{tikzpicture}[scale=1.1]
+  \draw[->] (-0.2,0) -- (7.4,0) node[right] {$x$};
+  \draw[->] (0,-0.2) -- (0,2.4) node[above] {$u$};
+  \draw[thick, blue!60!black, domain=0:7, samples=80] plot (\x, {2*sin(180*\x/7)});
+  \foreach \i/\y in {0/0, 1/0.8678, 2/1.5637, 3/1.9499, 4/1.9499, 5/1.5637, 6/0.8678, 7/0}{
+    \fill[red!70!black] (\i,\y) circle (1.6pt);
+    \draw[gray] (\i,0.05) -- (\i,-0.05) node[below, black] {\scriptsize $x_{\i}$};
+  }
+  \draw[red!70!black, thick] (0,0) -- (1,0.8678) -- (2,1.5637) -- (3,1.9499) -- (4,1.9499) -- (5,1.5637) -- (6,0.8678) -- (7,0);
+  \node[blue!60!black] at (5.6,2.2) {\small nghiệm đúng $u$};
+  \node[red!70!black] at (1.6,0.5) {\small $u_h$};
+  \draw[<->] (1,-0.55) -- (2,-0.55) node[midway, below] {\scriptsize $h$};
+\end{tikzpicture}
+\end{center}
+
+\subsection{Hệ ba đường chéo}
+Viết (7) cho $i=1,\dots,n$ và dùng $u_0=u_{n+1}=0$:
+\begin{equation}
+\frac{1}{h^2}
+\begin{bmatrix}
+2 & -1 & 0 & \cdots & 0\\
+-1 & 2 & -1 & \ddots & \vdots\\
+0 & -1 & 2 & \ddots & 0\\
+\vdots & \ddots & \ddots & \ddots & -1\\
+0 & \cdots & 0 & -1 & 2
+\end{bmatrix}
+\begin{bmatrix}u_1\\ u_2\\ \vdots\\ u_n\end{bmatrix}
+=\begin{bmatrix}f_1\\ f_2\\ \vdots\\ f_n\end{bmatrix},\quad f_i=f(x_i). \tag{8}
+\end{equation}
+
+\begin{tinhchat}[title={Cấu trúc của ma trận (8) --- ghi chú của thầy, slide tr.~17}]
+\begin{itemize}
+  \item \textbf{Ba đường chéo} (tridiagonal) --- trường hợp riêng của \textbf{ma trận băng} (banded matrix): chỉ có $3n-2$ phần tử khác 0 trong $n^2$ phần tử $\Rightarrow$ \textbf{thưa}.
+  \item \textbf{Đối xứng} và (ta sẽ chứng minh ở bài tập) \textbf{xác định dương}.
+  \item Hệ số $\frac{1}{h^2}$ là ``tham số mô hình'' (do lưới quyết định), vế phải $f_i$ là ``dữ liệu đo'', $u_i$ là ``ẩn phải tìm''.
+\end{itemize}
+Vì thế hệ này giải được trong $O(n)$ phép tính (thuật toán Thomas / LDL$^\top$ ba đường chéo, \sach{GVL Alg.~4.3.6}{205}: $8n$ flop), thay vì $O(n^3)$ của khử Gauss tổng quát.
+\end{tinhchat}
+
+\begin{thuchanh}[title={Giải (8) và kiểm tra sai số $O(h^2)$}]
+Chọn $f(x)=\pi^2\sin(\pi x)$; khi đó nghiệm đúng là $u(x)=\sin(\pi x)$.
+\begin{lstlisting}
+f = @(x) pi^2*sin(pi*x);
+for n = [9 19 39 79]
+  h = 1/(n+1);  x = h*(1:n)';
+  e = ones(n,1);
+  T = spdiags([-e 2*e -e], -1:1, n, n) / h^2;   % ma trận thưa 3 đường chéo
+  u = T \ f(x);                                  % Octave tự nhận ra cấu trúc băng
+  printf("n=%2d  h=%.4e  sai so max = %.4e\n", n, h, max(abs(u - sin(pi*x))));
+end
+\end{lstlisting}
+\begin{ketqua}
+n= 9  h=1.0000e-01  sai so max = 8.2654e-03
+n=19  h=5.0000e-02  sai so max = 2.0587e-03
+n=39  h=2.5000e-02  sai so max = 5.1420e-04
+n=79  h=1.2500e-02  sai so max = 1.2852e-04
+\end{ketqua}
+Mỗi lần chia đôi $h$, sai số giảm $\approx4$ lần $=2^2$: đúng bậc $O(h^2)$. Muốn chính xác hơn phải tăng $n$ --- và hệ càng lớn, càng cần thuật toán khai thác tính thưa.
+\end{thuchanh}
+
+\begin{ungdung}
+Trong 2 hoặc 3 chiều, cùng ý tưởng cho ma trận \emph{khối ba đường chéo} (bài toán Poisson rời rạc, \sach{GVL 4.8}{243}) với $n$ có thể tới hàng triệu: không thể lưu ma trận đầy, càng không thể dùng khử Gauss thông thường. Đây là động lực của các phương pháp lặp (Jacobi, Gauss--Seidel, CG) ở cuối môn.
+\end{ungdung}
+
+% =====================================================================
+\section{Bài toán dẫn đến hệ tuyến tính (3): Phương trình tích phân}
+\slide{lec1}{19--23} \sachmuc{Wendland ch.1, §1.1}
+
+\begin{dongco}
+Ví dụ thứ ba cho thấy điều ngược lại với ví dụ 2: có những bài toán dẫn tới hệ \textbf{dày đặc} (gần như mọi phần tử khác 0). Biết loại ma trận nào sinh ra từ bài toán nào giúp chọn thuật toán phù hợp.
+\end{dongco}
+
+\begin{dinhnghia}[title={Phương trình tích phân 1 chiều \slide{lec1}{19}}]
+Tìm hàm $u:[0;1]\to\R$ thoả mãn
+\begin{equation}
+\int_0^1 \log(|x-y|)\,u(y)\,dy = f(x),\qquad x\in[0;1]. \tag{9}
+\end{equation}
+Thầy ghi chú: ``phương trình ràng buộc vận tải với nhân loga''. Hình vẽ trên slide: \emph{toán tử tích phân} biến hàm $u$ (một ``tải'') thành hàm $f$; ta biết $f$, cần tìm ngược lại $u$.
+\end{dinhnghia}
+
+\begin{phuongphap}[title={Phương pháp xấp xỉ Galerkin \slide{lec1}{20--23}}]
+Xây dựng nghiệm xấp xỉ $u_n$ trong \emph{không gian các hàm thử} $V=\Span(\phi_1,\dots,\phi_n)$:
+\[
+u_n=\alpha_{n,1}\phi_1+\alpha_{n,2}\phi_2+\dots+\alpha_{n,n}\phi_n.
+\]
+Thay vì đòi (9) đúng tại mọi $x$ (không thể), ta đòi nó đúng ``theo trung bình'' khi \emph{thử} với từng $\phi_i$ (thầy ghi: \emph{test fitting}):
+\begin{equation}
+\int_0^1\Big(\int_0^1\log(|x-y|)\,u_n(y)\,dy\Big)\phi_i(x)\,dx=\int_0^1 f(x)\phi_i(x)\,dx,\quad i=1,\dots,n. \tag{10}
+\end{equation}
+Thay $u_n$ vào, hệ số $\alpha_{n,j}$ thoả hệ $A\boldsymbol\alpha=\mathbf f$ với
+\[
+a_{ij}=\iint_{\substack{0\le x\le1\\0\le y\le1}}\log(|x-y|)\,\phi_i(x)\phi_j(y)\,dy\,dx,\qquad
+f_i=\int_0^1 f(x)\phi_i(x)\,dx.
+\]
+\end{phuongphap}
+
+\begin{tinhchat}[title={Đặc điểm hệ Galerkin}]
+\begin{itemize}
+  \item \textbf{Đối xứng}: $a_{ij}=a_{ji}$ vì nhân $\log|x-y|$ đối xứng theo $x,y$.
+  \item \textbf{Dày đặc}: $\log|x-y|\ne0$ hầu khắp nơi nên kể cả khi $\phi_i,\phi_j$ có giá rời nhau, $a_{ij}$ vẫn khác 0.
+  \item Mỗi $a_{ij}$ là một tích phân kép, thường phải \textbf{tính xấp xỉ bằng cầu phương} (ghi chú của thầy) $\Rightarrow$ riêng việc lập ma trận đã tốn $O(n^2)$ tích phân.
+\end{itemize}
+\end{tinhchat}
+
+\begin{tongket}[title={So sánh ba ví dụ}]
+\begin{tabular}{@{}p{0.22\linewidth}p{0.24\linewidth}p{0.22\linewidth}p{0.22\linewidth}@{}}
+\toprule
+& Nội suy & Giá trị biên & PT tích phân \\
+\midrule
+Ẩn & hệ số $\alpha_j$ & giá trị nút $u_i$ & hệ số $\alpha_{n,j}$ \\
+Ma trận & dày, không đối xứng & thưa, 3 đường chéo, đối xứng, xđ dương & dày, đối xứng \\
+Khó khăn & điều kiện xấu & $n$ rất lớn & lập ma trận đắt \\
+\bottomrule
+\end{tabular}
+\medskip
+
+Điểm chung: \emph{chọn một cơ sở hữu hạn chiều} $\Rightarrow$ \emph{ẩn là các hệ số} $\Rightarrow$ \emph{hệ tuyến tính}.
+\end{tongket}
+
+% =====================================================================
+\section{Ký hiệu chung; ma trận và vector}
+\slide{lec1}{29--35} \sachmuc{Wendland ch.1, §1.2} \sach{GVL 1.1.1}{26} \sach{GVL 1.2}{39}
+
+\begin{luuy}[title={Phần ``1.2.1 Ký hiệu chung'' không có trong ảnh chụp}]
+Các ký hiệu dưới đây là quy ước chuẩn (Wendland/GVL) và khớp với những gì xuất hiện trên các slide đã chụp. Khi có \texttt{lec1.pdf} hãy đối chiếu lại trang 25--28.
+\end{luuy}
+
+\begin{dinhnghia}[title={Ký hiệu chung}]
+\begin{itemize}
+  \item $\K$ là $\R$ hoặc $\C$. $\K^{m\times n}$: các ma trận $m$ hàng, $n$ cột. $\K^n\equiv\K^{n\times1}$: vector cột (``vector $n$ chiều được biểu thị là một ma trận cỡ $n\times1$'' --- thầy: ``hiểu là mảng xếp theo cột'').
+  \item Vector viết đậm $\bx$; $x_j$ là \emph{thành phần} thứ $j$; $\bx^{(j)}$ (chỉ số trên trong ngoặc) là \emph{vector} thứ $j$ trong một họ.
+  \item $\N$: số tự nhiên; $\N^d$: bộ $d$ số tự nhiên $\mathbf n=(n_1,\dots,n_d)$ (dùng trong ký hiệu độ phức tạp nhiều tham số).
+\end{itemize}
+\end{dinhnghia}
+
+\subsection{Phép tính ma trận (ký hiệu kiểu MATLAB/Octave)}
+\begin{dinhnghia}[title={\slide{lec1}{29--31}}]
+\begin{itemize}
+  \item $M(I,J)$ = ma trận con của $M$ lấy theo tập chỉ số hàng $I$, cột $J$.\\ $M(:,j)$ = cột thứ $j$; $M(i,:)$ = hàng thứ $i$.
+  \item $M^\top$ = chuyển vị của $M$; $M^H$ = \texttt{M'} = chuyển vị liên hợp phức (với ma trận thực, $M^H=M^\top$).
+  \item \texttt{size(M,1)} = số hàng, \texttt{size(M,2)} = số cột.
+  \item $\alpha M+\beta N$ = tổ hợp tuyến tính (điều kiện \texttt{size(M)=size(N)}).
+  \item $MN$ = tích ma trận (điều kiện \texttt{size(M,2)=size(N,1)}).
+  \item $\Span(X)$ = không gian tuyến tính sinh bởi tập $X$ / các cột của $X$.
+  \item $\ker A$ = không gian hạch (null space) của $A$.
+  \item $\bx^\top\by=\dotp(\bx,\by)=\sum_i x_iy_i$: tích vô hướng Euclid.
+  \item $\be_j=[\cdots\ 0\ 1\ 0\ \cdots]^\top$: vector cơ sở thứ $j$ của $\R^n/\C^n$.
+  \item $\mathbf e=\mathbf 1$: vector toàn số 1; $\mathbf 1^\top\bx$ = tổng các thành phần của $\bx$.
+\end{itemize}
+\end{dinhnghia}
+
+\begin{tinhchat}[title={Biểu diễn qua cơ sở \slide{lec1}{31}}]
+\[
+\bx=\sum_j x_j\be_j=\sum_j(\be_j^\top\bx)\,\be_j,\qquad
+M(i,:)=\be_i^\top M,\qquad M(:,j)=M\be_j.
+\]
+Nhân bên phải với $\be_j$ \emph{chọn cột} $j$; nhân bên trái với $\be_i^\top$ \emph{chọn hàng} $i$. Mẹo này dùng liên tục trong chứng minh.
+\end{tinhchat}
+
+\begin{thuchanh}[title={Các lệnh thầy gõ trên lớp (ảnh 18, 24)}]
+\begin{lstlisting}
+M = rand(3,4);          % ma trận ngẫu nhiên 3x4, phần tử trong (0,1)
+M(:,2)                  % cột 2
+M(1,:)                  % hàng 1
+M([1 3], 2:4)           % ma trận con: hàng 1,3; cột 2..4
+triu(M), tril(M)        % phần tam giác trên / dưới
+x = rand(1,3);  y = rand(3,1);
+dot(x,y)                % tích vô hướng
+x*y                     % cùng kết quả: (1x3)*(3x1) = số
+eye(3)                  % ma trận đơn vị I_3
+null(M)                 % cơ sở trực chuẩn của ker M
+\end{lstlisting}
+Kết quả mỗi lần chạy khác nhau vì \texttt{rand}. Trên lớp: \texttt{dot(x,y)} và \texttt{x*y} cùng ra \texttt{0.2819}.
+\end{thuchanh}
+
+\subsection{Một số lớp ma trận}
+\begin{dinhnghia}[title={\slide{lec1}{33--35}}]
+\begin{itemize}
+  \item \textbf{Đường chéo} (diagonal): $a_{ij}=0$ khi $i\ne j$.
+  \item \textbf{Tam giác trên} (upper triangular): $a_{ij}=0$ khi $i>j$ (dưới đường chéo bằng 0). \textbf{Tam giác dưới} (lower triangular): $a_{ij}=0$ khi $i<j$ (trên đường chéo bằng 0).
+  \[
+  \begin{bmatrix} * & * & \cdots & *\\ 0 & * & \ddots & \vdots\\ \vdots & 0 & * & *\end{bmatrix},\qquad
+  \begin{bmatrix} * & 0 & \cdots\\ * & * & 0\\ \vdots & \ddots & \ddots\\ * & \cdots & *\end{bmatrix}
+  \]
+  \item \textbf{Ma trận băng} (band matrix) với băng dưới $p$, băng trên $q$: $a_{ij}=0$ khi $i>j+p$ hoặc $j>i+q$. Ma trận (8) có $p=q=1$.
+  \item \textbf{Ma trận thưa} (sparse): nhiều hơn một nửa phần tử là 0 (định nghĩa trên slide; trong thực tế thường là ``chỉ $O(n)$ phần tử khác 0'').
+  \item \textbf{Ma trận dày đặc} (dense/full): ngược lại với thưa.
+\end{itemize}
+\end{dinhnghia}
+
+\begin{ynghia}
+Vì sao phân lớp? Vì \textbf{cấu trúc = tiết kiệm}. Hệ tam giác giải bằng thế ngược trong $O(n^2)$; hệ đường chéo trong $O(n)$; ma trận thưa chỉ cần lưu các phần tử khác 0. Phần lớn thuật toán của môn là: \emph{biến} một ma trận tổng quát thành tích các ma trận có cấu trúc (LU: tam giác; QR: trực giao $\times$ tam giác; SVD: trực giao $\times$ đường chéo $\times$ trực giao).
+\end{ynghia}
+
+% =====================================================================
+\section{Ký hiệu độ phức tạp tính toán}
+\slide{lec1}{37--39} \sachmuc{Wendland ch.1, Lemma 1.3, 1.4} \sach{GVL 1.1.15--16}{36}
+
+\begin{dinhnghia}[title={Ký hiệu Landau big-O \slide{lec1}{37}}]
+Với hai hàm $f,g:\N^d\to\R$, ta viết $f(\mathbf n)=O(g(\mathbf n))$ nếu có hằng số $c>0$ sao cho
+\[
+|f(\mathbf n)|\le c\,|g(\mathbf n)|,\qquad \mathbf n\in\N^d.
+\]
+Thầy ghi: ``\emph{hàm $f$ tăng trưởng không nhanh hơn $g$ về cấp độ}'', $g$ đóng vai trò \emph{bảng tiêu chuẩn} để \emph{so sánh độ phức tạp xấu nhất}.
+\end{dinhnghia}
+
+\begin{vidu}
+$3n^2+5n\log n+7=O(n^2)$ vì với $n\ge1$: $5n\log n\le5n^2$ và $7\le7n^2$, nên vế trái $\le15n^2$ ($c=15$). Ngược lại $n^3\ne O(n^2)$ vì $n^3/n^2=n$ không bị chặn.
+\end{vidu}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.9]
+  \draw[->] (0,0) -- (8.2,0) node[right] {$n$};
+  \draw[->] (0,0) -- (0,6.3) node[above] {\small số phép tính};
+  \draw[thick, gray]        (0,0.4) -- (8,0.4) node[right] {\scriptsize $O(1)$};
+  \draw[thick, green!50!black, domain=0.05:8, samples=60] plot (\x, {0.6*ln(1+\x)}) node[right] {\scriptsize $O(\log n)$};
+  \draw[thick, olive, domain=0:8] plot (\x, {0.6*\x}) node[right] {\scriptsize $O(n)$};
+  \draw[thick, blue, domain=0.01:8, samples=60] plot (\x, {0.3*\x*ln(1+\x)}) node[right] {\scriptsize $O(n\log n)$};
+  \draw[thick, orange, domain=0:3.5] plot (\x, {0.5*\x*\x}) node[above] {\scriptsize $O(n^2)$};
+  \draw[thick, red, domain=0:2.45] plot (\x, {0.4*\x*\x*\x}) node[above] {\scriptsize $O(n^3)$};
+  \draw[thick, purple, domain=0:2.7, samples=40] plot (\x, {0.1*2^(\x*2)}) node[above left] {\scriptsize $O(2^n)$};
+\end{tikzpicture}
+
+\small Minh hoạ tốc độ tăng (thầy chiếu từ \texttt{cstaleem.com/time-complexity-of-algorithms}, ảnh 17).
+\end{center}
+
+\begin{dinhly}[title={Độ phức tạp của phép toán ma trận (Wendland, Lemma 1.3) \slide{lec1}{38}}]
+Cho $A\in\R^{m\times n}$, $B\in\R^{n\times p}$, $\bx\in\R^n$, $\alpha\in\R$.
+\begin{itemize}
+  \item Lưu trữ $\bx$ tốn $O(n)$, lưu trữ $A$ tốn $O(mn)$ không gian.
+  \item Tính $\alpha\bx$: $O(n)$ thời gian (``linear cost'').
+  \item Tính $A\bx$: $O(mn)$.
+  \item Tính $AB$: $O(mnp)$.
+\end{itemize}
+\end{dinhly}
+\begin{proof}[Giải thích]
+$(A\bx)_i=\sum_{j=1}^n a_{ij}x_j$: $n$ phép nhân, $n-1$ phép cộng cho mỗi $i$, nhân với $m$ hàng $\Rightarrow$ $m(2n-1)$ flop. $AB$ gồm $p$ tích ma trận--vector $A\,B(:,j)$ $\Rightarrow$ $p\cdot m(2n-1)=O(mnp)$. GVL đếm chính xác: $\bx^\top\by$ tốn $2n$ flop, $A\bx$ tốn $2mn$, $AB$ tốn $2mnp$ \sach{GVL Bảng 1.1.2}{36}.
+\end{proof}
+
+\begin{dinhly}[title={Chia để trị (Wendland, Lemma 1.4) \slide{lec1}{39}}]
+Cho các tham số $\alpha,a,c>0$ và $b>1$. Tiến trình đệ quy
+\[
+T(1)=c,\qquad T(n)=a\,T(n/b)+c\,n^\alpha
+\]
+thoả mãn
+\begin{equation}
+T(n)\le
+\begin{cases}
+c\,\dfrac{b^\alpha}{b^\alpha-a}\,n^\alpha, & \text{nếu } a<b^\alpha,\\[2mm]
+c\,n^\alpha(\log_b n+1), & \text{nếu } a=b^\alpha,\\[1mm]
+c\,\dfrac{a}{a-b^\alpha}\,n^{\log_b a}, & \text{còn lại.}
+\end{cases}\tag{11}
+\end{equation}
+\end{dinhly}
+\begin{ynghia}
+Ghi chú của thầy: $a$ = số bài toán con, $n/b$ = cỡ mỗi bài toán con, $c\,n^\alpha$ = ``tổn số chuyển đổi'' (chi phí chia và ghép). Nếu chi phí ghép chiếm ưu thế ($a<b^\alpha$) thì tổng là $O(n^\alpha)$; nếu số bài con chiếm ưu thế thì là $O(n^{\log_b a})$.
+\end{ynghia}
+\begin{proof}[Chứng minh (với $n=b^L$)]
+Mở đệ quy $L$ lần: $T(n)=c\,n^\alpha\sum_{k=0}^{L}q^k$ với $q=a/b^\alpha$ (tầng $k$ có $a^k$ bài toán cỡ $n/b^k$, mỗi bài tốn $c(n/b^k)^\alpha$). Đây là cấp số nhân:
+\begin{itemize}
+  \item $q<1$: tổng $\le\frac{1}{1-q}=\frac{b^\alpha}{b^\alpha-a}$.
+  \item $q=1$: tổng $=L+1=\log_b n+1$.
+  \item $q>1$: tổng $\le\frac{q^{L+1}}{q-1}$, và $n^\alpha q^L=b^{\alpha L}a^L/b^{\alpha L}=a^L=n^{\log_b a}$, $\frac{q}{q-1}=\frac{a}{a-b^\alpha}$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{vidu}[title={Nhân ma trận Strassen \sach{GVL 1.3.11}{54}}]
+Nhân hai ma trận $n\times n$ bằng cách chia mỗi ma trận thành 4 khối $\frac n2\times\frac n2$: cách thường cần 8 tích khối ($a=8,b=2,\alpha=2$, $8>4$) $\Rightarrow O(n^{\log_2 8})=O(n^3)$ --- không lợi gì. Strassen (1969) chỉ cần \textbf{7} tích khối $\Rightarrow O(n^{\log_27})\approx O(n^{2.807})$. Merge sort: $a=2,b=2,\alpha=1$, $a=b^\alpha$ $\Rightarrow O(n\log n)$ (khớp bảng thuật toán sắp xếp thầy chiếu, ảnh 03).
+\end{vidu}
+
+\begin{thuchanh}[title={Đo thời gian thực tế}]
+\begin{lstlisting}
+for n = [200 400 800 1600]
+  A = rand(n); B = rand(n); x = rand(n,1);
+  tic; y = A*x; t1 = toc;
+  tic; C = A*B; t2 = toc;
+  printf("n=%5d   A*x: %.2e s   A*B: %.2e s\n", n, t1, t2);
+end
+\end{lstlisting}
+Kết quả phụ thuộc máy. Quan sát: khi $n$ gấp đôi, thời gian \texttt{A*B} tăng khoảng $8$ lần ($2^3$), còn \texttt{A*x} khoảng $4$ lần ($2^2$) --- với $n$ nhỏ con số không đều vì chi phí khởi động và bộ nhớ đệm (xem \sach{GVL 1.5}{67}).
+\end{thuchanh}
+
+% =====================================================================
+\section{Giải tích ma trận: ảnh, hạch, hạng, các lớp đặc biệt}
+\slide{lec1}{43--45} \sachmuc{Wendland ch.1, §1.4} \sach{GVL 2.1.2}{88}
+
+\begin{dinhnghia}[title={Ảnh và hạch \slide{lec1}{43--44}}]
+Cho $A\in\R^{m\times n}$.
+\begin{itemize}
+  \item \textbf{Ảnh} (không gian cột) của $A$: $\Range(A)=\Span(A)=\{A\bx\mid\bx\in\R^n\}$. Số chiều của nó là \textbf{hạng} của $A$, $\rank(A)$.
+  \item \textbf{Hạch} của $A$: $\ker A=\{\bx\in\R^n\mid A\bx=\bzero\}$.
+\end{itemize}
+\end{dinhnghia}
+
+\begin{ynghia}[title={Ghi chú tay của thầy, slide tr.~43}]
+$A\bx=\sum_j x_jA(:,j)$: $A$ là \emph{biến đổi tuyến tính} \emph{trộn các cột} của $A$ với \emph{trọng số} lấy từ $\bx$. Ảnh = mọi ``output'' có thể có; hạch = họ các bộ trọng số (``input'') \emph{làm triệt tiêu} $A$.
+\end{ynghia}
+
+\begin{dinhly}[title={Công thức chiều (rank--nullity) \slide{lec1}{44}}]
+\[
+\rank(A)+\dim\ker A=n\quad(\text{số cột}).
+\]
+Trong Octave: \texttt{rank(A) + size(null(A),2) == size(A,2)}.
+Thầy ghi: $\dim\ker A$ = \emph{số chiều hạch} = \emph{số ẩn đi kèm} (số biến tự do).
+\end{dinhly}
+
+\begin{phuongphap}[title={Cấu trúc tập nghiệm của $A\bx=\bb$ (bảng Xournal, ảnh 29)}]
+Giả sử $A$ có $n$ ẩn, $\rank(A)=r$ và hệ có nghiệm (tức $\bb\in\Range(A)$). Gọi $\bar\bx$ là một nghiệm riêng. Khi đó \emph{mọi} nghiệm có dạng
+\[
+\bx=\bar\bx+\mathbf z,\qquad \mathbf z\in\ker A,
+\]
+và $\ker A$ có $n-r$ chiều: nghiệm tổng quát = nghiệm riêng + tổ hợp của $n-r$ biến tự do. Đặc biệt nghiệm \emph{duy nhất} $\iff$ $\ker A=\{\bzero\}$ $\iff$ $r=n$.
+\end{phuongphap}
+\begin{proof}
+Nếu $A\bar\bx=\bb$ và $A\bx=\bb$ thì $A(\bx-\bar\bx)=\bzero$, nên $\bx-\bar\bx\in\ker A$. Ngược lại $A(\bar\bx+\mathbf z)=\bb+\bzero=\bb$.
+\end{proof}
+
+\begin{thuchanh}
+\begin{lstlisting}
+A = [1,2,3; 0,1,0; 0,0,0];
+rank(A)
+N = null(A)                         % cơ sở trực chuẩn của ker A
+rank(A) + size(N,2) == size(A,2)    % công thức chiều
+A*N                                 % phải ~ 0
+\end{lstlisting}
+\begin{ketqua}
+ans = 2
+N =
+  -0.9487
+        0
+   0.3162
+ans = 1
+ans =
+   0
+   0
+   0
+\end{ketqua}
+Thật vậy: $x_2=0$, $x_1+3x_3=0$ $\Rightarrow$ $\ker A=\Span\{(-3,0,1)^\top\}$, chuẩn hoá được $(-0.9487,0,0.3162)$. Octave có thể in vector đổi dấu --- vẫn đúng.
+\end{thuchanh}
+
+\begin{dinhnghia}[title={Các lớp ma trận vuông \slide{lec1}{45}}]
+Cho $A\in\R^{n\times n}$.
+\begin{itemize}
+  \item $A$ \textbf{đối xứng} (symmetric) nếu $A^\top=A$.
+  \item $A$ \textbf{trực giao} (orthogonal) nếu $A^\top A=I$ (tức $A^{-1}=A^\top$; các cột là một cơ sở trực chuẩn).
+  \item $A$ \textbf{nửa xác định dương} (positive semi-definite) nếu $\bx^\top A\bx\ge0$ với mọi $\bx$.
+  \item $A$ \textbf{xác định dương} (positive definite) nếu $\bx^\top A\bx>0$ với mọi $\bx\ne\bzero$.
+\end{itemize}
+\end{dinhnghia}
+
+\begin{tinhchat}[title={Vì sao ma trận trực giao ``tốt'' cho tính toán số}]
+Nếu $Q$ trực giao thì $\|Q\bx\|_2^2=\bx^\top Q^\top Q\bx=\bx^\top\bx=\|\bx\|_2^2$: $Q$ \textbf{bảo toàn độ dài} (là phép quay/phản xạ), nên nhân với $Q$ không khuếch đại sai số làm tròn. Đây là lý do QR và SVD ổn định hơn khử Gauss trong nhiều bài toán.
+\end{tinhchat}
+
+\begin{vidu}
+$A^\top A$ luôn đối xứng nửa xác định dương với mọi $A\in\R^{m\times n}$, vì $\bx^\top A^\top A\bx=\|A\bx\|_2^2\ge0$. Nó xác định dương khi và chỉ khi $\ker A=\{\bzero\}$.
+\end{vidu}
+
+% =====================================================================
+\section{Giá trị riêng và định lý phổ}
+\slide{lec1}{46} \sachmuc{Wendland ch.1, §1.4} \sach{GVL 2.1.7}{90} \sach{GVL 8.1}{464}
+
+\begin{dinhnghia}[title={Giá trị riêng, vector riêng (bảng Xournal, ảnh 14)}]
+Số $\lambda$ là \textbf{giá trị riêng} (eigenvalue) và $\bx\ne\bzero$ là \textbf{vector riêng} (eigenvector) của $A\in\R^{n\times n}$ nếu
+\[
+A\bx=\lambda\bx.
+\]
+Thầy giải thích: vector riêng là hướng mà \emph{biến đổi tuyến tính $\bx\mapsto A\bx$ không làm thay đổi phương}, chỉ co giãn; $\lambda$ là \emph{hệ số co giãn}.
+\end{dinhnghia}
+
+\begin{dinhly}[title={Định lý phổ --- chéo hoá trực giao ma trận đối xứng \slide{lec1}{46}}]
+Nếu $A$ là ma trận \textbf{đối xứng} thì tồn tại ma trận \textbf{trực giao} $Q$ ($Q^\top Q=I$) sao cho
+\begin{equation}
+Q^\top AQ=\begin{bmatrix}\lambda_1 & 0 & \cdots\\ 0 & \lambda_2 & \ddots\\ \vdots & \ddots & \ddots\end{bmatrix}=\diag(\mathrm{eig}(A)). \tag{12}
+\end{equation}
+Các $\lambda_i$ là giá trị riêng (đều \emph{thực}), cột $i$ của $Q$ là vector riêng tương ứng.
+\end{dinhly}
+
+\begin{ynghia}[title={``Đổi toạ độ Euclid'' (ghi chú tay, slide tr.~46 và bảng, ảnh 21)}]
+Giải $A\bx=\bb$ với $A$ đối xứng. Đặt $\bx=Q\by$ (đổi sang hệ toạ độ mới có trục là các vector riêng). Nhân hai vế với $Q^\top$:
+\[
+Q^\top A Q\,\by=Q^\top\bb\iff
+\begin{bmatrix}\lambda_1 & & \\ & \ddots & \\ & & \lambda_n\end{bmatrix}\begin{bmatrix}y_1\\ \vdots\\ y_n\end{bmatrix}
+=\begin{bmatrix}\lambda_1y_1\\ \vdots\\ \lambda_ny_n\end{bmatrix}=Q^\top\bb.
+\]
+Trong toạ độ mới, hệ \emph{tách thành $n$ phương trình độc lập} $\lambda_iy_i=(Q^\top\bb)_i$. Sau đó $\bx=Q\by$. (Trên bảng thầy viết $\bx=Q^\top\by$ ở một chỗ; cách viết nhất quán với (12) là $\bx=Q\by$, $\by=Q^\top\bx$.)
+\end{ynghia}
+
+\begin{thuchanh}
+\begin{lstlisting}
+A = [2 1; 1 2];
+[Q, L] = eig(A)          % Q: vector riêng (cột), L: giá trị riêng (chéo)
+Q'*A*Q                   % = L
+b = [1; 0];
+y = (Q'*b) ./ diag(L);   % giải từng phương trình lambda_i*y_i = (Q'b)_i
+x = Q*y
+A \ b                    % so sánh với lời giải trực tiếp
+\end{lstlisting}
+\begin{ketqua}
+Q =
+  -0.7071   0.7071
+   0.7071   0.7071
+L =
+Diagonal Matrix
+   1   0
+   0   3
+ans =
+   1   0
+   0   3
+x =
+   0.6667
+  -0.3333
+ans =
+   0.6667
+  -0.3333
+\end{ketqua}
+\end{thuchanh}
+
+\begin{tinhchat}[title={Hệ quả hay dùng}]
+Ma trận đối xứng $A$ là xác định dương $\iff$ mọi giá trị riêng $>0$ (nửa xác định dương $\iff$ mọi $\lambda_i\ge0$). Chứng minh: $\bx^\top A\bx=\by^\top\Lambda\by=\sum\lambda_iy_i^2$ với $\by=Q^\top\bx$.
+\end{tinhchat}
+
+\begin{luuy}[title={Demo trên lớp: \texttt{M=M'*M; [V,S]=eig(M)} (ảnh 18)}]
+Thầy lấy \texttt{M = rand(3,4)} (hạng 3), rồi \texttt{M = M'*M} ($4\times4$, đối xứng, nửa xác định dương). Kết quả có một giá trị riêng \texttt{-1.4721e-16}: về lý thuyết nó \textbf{bằng 0} (vì $\rank(M^\top M)=\rank(M)=3<4$), sai lệch $10^{-16}$ là \emph{sai số làm tròn} của số thực dấu phẩy động. Bài học: trên máy tính, ``bằng 0'' nghĩa là ``nhỏ cỡ $10^{-16}\times$ độ lớn ma trận''; lệnh \texttt{rank} chính là dựa vào ngưỡng này.
+\end{luuy}
+
+% =====================================================================
+\section{Chuẩn, tích vô hướng, trực giao, Gram--Schmidt}
+\slide{lec1}{48--52} \sachmuc{Wendland ch.1, §1.4} \sach{GVL 2.2}{92} \sach{GVL 5.2.7}{278}
+
+\begin{dinhnghia}[title={Chuẩn \slide{lec1}{48}}]
+Xét không gian tuyến tính $V$ ($\R^n$, $\R^{m\times n}$, $\C^{m\times n}$,\dots). \textbf{Chuẩn} (norm) trên $V$ là hàm $\|\cdot\|:V\to\R$ thoả mãn
+\begin{itemize}
+  \item $\|\bx\|\ge0$; $\|\bx\|=0\Rightarrow\bx=\bzero$ \hfill (xác định dương)
+  \item $\|\lambda\bx\|=|\lambda|\,\|\bx\|$ \hfill (thuần nhất dương)
+  \item $\|\bx+\by\|\le\|\bx\|+\|\by\|$ \hfill (bất đẳng thức tam giác)
+\end{itemize}
+\end{dinhnghia}
+
+\begin{congthuc}[title={Các chuẩn $p$ trên $\R^n$}]
+\[
+\|\bx\|_1=\sum_i|x_i|,\qquad
+\|\bx\|_2=\Big(\sum_i x_i^2\Big)^{1/2}=\sqrt{\bx^\top\bx},\qquad
+\|\bx\|_\infty=\max_i|x_i|,
+\]
+và $\|\bx\|_\infty\le\|\bx\|_2\le\|\bx\|_1\le n\|\bx\|_\infty$ (mọi chuẩn trên $\R^n$ tương đương nhau).
+\end{congthuc}
+\begin{lstlisting}
+x = [3; -4; 12];
+[norm(x,1), norm(x), norm(x,Inf)]   % norm(x) mặc định là chuẩn 2
+\end{lstlisting}
+\begin{ketqua}
+ans =
+   19   13   12
+\end{ketqua}
+
+\begin{dinhnghia}[title={Trực giao, trực chuẩn \slide{lec1}{51}}]
+\begin{itemize}
+  \item Hai vector $\bx,\by$ \textbf{trực giao}, $\bx\perp\by$, nếu $\dotp(\bx,\by)=\bx^\top\by=0$ (vuông góc).
+  \item Hệ $\bx^{(1)},\dots,\bx^{(k)}$ là \textbf{trực giao} nếu $\bx^{(i)}\perp\bx^{(j)}$ với mọi $i\ne j$.
+  \item Hệ trực giao mà $\|\bx^{(i)}\|_2=1$ (tương đương $\dotp(\bx^{(i)},\bx^{(i)})=1$) gọi là \textbf{trực chuẩn}.
+  \item \textbf{Cơ sở trực chuẩn}: hệ trực chuẩn tạo thành cơ sở. Ví dụ: $\be_1,\dots,\be_n$; các cột của một ma trận trực giao.
+\end{itemize}
+\end{dinhnghia}
+
+\begin{tinhchat}[title={Lợi ích của cơ sở trực chuẩn}]
+Nếu $\bu^{(1)},\dots,\bu^{(n)}$ trực chuẩn thì toạ độ của $\bx$ tính ngay bằng tích vô hướng, không cần giải hệ:
+$\bx=\sum_j(\bu^{(j)\top}\bx)\,\bu^{(j)}$ (tổng quát hoá của $\bx=\sum(\be_j^\top\bx)\be_j$).
+\end{tinhchat}
+
+\begin{dinhly}[title={Thủ tục Gram--Schmidt \slide{lec1}{52}}]
+Xuất phát từ họ \textbf{độc lập tuyến tính} $\bx^{(1)},\dots,\bx^{(k)}$, tồn tại các hệ số $\alpha_j^{(i)}$ thích hợp sao cho hệ
+\[
+\bu^{(1)}=\alpha_1^{(1)}\bx^{(1)},\qquad \bu^{(i)}=\sum_{j<i}\alpha_j^{(i)}\bu^{(j)}+\alpha_i^{(i)}\bx^{(i)}
+\]
+là trực giao/trực chuẩn và $\Span(\bu^{(1)},\dots,\bu^{(k)})=\Span(\bx^{(1)},\dots,\bx^{(k)})$.
+\end{dinhly}
+
+\begin{phuongphap}[title={Công thức cụ thể (Gram--Schmidt cổ điển)}]
+Với $i=1,\dots,k$:
+\[
+\mathbf w=\bx^{(i)}-\sum_{j<i}\big(\bu^{(j)\top}\bx^{(i)}\big)\,\bu^{(j)},\qquad \bu^{(i)}=\frac{\mathbf w}{\|\mathbf w\|_2}.
+\]
+Ý nghĩa: trừ đi phần hình chiếu của $\bx^{(i)}$ lên các hướng đã có, phần còn lại vuông góc với tất cả, rồi chuẩn hoá. $\mathbf w\ne\bzero$ nhờ giả thiết độc lập tuyến tính.
+\end{phuongphap}
+
+\begin{thuchanh}[title={Cài Gram--Schmidt (lưu thành file \texttt{gram\_schmidt.m})}]
+\begin{lstlisting}
+function U = gram_schmidt(X)
+  % các cột của X độc lập tuyến tính -> các cột của U trực chuẩn
+  [m, k] = size(X);
+  U = zeros(m, k);
+  for i = 1:k
+    w = X(:,i);
+    for j = 1:i-1
+      w = w - dot(U(:,j), X(:,i)) * U(:,j);
+    end
+    U(:,i) = w / norm(w);
+  end
+end
+\end{lstlisting}
+\begin{lstlisting}
+X = [1 1 0; 1 0 1; 0 1 1]';   % 3 vector cột (1,1,0), (1,0,1), (0,1,1)
+U = gram_schmidt(X)
+U'*U                          % phải bằng I
+\end{lstlisting}
+\begin{ketqua}
+U =
+   0.7071   0.4082  -0.5774
+   0.7071  -0.4082   0.5774
+        0   0.8165   0.5774
+ans =
+   1.0000        0        0
+        0   1.0000        0
+        0        0   1.0000
+\end{ketqua}
+\end{thuchanh}
+
+\begin{luuy}
+Gram--Schmidt cổ điển \emph{mất tính trực giao} khi các vector gần phụ thuộc tuyến tính (do làm tròn). Phiên bản \emph{Gram--Schmidt cải biên} (MGS) và phép biến đổi Householder ổn định hơn --- sẽ học ở bài QR \sach{GVL 5.2.8}{278}.
+\end{luuy}
+
+% =====================================================================
+\section{Phân rã giá trị kỳ dị (SVD) và giả nghịch đảo}\label{sec:svd}
+\slide{lec1}{54--56} \sachmuc{Wendland ch.1, §1.4} \sach{GVL 2.4}{100} \sach{GVL 5.5}{314}
+
+\begin{dongco}
+Định lý phổ chỉ áp dụng cho ma trận \emph{vuông, đối xứng}. SVD là phiên bản cho \textbf{mọi} ma trận $m\times n$: luôn tồn tại, luôn ổn định về số, và trả lời gần như mọi câu hỏi (hạng, ảnh, hạch, chuẩn, số điều kiện, nghiệm bình phương tối thiểu, xấp xỉ hạng thấp/PCA).
+\end{dongco}
+
+\begin{dinhly}[title={Sự tồn tại của SVD \slide{lec1}{54}, \sach{GVL Thm 2.4.1}{100}}]
+Cho $A\in\R^{m\times n}$. Tồn tại các ma trận trực giao $U\in\R^{m\times m}$, $V\in\R^{n\times n}$ sao cho
+\begin{equation}
+U^\top AV=\Sigma=\begin{bmatrix}\sigma_1 & 0 & \cdots\\ 0 & \sigma_2 & 0\\ \vdots & 0 & \ddots\end{bmatrix}\in\R^{m\times n},\tag{13}
+\end{equation}
+ở đó $\sigma_1\ge\sigma_2\ge\dots\ge0$ là các \textbf{giá trị kỳ dị} (singular values). Tương đương: $A=U\Sigma V^\top=\sum_i\sigma_i\,U(:,i)V(:,i)^\top$.
+\end{dinhly}
+
+\begin{tinhchat}[title={Liên hệ với giá trị riêng}]
+$A^\top A=V\Sigma^\top\Sigma V^\top$ nên $\sigma_i^2$ là giá trị riêng của $A^\top A$ và cột của $V$ là vector riêng của $A^\top A$ (tương tự $U$ với $AA^\top$). Hơn nữa:
+\begin{itemize}
+  \item $\rank(A)=r$ = số giá trị kỳ dị \textbf{dương}.
+  \item $\Range(A)=\Span(U(:,1{:}r))$, $\ker A=\Span(V(:,r{+}1{:}n))$ --- đây là cách \texttt{null} và \texttt{orth} của Octave tính.
+  \item $\|A\|_2=\sigma_1$.
+\end{itemize}
+\end{tinhchat}
+
+\begin{thuchanh}
+\begin{lstlisting}
+A = [3 0; 4 5];
+[U, S, V] = svd(A)
+eig(A'*A)'               % = sigma.^2 = [5 45] (eig xếp tăng dần)
+\end{lstlisting}
+\begin{ketqua}
+U =
+  -0.3162  -0.9487
+  -0.9487   0.3162
+S =
+Diagonal Matrix
+   6.7082        0
+        0   2.2361
+V =
+  -0.7071  -0.7071
+  -0.7071   0.7071
+ans =
+    5   45
+\end{ketqua}
+$\sigma_1=\sqrt{45}\approx6.7082$, $\sigma_2=\sqrt5\approx2.2361$. Nếu Octave in $U(:,i)$ và $V(:,i)$ \emph{cùng} đổi dấu thì vẫn đúng, vì $\sigma_i(-\bu)(-\mathbf v)^\top=\sigma_i\bu\mathbf v^\top$.
+\end{thuchanh}
+
+\begin{dinhnghia}[title={Ma trận giả nghịch đảo (pseudo-inverse) \slide{lec1}{56}}]
+Cho $A\in\R^{m\times n}$ có SVD (13) (slide đánh số lại là (14)) với $\sigma_1\ge\dots\ge\sigma_r>0$ ($r=\rank A$). Giả nghịch đảo của $A$ là
+\[
+A^\dagger=V\begin{bmatrix}1/\sigma_1 & & & \\ & \ddots & & \mathbf 0\\ & & 1/\sigma_r & \\ & \mathbf 0 & & \mathbf 0\end{bmatrix}U^\top\in\R^{n\times m}.\tag{1.7}
+\]
+\end{dinhnghia}
+
+\begin{tinhchat}[title={Ý nghĩa của $A^\dagger$}]
+\begin{itemize}
+  \item Nếu $A$ vuông khả nghịch thì $A^\dagger=A^{-1}$.
+  \item Với mọi $\bb$, $\bx^\dagger=A^\dagger\bb$ là \textbf{nghiệm bình phương tối thiểu có chuẩn nhỏ nhất}: nó cực tiểu $\|A\bx-\bb\|_2$, và trong các nghiệm cực tiểu đó có $\|\bx\|_2$ nhỏ nhất \sach{GVL 5.5.2}{314}. Đây chính là câu trả lời cho nội suy khi \emph{số điểm $\ne$ số hàm cơ sở}.
+\end{itemize}
+\end{tinhchat}
+
+\begin{lstlisting}
+B = [1 2; 2 4];          % hạng 1, không khả nghịch
+pinv(B)
+pinv(B) * [1; 1]         % nghiệm BPTT chuẩn nhỏ nhất của B*x = [1;1]
+\end{lstlisting}
+\begin{ketqua}
+ans =
+   0.0400   0.0800
+   0.0800   0.1600
+ans =
+   0.1200
+   0.2400
+\end{ketqua}
+
+% =====================================================================
+\section*{Tổng kết bài 1}
+\addcontentsline{toc}{section}{Tổng kết bài 1}
+\begin{tongket}
+\begin{enumerate}
+  \item Nội suy, bài toán giá trị biên, phương trình tích phân đều quy về $A\bx=\bb$ bằng cách \emph{chọn cơ sở hữu hạn chiều} và lấy \emph{hệ số} làm ẩn. Ma trận có thể dày (nội suy, tích phân) hoặc thưa có cấu trúc băng (sai phân).
+  \item Ký hiệu Octave/MATLAB ($M(:,j)$, \texttt{size}, $\be_j$, \texttt{dot}) là ngôn ngữ chung của môn.
+  \item Chi phí: $A\bx$ là $O(mn)$, $AB$ là $O(mnp)$; đệ quy chia để trị theo (11). Cấu trúc (tam giác, băng, thưa) giảm chi phí đáng kể.
+  \item $A\bx=\bb$ có nghiệm $\iff\bb\in\Range A$; nghiệm tổng quát $\bar\bx+\ker A$, $\rank A+\dim\ker A=n$.
+  \item Ma trận đối xứng chéo hoá trực giao được ($Q^\top AQ=\Lambda$); mọi ma trận có SVD ($U^\top AV=\Sigma$); $A^\dagger$ cho nghiệm bình phương tối thiểu chuẩn nhỏ nhất.
+  \item Chuẩn đo độ lớn; trực giao giữ nguyên độ dài nên ổn định về số; Gram--Schmidt biến cơ sở bất kỳ thành trực chuẩn.
+\end{enumerate}
+\end{tongket}
+
+\begin{tukiemtra}
+\begin{enumerate}
+  \item Vì sao bài toán nội suy, vốn tìm một hàm phi tuyến, lại dẫn tới hệ \emph{tuyến tính}? Ẩn của hệ là gì?
+  \item Khi nào hệ Vandermonde có nghiệm duy nhất? Vì sao vẫn không nên nội suy đa thức bậc cao trên lưới đều?
+  \item Ma trận (8) có những tính chất cấu trúc nào? Mỗi tính chất giúp ích gì khi giải?
+  \item Galerkin ``test fitting'' nghĩa là gì? Vì sao ma trận Galerkin với nhân $\log|x-y|$ là dày đặc?
+  \item Phát biểu định nghĩa big-O. Chi phí của $A\bx$ và $AB$? Áp dụng (11) cho Strassen.
+  \item Phân biệt $\Range A$ và $\ker A$. Công thức chiều nói gì về số biến tự do?
+  \item Phát biểu định lý phổ. Dùng nó giải $A\bx=\bb$ thế nào (``đổi toạ độ'')?
+  \item Ba tiên đề của chuẩn. Tính $\|\cdot\|_1,\|\cdot\|_2,\|\cdot\|_\infty$ của $(1,-2,2)$.
+  \item Ý tưởng hình học của Gram--Schmidt?
+  \item SVD khác chéo hoá trực giao ở điểm nào? $\sigma_i$ liên hệ với giá trị riêng của $A^\top A$ ra sao? $A^\dagger\bb$ là gì?
+\end{enumerate}
+\end{tukiemtra}
+
+\begin{doichieu}[title={Đọc thêm từ sách}]
+\begin{itemize}
+  \item \textbf{Wendland}, \emph{Numerical Linear Algebra: An Introduction}, ch.~1 (Introduction): đúng thứ tự slide --- ví dụ dẫn tới hệ tuyến tính, ký hiệu, ký hiệu Landau (Lemma 1.3, 1.4), các sự kiện ĐSTT.
+  \item \textbf{Golub--Van Loan}: 1.1 (ký hiệu, flop, big-O) \sach{GVL 1.1}{26}; 1.2 (ma trận băng, đường chéo, đối xứng) \sach{GVL 1.2}{38}; 1.3.11 Strassen \sach{GVL}{54}; 2.1--2.2 (ĐSTT cơ bản, chuẩn vector) \sach{GVL 2.1}{88}; 2.4 SVD \sach{GVL 2.4}{100}; 8.1 định lý phổ \sach{GVL 8.1}{464}.
+  \item \textbf{Horn--Johnson}, \emph{Matrix Analysis} 2nd ed.: chương 0 (ôn ĐSTT: hạng, tích vô hướng, Gram--Schmidt) \sach{HJ 0}{20}; định lý phổ \sach{HJ 2.5.6}{154}; SVD \sach{HJ 2.6.3}{169}. Sách lý thuyết sâu --- dùng để tra chứng minh đầy đủ.
+  \item \textbf{Ford}, \emph{Numerical Linear Algebra with Applications Using MATLAB}: các chương đầu về ma trận, không gian con, giá trị riêng, vector trực giao, chuẩn; chương ứng dụng có ví dụ phương trình nhiệt bằng sai phân (giống ví dụ 2).
+\end{itemize}
+\end{doichieu}
+
+\end{document}

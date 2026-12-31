@@ -1,0 +1,501 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 11: ĐỀ ÔN TẬP}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 11. Đề ôn tập tổng hợp}
+\def\coversubtitle{Hai đề tổng hợp (lý thuyết ngắn, tính tay, đọc và viết code) và 36 câu hỏi vấn đáp theo bài, kèm đáp án đầy đủ}
+\input{../_template/preamble.tex}
+\providecommand{\bw}{\mathbf{w}}
+\providecommand{\br}{\mathbf{r}}
+\providecommand{\bv}{\mathbf{v}}
+\providecommand{\bp}{\mathbf{p}}
+\providecommand{\bz}{\mathbf{z}}
+\providecommand{\bone}{\mathbf{1}}
+\providecommand{\nnz}{\operatorname{nnz}}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+% =====================================================================
+\section*{Cách dùng tài liệu này}
+\addcontentsline{toc}{section}{Cách dùng tài liệu này}
+
+\begin{dongco}[title={Ôn tập để làm gì?}]
+Mỗi đề mô phỏng một bài kiểm tra 120 phút, gồm ba phần: \textbf{I.~Lý thuyết ngắn} (hiểu khái niệm, đúng/sai có giải thích), \textbf{II.~Tính tay} (ma trận $2\times2$, $3\times3$ với số đẹp), \textbf{III.~Code} (đọc một đoạn Octave và đoán nó làm gì; viết một hàm ngắn). Hãy làm \emph{trọn một đề} trước khi xem đáp án ở mục~\ref{sec:dapan}. Phần câu hỏi vấn đáp (mục~\ref{sec:vandap}) dùng để tự hỏi--đáp thành tiếng, hoặc hỏi nhau theo cặp: nếu bạn giải thích được trong một phút không cần nhìn tài liệu, bạn đã hiểu.
+\end{dongco}
+
+Thang điểm gợi ý: Phần I 3 điểm, Phần II 4 điểm, Phần III 3 điểm. Mọi con số trong đáp án đều đã được kiểm tra bằng Octave.
+
+% =====================================================================
+\section{Đề 1}
+\label{sec:de1}
+
+\subsection*{Phần I. Lý thuyết ngắn}
+\begin{baitap}[title={Câu I.1 (đúng/sai, có giải thích)}]
+\begin{enumerate}[label=(\alph*)]
+  \item Nếu $\det A=10^{-20}$ thì $A$ gần suy biến.
+  \item Với $A$ có các cột độc lập, $\kappa_2(A^\top A)=\kappa_2(A)^2$.
+  \item Phân rã Cholesky cần chọn trụ để ổn định.
+  \item Gradient liên hợp (CG) dùng được cho mọi ma trận khả nghịch.
+\end{enumerate}
+\end{baitap}
+
+\begin{baitap}[title={Câu I.2}]
+Vì sao trong code ta viết \code{x = A\textbackslash b} mà không viết \code{x = inv(A)*b}? Nêu hai lý do.
+\end{baitap}
+
+\begin{baitap}[title={Câu I.3}]
+Phân biệt ``bài toán xấu'' (ill-conditioned) và ``thuật toán không ổn định''. Cho mỗi loại một ví dụ đã gặp trong môn.
+\end{baitap}
+
+\begin{baitap}[title={Câu I.4}]
+Trong PageRank, hệ số giảm chấn $\alpha$ (thường $0{,}85$) giải quyết vấn đề gì? Nó ảnh hưởng thế nào tới tốc độ của phương pháp luỹ thừa?
+\end{baitap}
+
+\subsection*{Phần II. Tính tay}
+\begin{baitap}[title={Câu II.1 (LU chọn trụ một phần)}]
+Cho $A=\begin{bmatrix}2&1&1\\4&3&3\\8&7&9\end{bmatrix}$, $\bb=\begin{bmatrix}4\\10\\24\end{bmatrix}$. Tìm $P$, $L$, $U$ với $PA=LU$ bằng khử Gauss chọn trụ một phần, rồi giải $A\bx=\bb$ bằng thế xuôi, thế ngược.
+\end{baitap}
+
+\begin{baitap}[title={Câu II.2 (Cholesky)}]
+Cho $B=\begin{bmatrix}4&2&-2\\2&10&2\\-2&2&6\end{bmatrix}$. Tìm $L$ tam giác dưới, đường chéo dương, với $B=LL^\top$. Từ đó kết luận $B$ có xác định dương không, và giải $B\bx=(4,14,6)^\top$.
+\end{baitap}
+
+\begin{baitap}[title={Câu II.3 (số điều kiện)}]
+Cho $C=\begin{bmatrix}1&2\\3&4\end{bmatrix}$. Tính $C^{-1}$, $\|C\|_\infty$, $\|C^{-1}\|_\infty$, $\kappa_\infty(C)$. Nếu vế phải $\bb$ bị sai lệch tương đối $10^{-3}$ (theo chuẩn $\infty$), nghiệm có thể sai lệch tương đối tối đa bao nhiêu?
+\end{baitap}
+
+\begin{baitap}[title={Câu II.4 (phương pháp luỹ thừa)}]
+Cho $M=\begin{bmatrix}2&1\\1&2\end{bmatrix}$, $\bv_0=(1,0)^\top$. Làm 2 bước luỹ thừa (chuẩn hoá theo chuẩn 2), mỗi bước tính thương Rayleigh $\lambda^{(k)}=\bv_k^\top M\bv_k$. Trị riêng thật là gì? Sai số giảm theo hệ số nào mỗi vòng?
+\end{baitap}
+
+\subsection*{Phần III. Code}
+\begin{baitap}[title={Câu III.1 (đọc code)}]
+\begin{lstlisting}
+function x = bi_an(A, b)
+  n = length(b); x = b;
+  for k = 1:n-1
+    for i = k+1:n
+      m = A(i,k) / A(k,k);
+      A(i,k:n) = A(i,k:n) - m * A(k,k:n);
+      x(i) = x(i) - m * x(k);
+    end
+  end
+  for i = n:-1:1
+    x(i) = (x(i) - A(i,i+1:n) * x(i+1:n)) / A(i,i);
+  end
+end
+\end{lstlisting}
+\begin{enumerate}[label=(\alph*)]
+  \item Hàm làm gì? Chi phí cỡ bao nhiêu flop?
+  \item Cho một ma trận $2\times2$ khả nghịch làm hàm \emph{hỏng hẳn} (chia cho 0).
+  \item Dự đoán \code{bi\_an([1e-20 1; 1 1], [1; 2])} và so với nghiệm đúng. Giải thích, và nêu cách sửa.
+\end{enumerate}
+\end{baitap}
+
+\begin{baitap}[title={Câu III.2 (viết code)}]
+Viết hàm Octave \code{[w, w0] = ridge\_qr(X, y, alpha)} giải Ridge (không phạt hệ số chặn) bằng QR của ma trận mở rộng, dùng hàm \code{qr} có sẵn và \emph{không} lập $X^\top X$. Chạy trên \code{diabetes.csv} với $\alpha=1$, in 3 hệ số đầu và $w_0$, rồi kiểm tra với \code{ridge\_cholesky} của bài 05.
+\end{baitap}
+
+% =====================================================================
+\section{Đề 2}
+\label{sec:de2}
+
+\subsection*{Phần I. Lý thuyết ngắn}
+\begin{baitap}[title={Câu I.1 (đúng/sai, có giải thích)}]
+\begin{enumerate}[label=(\alph*)]
+  \item Trong số học chính xác, Gram--Schmidt cổ điển và cải biên cho cùng $Q$, $R$.
+  \item Jacobi hội tụ với mọi ma trận đối xứng xác định dương.
+  \item $\|A\|_2=\sigma_1$, giá trị kỳ dị lớn nhất của $A$.
+  \item GMRES đòi hỏi ma trận đối xứng.
+\end{enumerate}
+\end{baitap}
+
+\begin{baitap}[title={Câu I.2}]
+Giá trị kỳ dị của $A$ là căn của trị riêng của $A^\top A$. Vì sao thư viện \emph{không} tính SVD bằng cách gọi \code{eig(A'*A)}?
+\end{baitap}
+
+\begin{baitap}[title={Câu I.3}]
+Một ma trận xđd có $\kappa=10^6$. Ước lượng tỉ số số vòng lặp cần thiết giữa giảm nhanh nhất và CG. Tiền điều kiện giúp gì?
+\end{baitap}
+
+\begin{baitap}[title={Câu I.4}]
+Nêu ba dấu hiệu cho thấy nên dùng phương pháp lặp thay vì phân rã trực tiếp.
+\end{baitap}
+
+\subsection*{Phần II. Tính tay}
+\begin{baitap}[title={Câu II.1 (bình phương tối thiểu bằng QR)}]
+Khớp đường thẳng $y=a+bt$ qua ba điểm $(0,1)$, $(1,2)$, $(2,4)$. (a) Lập $A$, $\bb$ và phân rã $A=QR$ rút gọn bằng Gram--Schmidt. (b) Giải $R\bx=Q^\top\bb$. (c) Tính phần dư và kiểm tra nó vuông góc với các cột của $A$.
+\end{baitap}
+
+\begin{baitap}[title={Câu II.2 (SVD)}]
+Cho $S=\begin{bmatrix}3&0\\4&5\end{bmatrix}$. Tìm các giá trị kỳ dị và vector kỳ dị (qua $S^\top S$, vì làm tay), $\kappa_2(S)$, và xấp xỉ hạng 1 tốt nhất $S_1$. Tính $\|S-S_1\|_2$.
+\end{baitap}
+
+\begin{baitap}[title={Câu II.3 (Jacobi và Gauss--Seidel)}]
+Cho $T=\begin{bmatrix}4&-1&0\\-1&4&-1\\0&-1&4\end{bmatrix}$, $\bb=(3,2,3)^\top$ (nghiệm đúng $(1,1,1)$). Từ $\bx_0=\bzero$, làm 2 vòng Jacobi và 2 vòng Gauss--Seidel. Tính bán kính phổ của ma trận lặp Jacobi (gợi ý: trị riêng của $T$ là $4-2\cos\frac{j\pi}{4}$, $j=1,2,3$).
+\end{baitap}
+
+\begin{baitap}[title={Câu II.4 (gradient liên hợp)}]
+Cho $K=\begin{bmatrix}4&1\\1&3\end{bmatrix}$, $\bb=(1,2)^\top$, $\bx_0=\bzero$. Làm 2 vòng CG. Vì sao vòng thứ hai cho nghiệm đúng?
+\end{baitap}
+
+\subsection*{Phần III. Code}
+\begin{baitap}[title={Câu III.1 (đọc code)}]
+\begin{lstlisting}
+n = 1000;  e = ones(n, 1);
+A = spdiags([-e 2*e -e], -1:1, n, n);
+b = A * ones(n, 1);
+tic; [x1, flag, relres, iter] = pcg(A, b, 1e-10, 2000); t1 = toc;
+tic; x2 = A \ b; t2 = toc;
+\end{lstlisting}
+\begin{enumerate}[label=(\alph*)]
+  \item $A$ là ma trận gì, lưu tốn bao nhiêu số? Nghiệm đúng là gì?
+  \item Biết $\kappa_2(A)\approx\frac{4(n+1)^2}{\pi^2}$, ước lượng số vòng \code{pcg}. Chạy thật cho \code{iter = 500}: giải thích vì sao đúng bằng $n/2$.
+  \item Cách nào nhanh hơn? Vì sao trong trường hợp này không cần phương pháp lặp?
+\end{enumerate}
+\end{baitap}
+
+\begin{baitap}[title={Câu III.2 (viết code)}]
+Viết hàm \code{[k, nl] = chon\_k(A, nguong)} trả về hạng $k$ nhỏ nhất sao cho xấp xỉ hạng $k$ giữ được tỉ lệ năng lượng $\ge$ \code{nguong}, chỉ gọi \code{svd} một lần và \emph{không} dựng $A_k$. Thử với \code{hilb(6)} và ngưỡng $0{,}999$.
+\end{baitap}
+
+% =====================================================================
+\section{Câu hỏi vấn đáp theo bài}
+\label{sec:vandap}
+
+Trả lời mỗi câu trong khoảng một phút, bằng lời, có ví dụ. Gợi ý trả lời ở mục~\ref{sec:goiyvd}.
+
+\paragraph{Bài 01--02.}
+\begin{enumerate}[label=\arabic*.]
+  \item \code{model.fit} và \code{model.predict} của hồi quy tuyến tính tương ứng với phép toán ma trận nào?
+  \item Nêu hai cách nhìn tích $A\bx$. Cách nào giải thích ``$A\bx=\bb$ có nghiệm $\iff\bb\in$ ảnh của $A$''?
+  \item Đa cộng tuyến là gì theo ngôn ngữ độc lập tuyến tính và hạng? Cho ví dụ.
+  \item Tính $(AB)\bx$ hay $A(B\bx)$ rẻ hơn khi $A,B$ là $n\times n$? Bao nhiêu flop mỗi cách?
+\end{enumerate}
+
+\paragraph{Bài 03.}
+\begin{enumerate}[label=\arabic*.,resume]
+  \item \code{0.1 + 0.2 == 0.3} trả về gì, vì sao? $\epsilon$ máy là gì?
+  \item Triệt tiêu (cancellation) là gì? Cho ví dụ và cách tránh.
+  \item Phát biểu định lý nhiễu $\frac{\|\delta\bx\|}{\|\bx\|}\le\kappa\frac{\|\delta\bb\|}{\|\bb\|}$ và quy tắc ``mất $\log_{10}\kappa$ chữ số''.
+  \item Vì sao Ridge (thêm $\alpha I$) làm bài toán ``dễ'' hơn về mặt số?
+\end{enumerate}
+
+\paragraph{Bài 04.}
+\begin{enumerate}[label=\arabic*.,resume]
+  \item Vì sao khử Gauss chính là phân rã $A=LU$? $L$ chứa gì?
+  \item Vì sao phải chọn trụ? Ví dụ trụ $10^{-20}$.
+  \item Lợi ích của việc ``phân rã một lần, giải nhiều lần''? Chi phí mỗi lần giải sau đó?
+\end{enumerate}
+
+\paragraph{Bài 05.}
+\begin{enumerate}[label=\arabic*.,resume]
+  \item Ma trận xác định dương là gì? Nêu ba cách kiểm tra.
+  \item Vì sao Cholesky rẻ gấp đôi LU và không cần chọn trụ?
+  \item Ma trận thưa lưu thế nào (CSR)? ``Điền đầy'' là gì?
+  \item Thuật toán Thomas giải hệ gì, chi phí bao nhiêu? Một ứng dụng KHDL.
+\end{enumerate}
+
+\paragraph{Bài 06.}
+\begin{enumerate}[label=\arabic*.,resume]
+  \item Bình phương tối thiểu là bài toán hình chiếu: giải thích bằng hình.
+  \item Vì sao phương trình chuẩn nguy hiểm khi $\kappa(A)$ lớn?
+  \item Gram--Schmidt cổ điển và cải biên khác nhau ở đâu? Householder hơn ở điểm nào?
+  \item Viết Ridge thành một bài bình phương tối thiểu thông thường.
+\end{enumerate}
+
+\paragraph{Bài 07.}
+\begin{enumerate}[label=\arabic*.,resume]
+  \item Vector riêng là gì về hình học? Vì sao máy không tính trị riêng qua đa thức đặc trưng?
+  \item Phương pháp luỹ thừa hội tụ về đâu, nhanh cỡ nào? Thương Rayleigh dùng để làm gì?
+  \item PageRank là vector riêng của ma trận nào? Vì sao không lập ma trận đó?
+  \item Định lý phổ nói gì về ma trận đối xứng? Liên hệ với xác định dương.
+\end{enumerate}
+
+\paragraph{Bài 08.}
+\begin{enumerate}[label=\arabic*.,resume]
+  \item Hình học của SVD: ``xoay -- co giãn -- xoay''. Ảnh của đường tròn đơn vị là gì?
+  \item Phát biểu Eckart--Young. Áp dụng vào nén ảnh thế nào?
+  \item PCA là SVD của ma trận nào? Vì sao phải trung tâm hoá?
+  \item Giả nghịch đảo và nghiệm chuẩn nhỏ nhất: khi nào cần? Liên hệ với \code{LinearRegression}.
+\end{enumerate}
+
+\paragraph{Bài 09.}
+\begin{enumerate}[label=\arabic*.,resume]
+  \item Khung tách $A=M-N$: Jacobi, Gauss--Seidel chọn $M$ thế nào?
+  \item Điều kiện hội tụ? Vì sao chéo trội đủ để Jacobi hội tụ?
+  \item Vì sao Gauss--Seidel cần $\sim N^2$ vòng trên Poisson 2D lưới $N\times N$? SOR cải thiện thế nào?
+  \item Tiêu chí dừng theo phần dư: vì sao phần dư nhỏ chưa chắc nghiệm đúng?
+\end{enumerate}
+
+\paragraph{Bài 10.}
+\begin{enumerate}[label=\arabic*.,resume]
+  \item Vì sao giải $A\bx=\bb$ ($A$ xđd) tương đương cực tiểu $\frac12\bx^\top A\bx-\bb^\top\bx$?
+  \item Gradient descent zig-zag khi nào? CG khắc phục thế nào?
+  \item GMRES làm gì trong mỗi vòng? Vì sao phải khởi động lại?
+  \item \code{Ridge(solver="sparse\_cg")} và \code{"lsqr"} khác nhau ở đâu? Vì sao chuẩn hoá đặc trưng giúp chúng?
+\end{enumerate}
+
+\paragraph{Bài 11.}
+\begin{enumerate}[label=\arabic*.,resume]
+  \item Đi qua sơ đồ quyết định cho: ma trận $10^6\times10^6$ thưa, đối xứng xác định dương.
+  \item Trong dự án 1, vì sao Cholesky kém chính xác hơn QR khi $\alpha$ nhỏ, nhưng vẫn là mặc định của \code{Ridge}?
+  \item Trong dự án 3, vì sao giải PageRank trực tiếp chậm hơn lặp, dù ma trận chỉ $5000\times5000$?
+  \item \code{PCA(svd\_solver="randomized")} đúng tới bao nhiêu chữ số? Khi nào chấp nhận được?
+\end{enumerate}
+
+% =====================================================================
+\section{Đáp án}
+\label{sec:dapan}
+
+\subsection{Đáp án Đề 1}
+
+\begin{loigiai}[title={I.1}]
+\begin{enumerate}[label=(\alph*)]
+  \item \textbf{Sai.} $A=0{,}1I_{20}$ có $\det A=10^{-20}$ nhưng $\kappa(A)=1$ --- hoàn hảo. Định thức đổi theo thang đo ($\det(cA)=c^n\det A$); đo gần suy biến bằng $\kappa$ hoặc $\sigma_{\min}/\sigma_{\max}$ (bài 04, mục ``Định thức qua LU'').
+  \item \textbf{Đúng.} Nếu $A=U\Sigma V^\top$ thì $A^\top A=V\Sigma^2V^\top$, giá trị kỳ dị là $\sigma_i^2$, nên $\kappa_2(A^\top A)=\sigma_1^2/\sigma_n^2=\kappa_2(A)^2$ (bài 06).
+  \item \textbf{Sai.} Với $A$ xđd, $|\ell_{ij}|\le\sqrt{a_{ii}}$: các phần tử của $L$ không thể ``nổ'', nên Cholesky ổn định không cần trụ (bài 05).
+  \item \textbf{Sai.} CG cần $A$ đối xứng xác định dương (để có ``cái bát'' và hướng liên hợp-$A$). Ma trận không đối xứng: GMRES; hoặc CG trên phương trình chuẩn (LSQR) (bài 10).
+\end{enumerate}
+\end{loigiai}
+
+\begin{loigiai}[title={I.2}]
+(1) \textbf{Đắt hơn}: tính $A^{-1}$ tốn $\approx2n^3$ flop (LU rồi giải $n$ vế phải) và thêm $2n^2$ để nhân, so với $\frac23n^3+2n^2$ của \code{A\textbackslash b} --- gấp khoảng 3 lần. (2) \textbf{Kém chính xác hơn}: sai số làm tròn khi lập $A^{-1}$ rồi nhân thường lớn hơn và không có tính ổn định lùi như LU chọn trụ; với $A$ thưa, $A^{-1}$ còn \emph{đặc} (tốn bộ nhớ $n^2$) trong khi \code{\textbackslash} giữ được tính thưa (bài 02, 04, 05).
+\end{loigiai}
+
+\begin{loigiai}[title={I.3}]
+\textbf{Bài toán xấu}: chính dữ liệu làm nghiệm nhạy cảm --- $\kappa$ lớn --- \emph{mọi} thuật toán đều mất chữ số. Ví dụ: hệ Hilbert, Vandermonde/\code{PolynomialFeatures} bậc cao, đặc trưng \code{sex}$^2$ trùng lặp ở dự án 1. \textbf{Thuật toán không ổn định}: bài toán tốt nhưng cách tính khuếch đại sai số. Ví dụ: LU không chọn trụ với trụ $10^{-20}$ (bài 04), công thức nghiệm bậc hai bị triệt tiêu, phương sai một lượt (bài 03), Gram--Schmidt cổ điển (bài 06). Cách phân biệt: đổi sang thuật toán ổn định (QR, chọn trụ); nếu kết quả tốt lên hẳn thì lỗi do thuật toán.
+\end{loigiai}
+
+\begin{loigiai}[title={I.4}]
+Không có giảm chấn, người lướt web có thể kẹt trong nhóm trang chỉ trỏ vào nhau hoặc đồ thị không liên thông: vector dừng không duy nhất, luỹ thừa có thể không hội tụ. Với xác suất $1-\alpha$ ``nhảy ngẫu nhiên'', ma trận Google có mọi phần tử dương; định lý Perron cho nghiệm duy nhất, dương, và $|\lambda_2(G)|\le\alpha$. Vì thế luỹ thừa hội tụ ít nhất như $\alpha^k$: $\alpha=0{,}85$ cần $\le\log10^{-10}/\log0{,}85\approx142$ vòng; $\alpha\to1$ có thể chậm hơn nhiều (bài 07; dự án 3 cho thấy trên đồ thị cụ thể thường nhanh hơn cận này).
+\end{loigiai}
+
+\begin{loigiai}[title={II.1}]
+\textbf{Bước 1.} Cột 1: trụ lớn nhất là $8$ (hàng 3) $\Rightarrow$ đổi hàng 1 $\leftrightarrow$ 3: $\begin{bmatrix}8&7&9\\4&3&3\\2&1&1\end{bmatrix}$. Hệ số nhân $\ell_{21}=\frac48=0{,}5$, $\ell_{31}=\frac28=0{,}25$:
+\begin{align*}
+\text{hàng 2}&: (4,3,3)-0{,}5\,(8,7,9)=(0,\,-0{,}5,\,-1{,}5),\\
+\text{hàng 3}&: (2,1,1)-0{,}25\,(8,7,9)=(0,\,-0{,}75,\,-1{,}25).
+\end{align*}
+\textbf{Bước 2.} Cột 2 (từ hàng 2): $|-0{,}75|>|-0{,}5|$ $\Rightarrow$ đổi hàng 2 $\leftrightarrow$ 3 (đổi cả hệ số nhân đã lưu). $\ell_{32}=\frac{-0{,}5}{-0{,}75}=\frac23$; hàng 3: $-1{,}5-\frac23(-1{,}25)=-\frac23$. Thứ tự hàng cuối: $(3,1,2)$:
+\[
+P=\begin{bmatrix}0&0&1\\1&0&0\\0&1&0\end{bmatrix},\quad
+L=\begin{bmatrix}1&0&0\\0{,}25&1&0\\0{,}5&\frac23&1\end{bmatrix},\quad
+U=\begin{bmatrix}8&7&9\\0&-0{,}75&-1{,}25\\0&0&-\frac23\end{bmatrix}.
+\]
+\textbf{Bước 3.} $P\bb=(24,4,10)$. Thế xuôi $L\by=P\bb$: $y_1=24$, $y_2=4-0{,}25\cdot24=-2$, $y_3=10-0{,}5\cdot24-\frac23(-2)=-\frac23$. Thế ngược $U\bx=\by$: $x_3=1$, $x_2=\frac{-2+1{,}25}{-0{,}75}=1$, $x_1=\frac{24-7-9}{8}=1$. Vậy $\bx=(1,1,1)$.
+\begin{lstlisting}
+A = [2 1 1; 4 3 3; 8 7 9];  [L, U, P] = lu(A),  x = A \ [4;10;24]
+\end{lstlisting}
+\begin{ketqua}
+L =  1  0  0;  0.25  1  0;  0.5  0.666667  1
+U =  8  7  9;  0  -0.75  -1.25;  0  0  -0.666667
+P =  0 0 1;  1 0 0;  0 1 0          x = 1 1 1
+\end{ketqua}
+(Kết quả Octave in gọn lại trên ít dòng.)
+\end{loigiai}
+
+\begin{loigiai}[title={II.2}]
+Theo cột: $\ell_{11}=\sqrt4=2$; $\ell_{21}=\frac22=1$; $\ell_{31}=\frac{-2}{2}=-1$. $\ell_{22}=\sqrt{10-1^2}=3$; $\ell_{32}=\frac{2-(-1)(1)}{3}=1$. $\ell_{33}=\sqrt{6-(-1)^2-1^2}=2$.
+\[
+L=\begin{bmatrix}2&0&0\\1&3&0\\-1&1&2\end{bmatrix}.
+\]
+Mọi số dưới căn dương nên $B$ \textbf{xác định dương}. Giải $L\by=(4,14,6)$: $y_1=2$, $y_2=\frac{14-2}{3}=4$, $y_3=\frac{6+2-4}{2}=2$. Rồi $L^\top\bx=\by$: $x_3=1$, $x_2=\frac{4-1}{3}=1$, $x_1=\frac{2-1+1}{2}=1$. Octave: \code{chol(B)'} cho đúng $L$ trên, \code{B\textbackslash[4;14;6]} cho $(1,1,1)$.
+\end{loigiai}
+
+\begin{loigiai}[title={II.3}]
+$\det C=-2$, $C^{-1}=\frac1{-2}\begin{bmatrix}4&-2\\-3&1\end{bmatrix}=\begin{bmatrix}-2&1\\1{,}5&-0{,}5\end{bmatrix}$. $\|C\|_\infty=\max(3,7)=7$; $\|C^{-1}\|_\infty=\max(3,\,2)=3$; $\kappa_\infty=21$ (Octave: \code{cond(C, inf)} $=21$). Sai lệch tương đối của nghiệm $\le21\cdot10^{-3}=2{,}1\%$.
+\end{loigiai}
+
+\begin{loigiai}[title={II.4}]
+Bước 1: $M\bv_0=(2,1)$, chuẩn $\sqrt5$: $\bv_1=(2,1)/\sqrt5=(0{,}894427,\,0{,}447214)$. Thương Rayleigh (tính với vector chưa chuẩn hoá rồi chia cho bình phương chuẩn): $M(2,1)=(5,4)$, $\lambda^{(1)}=\frac{(2,1)\cdot(5,4)}{5}=\frac{14}{5}=2{,}8$.
+Bước 2: $\bv_2=(5,4)/\sqrt{41}=(0{,}780869,\,0{,}624695)$; $M(5,4)=(14,13)$, $\lambda^{(2)}=\frac{(5,4)\cdot(14,13)}{41}=\frac{122}{41}=2{,}975610$.
+Trị riêng thật: $3$ (vector $(1,1)/\sqrt2$) và $1$. Sai số vector giảm theo $|\lambda_2/\lambda_1|=\frac13$ mỗi vòng; với ma trận đối xứng, sai số thương Rayleigh giảm theo $\frac19$: $3-2{,}8=0{,}2$, $3-2{,}9756=0{,}0244$ (tỉ số $\approx\frac18$), vòng 3 cho $2{,}997260$ (sai số $0{,}0027$, tỉ số $\approx\frac19$). Số liệu khớp với vòng lặp Octave.
+\end{loigiai}
+
+\begin{loigiai}[title={III.1}]
+\begin{enumerate}[label=(\alph*)]
+  \item Khử Gauss \textbf{không chọn trụ} (áp đồng thời lên vế phải), rồi thế ngược: giải $A\bx=\bb$. Chi phí $\approx\frac23n^3$ (khử) $+n^2$ (thế ngược).
+  \item $A=\begin{bmatrix}0&1\\1&0\end{bmatrix}$: khả nghịch nhưng $A(1,1)=0$ $\Rightarrow$ \code{m = A(2,1)/0} $=$ \code{Inf}, kết quả \code{NaN}.
+  \item Chạy thật:
+\begin{lstlisting}
+x = bi_an([1e-20 1; 1 1], [1; 2])'
+x = [1e-20 1; 1 1] \ [1; 2]
+\end{lstlisting}
+\begin{ketqua}
+x =
+     0     1
+x =
+     1
+     1
+\end{ketqua}
+  Nghiệm đúng $\approx(1,1)$, hàm trả về $(0,1)$ --- sai hoàn toàn ở $x_1$. Hệ số nhân $m=10^{20}$; $a_{22}=1-10^{20}$ làm tròn thành $-10^{20}$, $b_2=2-10^{20}\to-10^{20}$: thông tin ``1'' và ``2'' bị nuốt (bài 04, mục ``Chọn trụ: vì sao máy phải đổi hàng''). Sửa: \textbf{chọn trụ một phần} (đổi hàng có $|a_{ik}|$ lớn nhất lên), như \code{lu\_tru\_mot\_phan} --- hoặc đơn giản dùng \code{A\textbackslash b}.
+\end{enumerate}
+\end{loigiai}
+
+\begin{loigiai}[title={III.2}]
+\begin{lstlisting}
+function [w, w0] = ridge_qr(X, y, alpha)
+  mx = mean(X, 1);  my = mean(y);
+  Xc = X - mx;      yc = y - my;                 % trung tâm hoá: tách w0
+  p = size(X, 2);
+  [Q, R] = qr([Xc; sqrt(alpha) * eye(p)], 0);    % QR rút gọn của ma trận mở rộng
+  w = R \ (Q' * [yc; zeros(p, 1)]);              % thế ngược
+  w0 = my - mx * w;
+end
+\end{lstlisting}
+\begin{lstlisting}
+D = csvread('code/diabetes.csv');  X = D(:,1:10);  y = D(:,11);
+[w, w0] = ridge_qr(X, y, 1.0);  printf('%.4f ', w(1:3));  printf('\nw0 = %.4f\n', w0);
+addpath('../05_cholesky_thua/code');
+[wc, w0c] = ridge_cholesky(X, y, 1.0);  printf('lech %.1e\n', norm(w - wc));
+\end{lstlisting}
+\begin{ketqua}
+29.4661 -83.1543 306.3527
+w0 = 152.1335
+lech 1.3e-12
+\end{ketqua}
+Hai cách trùng tới $10^{-12}$ (ở $\alpha=1$ bài toán dễ, $\kappa$ nhỏ). Điểm chấm: trung tâm hoá đúng (không phạt $w_0$), dùng \code{qr(\dots,0)} dạng rút gọn, không lập \code{X'*X}.
+\end{loigiai}
+
+\subsection{Đáp án Đề 2}
+
+\begin{loigiai}[title={I.1}]
+\begin{enumerate}[label=(\alph*)]
+  \item \textbf{Đúng.} Hai bản chỉ khác thứ tự trừ hình chiếu; trong số học chính xác cho cùng kết quả. Trên máy, bản cải biên giữ trực giao tốt hơn nhiều (bài 06).
+  \item \textbf{Sai.} Gauss--Seidel hội tụ với mọi ma trận đối xứng xđd; Jacobi thì không chắc. Phản ví dụ: $\begin{bmatrix}1&0{,}9&0{,}9\\0{,}9&1&0{,}9\\0{,}9&0{,}9&1\end{bmatrix}$ xđd (trị riêng $2{,}8;\,0{,}1;\,0{,}1$) nhưng ma trận lặp Jacobi $I-A$ có trị riêng $-1{,}8$, $\rho>1$ (bài 09).
+  \item \textbf{Đúng.} $\|A\bx\|_2^2=\sum\sigma_i^2(\bv_i^\top\bx)^2\le\sigma_1^2\|\bx\|^2$, đạt dấu bằng tại $\bx=\bv_1$ (bài 08).
+  \item \textbf{Sai.} GMRES dùng cho ma trận bất kỳ khả nghịch; chính vì không giả thiết đối xứng mà nó phải lưu toàn bộ cơ sở Krylov (bài 10).
+\end{enumerate}
+\end{loigiai}
+
+\begin{loigiai}[title={I.2}]
+Lập $A^\top A$ bình phương số điều kiện: các $\sigma_i$ nhỏ (cỡ $\sqrt\epsilon\,\sigma_1$ trở xuống) bị làm tròn mất hoàn toàn --- $\sigma_i^2<\epsilon\sigma_1^2$ chìm trong sai số. Thuật toán SVD thật (Golub--Kahan: song chéo hoá bằng Householder rồi lặp QR) làm việc trực tiếp trên $A$ bằng phép biến đổi trực giao, giữ sai số $\sim\epsilon\sigma_1$ cho mọi $\sigma_i$ (bài 08). (Ngoại lệ có chủ đích: \code{PCA(svd\_solver="covariance\_eigh")} chỉ cần các hướng lớn.)
+\end{loigiai}
+
+\begin{loigiai}[title={I.3}]
+Giảm nhanh nhất cần $\sim\kappa=10^6$ vòng (mỗi vòng giảm sai số theo $\frac{\kappa-1}{\kappa+1}$), CG cần $\sim\sqrt\kappa=10^3$ vòng (hệ số $\frac{\sqrt\kappa-1}{\sqrt\kappa+1}$): tỉ số khoảng $1000$ lần. Tiền điều kiện thay $A$ bằng $M^{-1}A$ có $\kappa$ nhỏ hơn hoặc trị riêng tụ cụm (bát tròn hơn), giảm số vòng; giá phải trả là mỗi vòng giải thêm một hệ $M\bz=\br$ dễ (đường chéo, \code{ichol}) (bài 10).
+\end{loigiai}
+
+\begin{loigiai}[title={I.4}]
+(1) Ma trận rất lớn và thưa, phân rã gây điền đầy vượt bộ nhớ (lưới 3D, đồ thị web --- dự án 3: $33\,664\to1{,}9$ triệu phần tử). (2) Chỉ biết cách nhân $A\bv$ (toán tử, ví dụ $X^\top X+\alpha I$ với $X$ thưa) mà không có ma trận. (3) Chỉ cần nghiệm gần đúng (độ chính xác $10^{-4}$ đủ cho mô hình) hoặc có nghiệm đoán ban đầu tốt (khởi động ấm) --- và $\kappa$ vừa phải hoặc có tiền điều kiện tốt.
+\end{loigiai}
+
+\begin{loigiai}[title={II.1}]
+(a) $A=\begin{bmatrix}1&0\\1&1\\1&2\end{bmatrix}$, $\bb=(1,2,4)$. Cột 1: $r_{11}=\sqrt3$, $\mathbf q_1=\frac1{\sqrt3}(1,1,1)$. $r_{12}=\mathbf q_1^\top\mathbf a_2=\frac{3}{\sqrt3}=\sqrt3$; $\mathbf a_2-r_{12}\mathbf q_1=(0,1,2)-(1,1,1)=(-1,0,1)$, $r_{22}=\sqrt2$, $\mathbf q_2=\frac1{\sqrt2}(-1,0,1)$.
+\[
+Q=\begin{bmatrix}\frac1{\sqrt3}&-\frac1{\sqrt2}\\\frac1{\sqrt3}&0\\\frac1{\sqrt3}&\frac1{\sqrt2}\end{bmatrix},\qquad
+R=\begin{bmatrix}\sqrt3&\sqrt3\\0&\sqrt2\end{bmatrix}.
+\]
+(b) $Q^\top\bb=\big(\frac7{\sqrt3},\,\frac3{\sqrt2}\big)$. Thế ngược: $b=\frac{3/\sqrt2}{\sqrt2}=1{,}5$; $a=\frac{7/\sqrt3-\sqrt3\cdot1{,}5}{\sqrt3}=\frac73-1{,}5=\frac56$. Đường thẳng $y=\frac56+1{,}5t$.
+(c) Dự đoán $(0{,}8\overline3;\,2{,}\overline3;\,3{,}8\overline3)$, phần dư $\br=\bb-A\bx=\big(\frac16,-\frac13,\frac16\big)$. Kiểm tra: $(1,1,1)\cdot\br=0$, $(0,1,2)\cdot\br=-\frac13+\frac13=0$ \checkmark.
+Octave \code{[Q,R] = qr(A,0)} cho $Q$, $R$ như trên nhưng \emph{đổi dấu} ($r_{11}=-1{,}7321$, $r_{22}=-1{,}4142$): QR duy nhất chỉ khi quy định đường chéo $R$ dương; nghiệm \code{A\textbackslash b} $=(0{,}8333;\,1{,}5)$ không đổi.
+\end{loigiai}
+
+\begin{loigiai}[title={II.2}]
+$S^\top S=\begin{bmatrix}25&20\\20&25\end{bmatrix}$, trị riêng $45$ và $5$ (vết 50, định thức 225), vector riêng $\bv_1=\frac1{\sqrt2}(1,1)$, $\bv_2=\frac1{\sqrt2}(-1,1)$. Vậy $\sigma_1=\sqrt{45}=3\sqrt5\approx6{,}7082$, $\sigma_2=\sqrt5\approx2{,}2361$, $\kappa_2=3$.
+$\mathbf u_1=S\bv_1/\sigma_1=\frac{(3,9)/\sqrt2}{3\sqrt5}=\frac1{\sqrt{10}}(1,3)$, $\mathbf u_2=S\bv_2/\sigma_2=\frac{(-3,1)/\sqrt2}{\sqrt5}=\frac1{\sqrt{10}}(-3,1)$.
+\[
+S_1=\sigma_1\mathbf u_1\bv_1^\top=3\sqrt5\cdot\frac{1}{\sqrt{20}}\begin{bmatrix}1&1\\3&3\end{bmatrix}=\begin{bmatrix}1{,}5&1{,}5\\4{,}5&4{,}5\end{bmatrix},\qquad \|S-S_1\|_2=\sigma_2=\sqrt5.
+\]
+Octave \code{svd} cho $\sigma=(6{,}70820;\,2{,}23607)$, $U$, $V$ như trên (khác dấu), và \code{A1} $=[1{,}5\ 1{,}5;\ 4{,}5\ 4{,}5]$.
+\end{loigiai}
+
+\begin{loigiai}[title={II.3}]
+\textbf{Jacobi} ($x_i\leftarrow(b_i-\sum_{j\ne i}a_{ij}x_j)/4$, dùng toàn giá trị cũ): $\bx_1=(0{,}75;\ 0{,}5;\ 0{,}75)$; $\bx_2=\big(\frac{3+0{,}5}4,\frac{2+0{,}75+0{,}75}4,\frac{3+0{,}5}4\big)=(0{,}875;\ 0{,}875;\ 0{,}875)$.
+
+\textbf{Gauss--Seidel} (dùng ngay giá trị mới): vòng 1: $x_1=0{,}75$, $x_2=\frac{2+0{,}75}4=0{,}6875$, $x_3=\frac{3+0{,}6875}4=0{,}921875$. Vòng 2: $x_1=\frac{3+0{,}6875}4=0{,}921875$, $x_2=\frac{2+0{,}921875+0{,}921875}4=0{,}9609375$, $x_3=\frac{3+0{,}9609375}4=0{,}990234375$.
+
+Bán kính phổ: $G_J=I-D^{-1}T$ có trị riêng $1-\frac{\lambda_j(T)}4=\frac{2\cos(j\pi/4)}{4}$, lớn nhất $\frac{\sqrt2}{4}\approx0{,}3536$. Octave cho $\rho(G_J)=0{,}35355$, $\rho(G_{GS})=0{,}125=\rho(G_J)^2$: Gauss--Seidel nhanh gấp đôi (tính theo số vòng), khớp với bảng trên (sai số lớn nhất sau 2 vòng: $0{,}125$ so với $0{,}078$).
+\end{loigiai}
+
+\begin{loigiai}[title={II.4}]
+$\br_0=\bp_0=(1,2)$, $\br_0^\top\br_0=5$. $K\bp_0=(6,7)$, $\bp_0^\top K\bp_0=20$, $\alpha_0=\frac5{20}=0{,}25$. $\bx_1=(0{,}25;\ 0{,}5)$, $\br_1=(1,2)-0{,}25(6,7)=(-0{,}5;\ 0{,}25)$, $\br_1^\top\br_1=0{,}3125$.
+$\beta_0=\frac{0{,}3125}{5}=0{,}0625$, $\bp_1=\br_1+\beta_0\bp_0=(-0{,}4375;\ 0{,}375)$. $K\bp_1=(-1{,}375;\ 0{,}6875)$, $\bp_1^\top K\bp_1=0{,}859375$, $\alpha_1=\frac{0{,}3125}{0{,}859375}=\frac4{11}$. $\bx_2=\bx_1+\frac4{11}\bp_1=\big(\frac1{11},\frac7{11}\big)\approx(0{,}090909;\ 0{,}636364)$. Kiểm tra: $K\bx_2=\big(\frac{4+7}{11},\frac{1+21}{11}\big)=(1,2)$ \checkmark.
+Lý do: CG tìm nghiệm tốt nhất trong không gian Krylov $\mathcal K_k$; với $n=2$, $\mathcal K_2=\R^2$, nên (trong số học chính xác) CG xong sau tối đa $n$ vòng. Octave in \code{|r| = 5.59e-01} sau vòng 1 và \code{0.00e+00} sau vòng 2.
+\end{loigiai}
+
+\begin{loigiai}[title={III.1}]
+\begin{enumerate}[label=(\alph*)]
+  \item Ma trận ba đường chéo $(-1,2,-1)$ của truyền nhiệt 1D (bài 05), đối xứng xác định dương; lưu thưa $3n-2=2998$ số thay vì $10^6$. \code{b = A*ones(n,1)} nên nghiệm đúng là $\bone$.
+  \item $\kappa\approx\frac{4\cdot1001^2}{\pi^2}\approx4{,}1\cdot10^5$, $\sqrt\kappa\approx640$; ước lượng vài trăm đến một nghìn vòng. Thực tế:
+\begin{ketqua}
+pcg: flag 0, 500 vong, 0.0778 s; \: 0.0001 s; sai so 3.4e-14 1.3e-13
+\end{ketqua}
+  Đúng $500=n/2$ vòng: CG hội tụ sau số vòng bằng số trị riêng ``có mặt'' trong $\bb$. Vì $\bb=A\bone$ (và nghiệm $\bone$) \emph{đối xứng} qua tâm lưới, nó chỉ chứa các vector riêng đối xứng ($\sin\frac{j\pi i}{n+1}$ với $j$ lẻ) --- đúng $500$ cái.
+  \item \code{A\textbackslash b} nhanh hơn hàng trăm lần: Octave nhận ra ma trận băng và dùng khử kiểu Thomas $O(n)$, không điền đầy. Ma trận ba đường chéo (1D) luôn nên giải trực tiếp; lặp chỉ đáng khi 2D/3D lớn hoặc chỉ biết phép nhân. (Thời gian phụ thuộc máy.)
+\end{enumerate}
+\end{loigiai}
+
+\begin{loigiai}[title={III.2}]
+\begin{lstlisting}
+function [k, nl] = chon_k(A, nguong)
+  s  = svd(A);                       % chỉ cần giá trị kỳ dị, không cần U, V
+  nl = cumsum(s.^2) / sum(s.^2);     % năng lượng giữ lại của A_1, A_2, ...
+  k  = find(nl >= nguong, 1);        % hạng nhỏ nhất đạt ngưỡng
+  nl = nl(k);
+end
+\end{lstlisting}
+\begin{lstlisting}
+s = svd(hilb(6))'
+[k, nl] = chon_k(hilb(6), 0.999)
+\end{lstlisting}
+\begin{ketqua}
+s =
+   1.6189   0.24236   0.016322   0.00061575   1.2571e-05   1.0828e-07
+k = 2
+nl = 0.99990045
+\end{ketqua}
+Hạng 1 giữ $97{,}80\%$, hạng 2 giữ $99{,}990\%$. Ý chính: nhờ Eckart--Young, năng lượng của $A_k$ là $\sum_{i\le k}\sigma_i^2/\sum\sigma_i^2$ --- không cần dựng $A_k$ (như dự án 2 tìm $k=32$ cho PSNR 30 dB).
+\end{loigiai}
+
+\subsection{Gợi ý trả lời câu hỏi vấn đáp}
+\label{sec:goiyvd}
+{\small
+\begin{enumerate}[label=\arabic*.]
+  \item \code{predict}: nhân $X\bw$ (mỗi dòng một tích vô hướng). \code{fit}: giải (gần đúng) hệ $X\bw\approx\by$ --- bình phương tối thiểu (bài 01).
+  \item Theo hàng: mỗi $b_i$ là tích vô hướng hàng $i$ với $\bx$. Theo cột: $A\bx=\sum x_j\mathbf a_j$, trộn các cột. Cách theo cột cho thấy $A\bx$ luôn nằm trong span các cột (ảnh), nên có nghiệm $\iff\bb\in$ ảnh (bài 02).
+  \item Một cột là tổ hợp tuyến tính (gần đúng) của các cột khác $\Rightarrow$ cột phụ thuộc, hạng nhỏ hơn số cột, $X^\top X$ suy biến. Ví dụ: giá USD và giá VND; \code{sex} và \code{sex}$^2$ ở dự án 1.
+  \item $A(B\bx)$: hai phép nhân ma trận--vector, $4n^2$ flop. $(AB)\bx$: $2n^3+2n^2$. Với $n=1000$: khác nhau 500 lần (bài 02).
+  \item \code{false}: $0{,}1$ không biểu diễn đúng trong hệ nhị phân; tổng bị làm tròn khác $0{,}3$. $\epsilon\approx2{,}2\cdot10^{-16}$ là khoảng cách từ 1 tới số máy kế tiếp; sai số làm tròn tương đối $\le\epsilon/2$ (bài 03).
+  \item Trừ hai số gần bằng nhau: chữ số đầu triệt tiêu, sai số làm tròn cũ chiếm phần lớn kết quả. Ví dụ $\sqrt{x+1}-\sqrt x$ với $x$ lớn, nghiệm bậc hai $-b+\sqrt{b^2-4ac}$, phương sai một lượt. Tránh bằng biến đổi đại số (nhân liên hợp, công thức Viète, Welford) (bài 03).
+  \item Sai lệch tương đối của nghiệm $\le\kappa\times$ sai lệch tương đối của dữ liệu. Dữ liệu có $\approx16$ chữ số đúng thì nghiệm còn khoảng $16-\log_{10}\kappa$ (bài 03).
+  \item $\kappa(X^\top X+\alpha I)=\frac{\sigma_1^2+\alpha}{\sigma_n^2+\alpha}$ giảm mạnh khi $\sigma_n^2\ll\alpha$; ma trận luôn xđd, Cholesky luôn chạy (bài 03, 05).
+  \item Mỗi bước khử là nhân trái với ma trận khử $E_k$ tam giác dưới; $U=E_{n-1}\cdots E_1A$ nên $A=LU$ với $L=E_1^{-1}\cdots E_{n-1}^{-1}$, chứa đúng các hệ số nhân $\ell_{ik}$ dưới đường chéo (bài 04).
+  \item Trụ nhỏ $\Rightarrow$ hệ số nhân khổng lồ $\Rightarrow$ phần tử $U$ lớn, sai số làm tròn nuốt dữ liệu. Ví dụ \code{bi\_an} ở Đề 1, III.1. Chọn trụ một phần giữ $|\ell_{ik}|\le1$ (bài 04).
+  \item Phân rã $\frac23n^3$ một lần; mỗi vế phải sau đó chỉ $2n^2$ (thế xuôi, thế ngược). Dùng khi nhiều vế phải: dự đoán nhiều cột, luỹ thừa nghịch đảo, Gaussian process (bài 04, 07).
+  \item $\bx^\top A\bx>0$ với mọi $\bx\ne\bzero$ (``cái bát''). Kiểm tra: mọi trị riêng $>0$; mọi trụ (không đổi hàng) $>0$; mọi định thức con chính góc $>0$; \code{chol} chạy được (bài 05).
+  \item Đối xứng nên chỉ tính một nửa ($L$ thay cho cả $L$, $U$): $\frac13n^3$. $\ell_{jj}^2\le a_{jj}$ và $|\ell_{ij}|\le\sqrt{a_{ii}}$: phần tử không tăng trưởng, không cần trụ (bài 05).
+  \item CSR: ba mảng (giá trị, chỉ số cột, vị trí đầu hàng), khoảng $12\,\nnz$ byte; nhân $A\bv$ tốn $O(\nnz)$. Điền đầy: vị trí 0 của $A$ thành khác 0 trong $L$, $U$ khi phân rã (bài 05; dự án 3: gấp 56 lần).
+  \item Hệ ba đường chéo; $8n$ flop, bộ nhớ $O(n)$. Ứng dụng: làm trơn chuỗi thời gian Whittaker/Hodrick--Prescott, truyền nhiệt 1D, spline (bài 05).
+  \item $A\bx$ chạy khắp ảnh của $A$; điểm gần $\bb$ nhất là hình chiếu vuông góc, nên phần dư $\bb-A\bx$ vuông góc với mọi cột: $A^\top(\bb-A\bx)=\bzero$ --- phương trình chuẩn (bài 06).
+  \item $\kappa(A^\top A)=\kappa(A)^2$: mất gấp đôi số chữ số; $\kappa(A)=10^8$ thì phương trình chuẩn vô nghĩa còn QR giữ được 8 chữ số (bài 06; dự án 1).
+  \item Cổ điển chiếu cột gốc $\mathbf a_k$ lên mọi $\mathbf q_j$ cùng lúc; cải biên trừ dần từ cột đã được làm sạch, giữ trực giao tốt hơn ($\sim\kappa\epsilon$ thay vì $\sim\kappa^2\epsilon$). Householder dùng phép phản xạ trực giao: $Q$ trực giao tới $\epsilon$ bất kể $\kappa$ (bài 06).
+  \item $\|X\bw-\by\|^2+\alpha\|\bw\|^2=\left\|\begin{bmatrix}X\\\sqrt\alpha I\end{bmatrix}\bw-\begin{bmatrix}\by\\\bzero\end{bmatrix}\right\|^2$ (bài 06).
+  \item Hướng mà $A$ chỉ co giãn, không xoay: $A\bv=\lambda\bv$. Nghiệm của đa thức rất nhạy với hệ số (ví dụ Wilkinson), và tính hệ số đa thức đã tốn kém; máy dùng thuật toán QR (bài 07).
+  \item Về vector riêng của trị riêng có $|\lambda|$ lớn nhất, sai số giảm theo $|\lambda_2/\lambda_1|^k$. Thương Rayleigh $\bv^\top A\bv$ ước lượng trị riêng từ vector gần đúng (với ma trận đối xứng, sai số bình phương) (bài 07).
+  \item Ma trận Google $G=\alpha\widehat H+\frac{1-\alpha}n\bone\bone^\top$, trị riêng 1. $G$ đặc $n^2$ số; chỉ cần nhân $H$ thưa và cộng hằng số (bài 07, dự án 3).
+  \item $A=A^\top$ $\Rightarrow$ $A=Q\Lambda Q^\top$: trị riêng thực, vector riêng trực chuẩn. $\bx^\top A\bx=\sum\lambda_iy_i^2$ với $\by=Q^\top\bx$, nên xđd $\iff$ mọi $\lambda_i>0$ (bài 07).
+  \item $A=U\Sigma V^\top$: xoay ($V^\top$), co giãn theo trục ($\Sigma$), xoay ($U$). Đường tròn đơn vị thành ellipse có bán trục $\sigma_i$ theo hướng $\mathbf u_i$ (bài 08).
+  \item Cắt SVD sau $k$ lớp cho ma trận hạng $k$ gần $A$ nhất theo chuẩn 2 và Frobenius; sai số $\sigma_{k+1}$ và $\sqrt{\sum_{i>k}\sigma_i^2}$. Nén ảnh: lưu $k(m+n+1)$ số thay $mn$ (bài 08, dự án 2).
+  \item SVD của $X_c=X-\bone\boldsymbol\mu^\top$; hướng chính là $\bv_i$, phương sai $\sigma_i^2/(m-1)$. Không trung tâm hoá thì $\bv_1$ chỉ về trung bình dữ liệu (bài 08).
+  \item Khi $A$ thiếu hạng (vô số nghiệm BPTT): $A^+\bb$ là nghiệm có chuẩn nhỏ nhất. \code{LinearRegression} gọi \code{lstsq} (SVD) nên trả về đúng nghiệm này với dữ liệu đa cộng tuyến (bài 08).
+  \item $\bx_{k+1}=M^{-1}(N\bx_k+\bb)$. Jacobi: $M=D$ (đường chéo). Gauss--Seidel: $M=D+L$ (tam giác dưới) (bài 09).
+  \item Hội tụ với mọi $\bx_0\iff\rho(M^{-1}N)<1$. Chéo trội ngặt theo hàng: $\|D^{-1}(L+U)\|_\infty<1$, mà $\rho\le$ mọi chuẩn cảm sinh (bài 09).
+  \item $\rho(G_{GS})\approx1-\pi^2h^2$ với $h=\frac1{N+1}$, nên cần $\sim N^2$ vòng để giảm sai số một bậc. SOR tối ưu: $\rho\approx1-2\pi h$, chỉ $\sim N$ vòng (bài 09).
+  \item $\frac{\|\bx-\bx_k\|}{\|\bx\|}\le\kappa\frac{\|\br_k\|}{\|\bb\|}$: phần dư $10^{-10}$ với $\kappa=10^4$ chỉ bảo đảm sai số $10^{-6}$ (bài 03, 09; cột CG của dự án 1).
+  \item $\nabla f=A\bx-\bb$; $A$ xđd nên $f$ là bát lồi ngặt, điểm dừng duy nhất là cực tiểu (bài 10).
+  \item Khi bát dẹt ($\kappa$ lớn): hai bước liên tiếp vuông góc, đi răng cưa, $\sim\kappa$ vòng. CG chọn hướng liên hợp-$A$ ($=$ phần dư $+\beta\times$ hướng cũ, giống momentum tối ưu), $\sim\sqrt\kappa$ vòng (bài 10).
+  \item Thêm một vector Krylov $A\mathbf q_k$, trực giao hoá (Arnoldi), giải bài BPTT nhỏ $\min\|\beta\mathbf e_1-H_k\mathbf y\|$. Bộ nhớ và công trực giao hoá tăng theo $k$, nên GMRES($m$) khởi động lại sau $m$ vòng (bài 10).
+  \item \code{sparse\_cg}: CG trên $(X^\top X+\alpha I)\bw=X^\top\by$, \code{lsqr}: LSQR trên bài mở rộng với \code{damp}$=\sqrt\alpha$; cả hai chỉ nhân $X$, $X^\top$. Chuẩn hoá cân bằng thang đo các cột, giảm $\kappa$ --- là tiền điều kiện Jacobi (bài 10).
+  \item Lớn, thưa $\Rightarrow$ không phân rã đặc; phân rã thưa 3D/lớn gây điền đầy; xđd $\Rightarrow$ \code{pcg} với \code{ichol} (Python: \code{cg} + tiền điều kiện) (bài 11, mục ``Chọn thuật toán'').
+  \item Cholesky làm trên $F^\top F+\alpha I$ có $\kappa\approx4/\alpha$, QR trên ma trận mở rộng có $\kappa$ chỉ bằng căn. Nhưng với $\alpha$ hợp lý ($\kappa$ nhỏ) cả hai đều đúng $\sim10^{-15}$, và Cholesky nhanh nhất (phần nặng là một phép nhân ma trận) (dự án 1).
+  \item LU thưa của đồ thị ``lộn xộn'' điền đầy 56 lần; trong khi luỹ thừa/GMRES chỉ cần $\sim30$ phép nhân ma trận thưa $O(\nnz)$ (dự án 3).
+  \item Khoảng $10^{-6}$ (dự án 2): đủ cho giảm chiều, trực quan hoá, đặc trưng đầu vào mô hình; không đủ khi cần hệ số chính xác hoặc so sánh tinh vi giữa các lần chạy (đặt \code{random\_state}).
+\end{enumerate}
+}
+
+\end{document}

@@ -1,0 +1,449 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 10 (BÀI TẬP)}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 10. Gradient liên hợp, GMRES, tiền điều kiện --- Bài tập}
+\def\coversubtitle{Từ gradient descent tới CG, GMRES, LSQR; tiền điều kiện; Ridge sparse\_cg/lsqr. Có gợi ý và lời giải đầy đủ}
+\input{../_template/preamble.tex}
+\providecommand{\br}{\mathbf{r}}
+\providecommand{\bp}{\mathbf{p}}
+\providecommand{\bv}{\mathbf{v}}
+\providecommand{\bw}{\mathbf{w}}
+\providecommand{\bxs}{\bx^{*}}
+\providecommand{\cK}{\mathcal{K}}
+\setlength{\emergencystretch}{2em}
+\providecommand{\bq}{\mathbf{q}}
+\providecommand{\bz}{\mathbf{z}}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+\section*{Hướng dẫn}
+\addcontentsline{toc}{section}{Hướng dẫn}
+\begin{itemize}
+  \item 16 bài: \textbf{A} hiểu khái niệm (4), \textbf{B} tính tay (7), \textbf{C} Octave/Python (5). Phần B nên làm bằng phân số; các số đã chọn để ra kết quả gọn.
+  \item Thư mục \code{code/} của bài có các hàm \code{cg\_co\_ban}, \code{steepest\_descent}, \code{pcg\_co\_ban}, \code{gmres\_co\_ban} và \code{poisson2d}.
+  \item Tự làm trước; \textsf{Gợi ý} chỉ đọc khi bí; \textsf{Lời giải} ở cuối. Mọi con số đã kiểm tra bằng máy (phân số kiểm tra bằng \code{fractions} của Python).
+\end{itemize}
+
+% =====================================================================
+\section{Phần A --- Hiểu khái niệm}
+
+\begin{baitap}[title={Bài A1 (đúng hay sai? giải thích)}]
+\begin{enumerate}[label=(\alph*)]
+  \item CG dùng được cho mọi ma trận vuông khả nghịch.
+  \item Với $A$ xác định dương, gradient descent với learning rate $\eta=1/\lambda_{\max}$ luôn hội tụ.
+  \item Để có hướng mới liên hợp-$A$ với mọi hướng cũ, CG phải lưu mọi hướng cũ.
+  \item Phần dư của GMRES (không khởi động lại) không bao giờ tăng.
+  \item Tiền điều kiện Jacobi luôn giảm số vòng của CG.
+  \item \code{Ridge(solver="sparse\_cg")} tạo ma trận $X^\top X$ rồi chạy CG trên nó.
+\end{enumerate}
+\end{baitap}
+
+\begin{baitap}[title={Bài A2 (chi phí và bộ nhớ)}]
+$A\in\R^{n\times n}$ thưa, $n=10^6$, $\mathrm{nnz}(A)=5\cdot10^6$.
+(a) Ước lượng số phép tính và bộ nhớ (ngoài $A$) cho một vòng CG.
+(b) GMRES không khởi động lại chạy 100 vòng: cần lưu bao nhiêu vector, bao nhiêu MB? Tổng phép tính cho phần trực giao hoá?
+(c) Vì sao CG ``được phép quên'' quá khứ mà GMRES thì không?
+\end{baitap}
+
+\begin{baitap}[title={Bài A3 (đếm vòng từ $\kappa$)}]
+Muốn giảm sai số $10^6$ lần. Dùng các ước lượng: giảm nhanh nhất $k\approx\frac\kappa2\ln\frac1\varepsilon$, CG $k\approx\frac{\sqrt\kappa}2\ln\frac2\varepsilon$. Lập bảng cho $\kappa=10^2,10^4,10^6$. Nếu một vòng tốn 1 ms, mỗi phương pháp mất bao lâu khi $\kappa=10^6$?
+\end{baitap}
+
+\begin{baitap}[title={Bài A4 (Krylov và số trị riêng phân biệt)}]
+(a) Nếu $\bb$ là vector riêng của $A$ (xđd), CG từ $\bx_0=\bzero$ cần mấy vòng? Tính $\alpha_0$.
+(b) $A=I+\bu\bu^\top+\bv\bv^\top$ với $\bu,\bv\in\R^n$ ($n$ lớn). CG cần tối đa mấy vòng?
+(c) Liên hệ: Ridge có $A=X^\top X+\alpha I$ với $X$ chỉ có $r$ hàng ($r\ll n$ đặc trưng). CG cần tối đa mấy vòng?
+\end{baitap}
+\begin{goiy}
+(b) Mọi vector vuông góc với $\bu$ và $\bv$ là vector riêng với trị riêng 1. Có bao nhiêu trị riêng phân biệt?
+\end{goiy}
+
+% =====================================================================
+\section{Phần B --- Tính tay}
+
+\begin{baitap}[title={Bài B1 (hàm mất mát Ridge $\to$ hệ tuyến tính)}]
+Dữ liệu $X=\begin{bmatrix}1&0\\1&1\\0&1\end{bmatrix}$, $\by=(2,1,0)^\top$, $\alpha=1$.
+(a) Viết $L(\bw)=\frac12\|X\bw-\by\|^2+\frac\alpha2\|\bw\|^2$ dưới dạng $\frac12\bw^\top A\bw-\bb^\top\bw+c$; tìm $A$, $\bb$, $c$.
+(b) Tính $\nabla L$ và giải $\nabla L=\bzero$.
+(c) $A$ có xác định dương không? $\kappa_2(A)$ bằng bao nhiêu?
+\end{baitap}
+
+\begin{baitap}[title={Bài B2 (hai bước giảm nhanh nhất)}]
+Với $A=\begin{bmatrix}3&1\\1&3\end{bmatrix}$, $\bb=(3,1)^\top$ (bài B1), $\bx_0=\bzero$: làm 2 bước giảm nhanh nhất (phân số). Kiểm tra $\br_1\perp\br_0$ và $\br_2\perp\br_1$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B3 (hai bước gradient liên hợp)}]
+Cùng hệ bài B2: làm 2 bước CG. Kiểm tra $\bx_2=\bxs$, $\br_0\perp\br_1$, $\bp_0^\top A\bp_1=0$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B4 (định lý $n$ hướng liên hợp)}]
+$A=\begin{bmatrix}3&1\\1&3\end{bmatrix}$, $\bp_0=(1,0)^\top$.
+(a) Tìm $\bp_1$ dạng $(1,t)^\top$ liên hợp-$A$ với $\bp_0$.
+(b) Với $\bb=(1,5)^\top$, viết $\bxs=\gamma_0\bp_0+\gamma_1\bp_1$ với $\gamma_k=\frac{\bp_k^\top\bb}{\bp_k^\top A\bp_k}$; kiểm tra bằng cách giải trực tiếp.
+(c) Vì sao công thức $\gamma_k$ \emph{không} đúng nếu $\bp_0,\bp_1$ chỉ vuông góc thường?
+\end{baitap}
+
+\begin{baitap}[title={Bài B5 (CG là gradient descent + momentum)}]
+Dùng các số của bài B3: tính learning rate $\alpha_1$ và hệ số momentum $\mu_1=\alpha_1\beta_0/\alpha_0$, rồi kiểm tra
+$\bx_2=\bx_1+\alpha_1\br_1+\mu_1(\bx_1-\bx_0)$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B6 (tiền điều kiện đường chéo)}]
+$A=\begin{bmatrix}100&10\\10&4\end{bmatrix}$. (a) Tính $\kappa_2(A)$. (b) Tính $\tilde A=D^{-1/2}AD^{-1/2}$ và $\kappa_2(\tilde A)$. (c) Dùng cận CG, so số vòng ước lượng để giảm sai số $10^6$ lần trước và sau tiền điều kiện. (d) Với ma trận $2\times2$ thì CG luôn xong sau 2 bước; vậy vì sao tính toán (c) vẫn có ý nghĩa?
+\end{baitap}
+
+\begin{baitap}[title={Bài B7 (ma trận không đối xứng: CG sai, GMRES đúng)}]
+$A=\begin{bmatrix}1&2\\0&1\end{bmatrix}$, $\bb=(1,1)^\top$, $\bx_0=\bzero$.
+(a) Nghiệm đúng? (b) Chạy ``mù quáng'' 2 bước công thức CG. $\bx_2$ có phải nghiệm? Phần dư lớn hay nhỏ hơn ban đầu?
+(c) Bước 1 của GMRES: tìm $\bx_1=c\,\bb$ làm $\|\bb-A\bx_1\|$ nhỏ nhất. Tính $c$ và $\|\br_1\|$.
+(d) Vì sao GMRES chắc chắn cho nghiệm đúng ở bước 2?
+\end{baitap}
+\begin{goiy}
+(c) Đây là bình phương tối thiểu một ẩn: $\min_c\|\bb-c\,A\bb\|$, nghiệm $c=\frac{(A\bb)^\top\bb}{(A\bb)^\top(A\bb)}$.
+\end{goiy}
+
+% =====================================================================
+\section{Phần C --- Thực hành Octave/Python}
+
+\begin{baitap}[title={Bài C1 (bốn bộ tối ưu trên cùng một bài Ridge)}]
+Với \code{load\_diabetes}, trừ trung bình, $A=X_c^\top X_c+0.01I$, $\bb=X_c^\top\by_c$. Đếm số vòng tới phần dư tương đối $10^{-8}$ của: (1) gradient descent với $\eta=2/(\lambda_{\max}+\lambda_{\min})$; (2) giảm nhanh nhất; (3) heavy ball (Polyak) với $\eta=4/(\sqrt{\lambda_{\max}}+\sqrt{\lambda_{\min}})^2$ và momentum $\big(\frac{\sqrt\kappa-1}{\sqrt\kappa+1}\big)^2$; (4) CG. Giải thích kết quả bằng $\kappa$ và số chiều.
+\end{baitap}
+
+\begin{baitap}[title={Bài C2 (CG trong số học máy tính)}]
+Với \code{poisson2d(40)}, chạy \code{cg\_co\_ban} tới phần dư $10^{-10}$, lưu mọi $\bx_k$. Kiểm tra: (a) chuẩn $A$ và chuẩn 2 của sai số có giảm đơn điệu không; (b) phần dư có giảm đơn điệu không; (c) các phần dư còn trực giao không (tính $\max|\cos(\br_i,\br_j)|$ cho 10 vòng đầu và cho mọi vòng).
+\end{baitap}
+
+\begin{baitap}[title={Bài C3 (PageRank lớn: GMRES so với Jacobi)}]
+Tạo đồ thị ngẫu nhiên $n=2000$ trang, mỗi trang trỏ tới 5 trang khác (\code{rand('seed',4)}). Giải $(I-\alpha P)\bx=\frac{1-\alpha}{n}\mathbf1$ tới phần dư $10^{-10}$ bằng Jacobi (bài 09), \code{gmres} không khởi động lại và \code{gmres} với \code{restart=10}, cho $\alpha=0.85$ và $0.99$.
+\end{baitap}
+
+\begin{baitap}[title={Bài C4 (tự viết \code{Ridge(solver="sparse\_cg")} có hệ số chặn)}]
+Với \code{load\_digits} đổi thành ma trận thưa CSR, $\by$ = nhãn chữ số (xem như hồi quy), $\alpha=1$, \code{fit\_intercept=True}. Tự viết CG trên \code{LinearOperator} cho $(X_c^\top X_c+\alpha I)\bw=X_c^\top(\by-\bar y)$ \textbf{mà không tạo $X_c$ đầy}, tính hệ số chặn, so với \code{Ridge(solver="sparse\_cg", tol=1e-10)}.
+\end{baitap}
+\begin{goiy}
+$X_c=X-\mathbf1\bar\bx^\top$ nên $X_c\bv=X\bv-(\bar\bx^\top\bv)\mathbf1$ và $X_c^\top\bu=X^\top\bu-\bar\bx\,(\mathbf1^\top\bu)$. Hệ số chặn: $b_0=\bar y-\bar\bx^\top\bw$.
+\end{goiy}
+
+\begin{baitap}[title={Bài C5 (khi nào tiền điều kiện Jacobi \emph{không} giúp)}]
+\code{PolynomialFeatures(degree=3)} trên \code{load\_diabetes} (285 đặc trưng), $A=X_c^\top X_c+\alpha I$ với $\alpha\in\{10^{-3},10^{-5},10^{-7}\}$. So sánh $\kappa(A)$, $\kappa(D^{-1/2}AD^{-1/2})$, số vòng CG và PCG-Jacobi (SciPy \code{cg} với tham số \code{M}). Giải thích vì sao Jacobi gần như vô dụng ở đây, và cái gì thực sự làm bài toán dễ hơn.
+\end{baitap}
+
+% =====================================================================
+\newpage
+\section{Lời giải}
+
+\subsection*{Bài A1}
+\begin{loigiai}
+\begin{enumerate}[label=(\alph*)]
+  \item \textbf{Sai.} CG cần $A$ đối xứng (để công thức một-hướng-cũ cho hướng liên hợp) và xác định dương (để có ``cái bát'' và $\bp^\top A\bp>0$). Bài B7 cho ví dụ CG sai trên ma trận không đối xứng. Dùng GMRES/BiCGSTAB, hoặc CG trên phương trình chuẩn (LSQR).
+  \item \textbf{Đúng.} Trị riêng của $G=I-\eta A$ là $1-\lambda_i/\lambda_{\max}\in[0,\,1-\frac1\kappa]$, nên $\rho(G)=1-\frac1\kappa<1$. (Nhưng chậm: $\sim\kappa$ vòng.)
+  \item \textbf{Sai.} Với $A$ đối xứng, $\bp_k=\br_k+\beta_{k-1}\bp_{k-1}$ tự động liên hợp với mọi hướng cũ; chỉ cần lưu 4 vector.
+  \item \textbf{Đúng.} $\bx_k$ làm $\|\bb-A\bx\|$ nhỏ nhất trên $\cK_k\subset\cK_{k+1}$, nên giá trị nhỏ nhất trên tập lớn hơn không thể lớn hơn. (GMRES($m$) có thể chững lại, nhưng cũng không tăng.)
+  \item \textbf{Sai.} Ma trận truyền nhiệt có đường chéo hằng số $4$: $D^{-1}A=A/4$, CG cho đúng các bước như cũ (127 vòng cả hai). Jacobi chỉ giúp khi đường chéo lệch nhau; bài C5 còn cho thấy nó có thể không giúp ngay cả khi đường chéo lệch.
+  \item \textbf{Sai.} sklearn dùng \code{LinearOperator} với phép nhân $\bv\mapsto X^\top(X\bv)+\alpha\bv$; $X^\top X$ không bao giờ được tạo (bài lý thuyết, mục 6.2).
+\end{enumerate}
+\end{loigiai}
+
+\subsection*{Bài A2}
+\begin{loigiai}
+(a) Nhân $A\bp$: $\approx2\,\mathrm{nnz}=10^7$ phép tính; 2 tích vô hướng $\approx4n$; 3 phép $\bx+\alpha\bp$ $\approx6n$. Tổng $\approx2\cdot10^7$ phép tính, tức vài mili giây. Bộ nhớ: 4 vector $\times\,8$ MB $=32$ MB.
+
+(b) GMRES lưu $\bq_1,\dots,\bq_{101}$: $101\times8$ MB $\approx808$ MB. Vòng $k$ trực giao hoá với $k$ vector: $\approx4kn$ phép tính; tổng $\sum_{k=1}^{100}4kn\approx2\cdot10^4n=2\cdot10^{10}$ phép tính, gấp 10 lần toàn bộ 100 vòng CG ($2\cdot10^9$).
+
+(c) Với $A$ đối xứng, ma trận Hessenberg $H_k$ của Arnoldi trở thành ba đường chéo (Lanczos): vector mới chỉ cần trực giao hoá với 2 vector trước, các hệ số khác tự bằng 0. Không đối xứng thì không có điều đó, phải trực giao hoá với tất cả.
+\end{loigiai}
+
+\subsection*{Bài A3}
+\begin{loigiai}
+$\ln(10^6)=13.8$, $\ln(2\cdot10^6)=14.5$.
+\begin{center}
+\begin{tabular}{@{}rrr@{}}
+\toprule
+$\kappa$ & giảm nhanh nhất $\approx6.9\kappa$ & CG $\approx7.25\sqrt\kappa$\\
+\midrule
+$10^2$ & 691 & 73\\
+$10^4$ & 69\,000 & 725\\
+$10^6$ & 6\,900\,000 & 7\,250\\
+\bottomrule
+\end{tabular}
+\end{center}
+Với 1 ms/vòng và $\kappa=10^6$: giảm nhanh nhất $\approx6900$ s $\approx1.9$ giờ; CG $\approx7$ s. Cận của CG thường bi quan (bảng $\kappa$ ở mục 3.5 bài lý thuyết: 176 vòng thay vì 725 khi $\kappa=10^4$).
+\end{loigiai}
+
+\subsection*{Bài A4}
+\begin{loigiai}
+(a) $\br_0=\bb$, $A\bb=\lambda\bb$. $\alpha_0=\frac{\bb^\top\bb}{\bb^\top A\bb}=\frac1\lambda$, $\bx_1=\bb/\lambda$ và $A\bx_1=\bb$: \textbf{1 vòng}. Không gian Krylov $\Span\{\bb,A\bb,\dots\}$ chỉ có 1 chiều.
+
+(b) Mọi $\bz\perp\bu,\bv$ có $A\bz=\bz$: trị riêng 1 (bội $n-2$). Trên $\Span\{\bu,\bv\}$ có thêm tối đa 2 trị riêng khác. Tổng cộng $\le3$ trị riêng phân biệt, nên CG xong sau \textbf{tối đa 3 vòng} (trên giấy), dù $n=10^6$. Tổng quát: $A=I+$ hạng $r$ thì $\le r+1$ vòng \sach{GVL Cor. 11.3.2}{654}.
+
+(c) $X^\top X$ có hạng $\le r$, nên $X^\top X+\alpha I$ có trị riêng $\alpha$ (bội $\ge n-r$) và tối đa $r$ trị riêng khác: CG cần $\le r+1$ vòng. Đây là lý do sklearn chuyển sang dạng $XX^\top$ khi số đặc trưng lớn hơn số mẫu: hệ $r\times r$, cùng số vòng nhưng mỗi vòng rẻ hơn.
+\end{loigiai}
+
+\subsection*{Bài B1}
+\begin{loigiai}
+(a) $X^\top X=\begin{bmatrix}1+1&1\\1&1+1\end{bmatrix}=\begin{bmatrix}2&1\\1&2\end{bmatrix}$; $A=X^\top X+I=\begin{bmatrix}3&1\\1&3\end{bmatrix}$. $\bb=X^\top\by=(2+1,\ 1+0)=(3,1)$. $c=\frac12\|\by\|^2=\frac52$.
+
+(b) $\nabla L=A\bw-\bb$. Giải $\begin{bmatrix}3&1\\1&3\end{bmatrix}\bw=\begin{bmatrix}3\\1\end{bmatrix}$: định thức $8$, $\bw=\frac18(3\cdot3-1\cdot1,\ 3\cdot1-1\cdot3)=(1,0)$.
+
+(c) Trị riêng $3\pm1$, tức $4$ và $2$, dương: xác định dương. $\kappa_2=4/2=2$ (bát gần tròn: CG và cả giảm nhanh nhất đều nhanh).
+\end{loigiai}
+
+\subsection*{Bài B2}
+\begin{loigiai}
+\textbf{Bước 1.} $\br_0=(3,1)$, $A\br_0=(10,6)$, $\br_0^\top\br_0=10$, $\br_0^\top A\br_0=30+6=36$, $\alpha_0=\frac{10}{36}=\frac5{18}$.
+$\bx_1=\frac5{18}(3,1)=\big(\frac56,\frac5{18}\big)$. $\br_1=(3,1)-\frac5{18}(10,6)=\big(3-\frac{25}9,\ 1-\frac53\big)=\big(\frac29,-\frac23\big)$.
+Kiểm tra $\br_1^\top\br_0=\frac69-\frac23=0$.
+
+\textbf{Bước 2.} $A\br_1=\big(\frac69-\frac23,\ \frac29-2\big)=\big(0,-\frac{16}9\big)$; $\br_1^\top\br_1=\frac4{81}+\frac{36}{81}=\frac{40}{81}$; $\br_1^\top A\br_1=\frac23\cdot\frac{16}9=\frac{32}{27}$; $\alpha_1=\frac{40/81}{32/27}=\frac5{12}$.
+$\bx_2=\big(\frac56+\frac5{12}\cdot\frac29,\ \frac5{18}-\frac5{12}\cdot\frac23\big)=\big(\frac{25}{27},0\big)\approx(0.926,0)$. $\br_2=\br_1-\frac5{12}A\br_1=\big(\frac29,-\frac23+\frac{20}{27}\big)=\big(\frac29,\frac2{27}\big)$; $\br_2^\top\br_1=\frac4{81}-\frac4{81}=0$.
+
+Sau 2 bước vẫn chưa tới $(1,0)$: sai số $\frac2{27}$.
+\end{loigiai}
+
+\subsection*{Bài B3}
+\begin{loigiai}
+\textbf{Bước 1} giống B2: $\alpha_0=\frac5{18}$, $\bx_1=\big(\frac56,\frac5{18}\big)$, $\br_1=\big(\frac29,-\frac23\big)$.
+
+Hướng mới:
+\[
+\beta_0=\frac{\br_1^\top\br_1}{\br_0^\top\br_0}=\frac{40/81}{10}=\frac4{81},\qquad
+\bp_1=\br_1+\tfrac4{81}(3,1)=\Big(\frac{18+12}{81},\ \frac{-54+4}{81}\Big)=\Big(\frac{10}{27},\ -\frac{50}{81}\Big).
+\]
+\textbf{Bước 2.}
+\[
+\begin{aligned}
+A\bp_1&=\Big(\frac{30}{27}-\frac{50}{81},\ \frac{10}{27}-\frac{150}{81}\Big)=\Big(\frac{40}{81},\ -\frac{40}{27}\Big),\\
+\bp_1^\top A\bp_1&=\frac{10}{27}\cdot\frac{40}{81}+\frac{50}{81}\cdot\frac{40}{27}=\frac{400+2000}{2187}=\frac{800}{729},\\
+\alpha_1&=\frac{40/81}{800/729}=\frac{40\cdot9}{800}=\frac9{20},\\
+\bx_2&=\Big(\frac56+\frac9{20}\cdot\frac{10}{27},\ \frac5{18}-\frac9{20}\cdot\frac{50}{81}\Big)=\Big(\frac56+\frac16,\ \frac5{18}-\frac5{18}\Big)=(1,0)=\bxs .
+\end{aligned}
+\]
+
+Kiểm tra: $\br_0^\top\br_1=0$ (B2); $\bp_0^\top A\bp_1=(3,1)\cdot\big(\frac{40}{81},-\frac{120}{81}\big)=\frac{120-120}{81}=0$.
+\end{loigiai}
+
+\subsection*{Bài B4}
+\begin{loigiai}
+(a) $\bp_0^\top A\bp_1=(1,0)\begin{bmatrix}3+t\\1+3t\end{bmatrix}=3+t=0\Rightarrow t=-3$, $\bp_1=(1,-3)$.
+
+(b) $\bp_0^\top A\bp_0=3$, $\gamma_0=\frac{1}{3}$. $A\bp_1=(0,-8)$, $\bp_1^\top A\bp_1=24$, $\gamma_1=\frac{1-15}{24}=-\frac7{12}$.
+$\bxs=\frac13(1,0)-\frac7{12}(1,-3)=\big(-\frac14,\frac74\big)$. Giải trực tiếp: $\bxs=\frac18(3\cdot1-1\cdot5,\ 3\cdot5-1\cdot1)=\big(-\frac14,\frac74\big)$. Khớp.
+
+(c) Từ $\bxs=\gamma_0\bp_0+\gamma_1\bp_1$, nhân trái với $\bp_0^\top A$ được $\bp_0^\top\bb=\gamma_0\bp_0^\top A\bp_0+\gamma_1\bp_0^\top A\bp_1$. Số hạng cuối chỉ mất khi $\bp_0^\top A\bp_1=0$. Nếu chỉ vuông góc thường thì hai hệ số ``dính'' nhau, phải giải hệ $2\times2$ --- mất ý nghĩa ``mỗi hướng một bước độc lập''.
+\end{loigiai}
+
+\subsection*{Bài B5}
+\begin{loigiai}
+$\alpha_0=\frac5{18}$, $\beta_0=\frac4{81}$, $\alpha_1=\frac9{20}$. $\mu_1=\frac{\alpha_1\beta_0}{\alpha_0}=\frac{9}{20}\cdot\frac4{81}\cdot\frac{18}5=\frac{648}{8100}=\frac2{25}=0.08$.
+
+$\bx_1+\alpha_1\br_1+\mu_1(\bx_1-\bx_0)=\big(\frac56,\frac5{18}\big)+\frac9{20}\big(\frac29,-\frac23\big)+\frac2{25}\big(\frac56,\frac5{18}\big)$
+$=\big(\frac56+\frac1{10}+\frac1{15},\ \frac5{18}-\frac3{10}+\frac1{45}\big)=\big(\frac{25+3+2}{30},\ \frac{25-27+2}{90}\big)=(1,0)$. Đúng $\bx_2$.
+
+Ý nghĩa: bước gradient $\frac9{20}\br_1$ đưa $x_2$ từ $\frac5{18}$ về $-\frac1{45}$ (vượt quá 0); phần ``đà'' $0.08(\bx_1-\bx_0)$ kéo lại đúng chỗ.
+\end{loigiai}
+
+\subsection*{Bài B6}
+\begin{loigiai}
+(a) Vết $104$, định thức $400-100=300$; $\lambda=\frac{104\pm\sqrt{104^2-1200}}2=\frac{104\pm98.06}2$: $101.03$ và $2.969$. $\kappa\approx34.0$.
+
+(b) $D^{-1/2}=\diag(\frac1{10},\frac12)$: $\tilde a_{12}=\frac{10}{10\cdot2}=0.5$, $\tilde A=\begin{bmatrix}1&0.5\\0.5&1\end{bmatrix}$, trị riêng $1.5$ và $0.5$, $\kappa=3$.
+
+(c) $k\approx\frac{\sqrt\kappa}2\ln(2\cdot10^6)$: trước $\frac{5.83}2\cdot14.5\approx42$; sau $\frac{1.73}2\cdot14.5\approx13$. Giảm hơn 3 lần.
+
+(d) Với $n$ lớn, CG không bao giờ chạy tới $n$ bước; tốc độ thực tế do $\kappa$ (và phân bố trị riêng) quyết định. Ví dụ $2\times2$ chỉ để thấy cơ chế: chia cho căn đường chéo làm ``bát tròn'' hơn.
+\end{loigiai}
+
+\subsection*{Bài B7}
+\begin{loigiai}
+(a) $x_2=1$, $x_1+2x_2=1\Rightarrow x_1=-1$: $\bxs=(-1,1)$.
+
+(b) $\br_0=\bp_0=(1,1)$, $A\bp_0=(3,1)$, $\alpha_0=\frac{2}{4}=\frac12$, $\bx_1=(\frac12,\frac12)$, $\br_1=(1,1)-\frac12(3,1)=(-\frac12,\frac12)$. $\beta_0=\frac{1/2}{2}=\frac14$, $\bp_1=(-\frac12,\frac12)+\frac14(1,1)=(-\frac14,\frac34)$. $A\bp_1=(\frac54,\frac34)$, $\bp_1^\top A\bp_1=-\frac5{16}+\frac9{16}=\frac14$, $\alpha_1=\frac{1/2}{1/4}=2$. $\bx_2=(\frac12-\frac12,\ \frac12+\frac32)=(0,2)\ne\bxs$. Phần dư thật $\bb-A\bx_2=(1-4,\ 1-2)=(-3,-1)$, chuẩn $\sqrt{10}\approx3.16$ --- \textbf{lớn hơn} ban đầu ($\sqrt2$). (Công thức cập nhật $\br_2=\br_1-\alpha_1A\bp_1$ cũng cho $(-3,-1)$.)
+
+(c) $A\bb=(3,1)$, $c=\frac{(3,1)\cdot(1,1)}{(3,1)\cdot(3,1)}=\frac4{10}=0.4$. $\bx_1=(0.4,0.4)$, $\br_1=(1,1)-0.4(3,1)=(-0.2,0.6)$, $\|\br_1\|=\sqrt{0.4}\approx0.632<\|\bb\|=1.414$.
+
+(d) $\cK_2=\Span\{\bb,A\bb\}=\Span\{(1,1),(3,1)\}=\R^2$ (hai vector độc lập), nên $\bxs\in\cK_2$ và phần dư nhỏ nhất bằng 0.
+\end{loigiai}
+
+\subsection*{Bài C1}
+\begin{loigiai}
+\begin{pycode}
+import numpy as np
+from sklearn.datasets import load_diabetes
+
+X, y = load_diabetes(return_X_y=True)
+Xc = X - X.mean(axis=0); yc = y - y.mean()
+alpha = 0.01
+A = Xc.T @ Xc + alpha * np.eye(10); b = Xc.T @ yc
+lam = np.linalg.eigvalsh(A); L, mu = lam[-1], lam[0]; kap = L / mu
+print(f"lambda_max={L:.3f}, lambda_min={mu:.5f}, kappa={kap:.1f}")
+tol, nb = 1e-8, np.linalg.norm(b)
+
+def chay(buoc, maxit=200000):
+    x = np.zeros(10); x_cu = x.copy(); r = b.copy(); k = 0
+    while np.linalg.norm(r) >= tol * nb and k < maxit:
+        x, x_cu = buoc(x, x_cu, r, k), x
+        r = b - A @ x; k += 1
+    return k
+
+eta = 2 / (L + mu)                                       # learning rate tối ưu
+k_gd = chay(lambda x, xc, r, k: x + eta * r)
+k_sd = chay(lambda x, xc, r, k: x + (r @ r) / (r @ A @ r) * r)
+eta_hb = 4 / (np.sqrt(L) + np.sqrt(mu)) ** 2             # heavy ball (Polyak) tối ưu
+mom = ((np.sqrt(kap) - 1) / (np.sqrt(kap) + 1)) ** 2
+k_hb = chay(lambda x, xc, r, k: x + eta_hb * r + mom * (x - xc))
+
+x = np.zeros(10); r = b.copy(); p = r.copy(); rr = r @ r; k_cg = 0
+while np.sqrt(rr) >= tol * nb:
+    Ap = A @ p; a = rr / (p @ Ap); x += a * p; r -= a * Ap
+    rn = r @ r; p = r + rn / rr * p; rr = rn; k_cg += 1
+print(f"GD (eta tối ưu)       : {k_gd:6d} vòng")
+print(f"giảm nhanh nhất       : {k_sd:6d} vòng")
+print(f"heavy ball (momentum={mom:.3f}): {k_hb:6d} vòng")
+print(f"gradient liên hợp     : {k_cg:6d} vòng")
+\end{pycode}
+\begin{ketqua}
+lambda_max=4.034, lambda_min=0.01856, kappa=217.4
+GD (eta tối ưu)       :   1994 vòng
+giảm nhanh nhất       :   1105 vòng
+heavy ball (momentum=0.762):    178 vòng
+gradient liên hợp     :     10 vòng
+\end{ketqua}
+\textbf{Nhận xét.} GD và giảm nhanh nhất cần $\sim\kappa$ vòng (vài trăm lần $\ln$); heavy ball với hệ số tối ưu cần $\sim\sqrt\kappa$ ($\sqrt{217}\approx15$, nhân $\ln(10^8)/2\approx9$ cho $\approx135$; thực tế 178). CG chỉ cần \textbf{10 vòng} vì $n=10$: hết $n$ hướng liên hợp là tới nghiệm (trong số học máy tính vẫn đúng vì $n$ nhỏ). Momentum cố định đã giúp 6--10 lần; momentum ``đúng từng bước'' của CG còn hơn thế nhiều. Lưu ý heavy ball phải biết trước $\lambda_{\max},\lambda_{\min}$, còn CG thì không.
+\end{loigiai}
+
+\subsection*{Bài C2}
+\begin{loigiai}
+\begin{lstlisting}
+N = 40; A = poisson2d(N); h = 1/(N+1); b = h^2*ones(N^2, 1);
+xs = A \ b;
+[x, k, resvec, X] = cg_co_ban(A, b, [], 1e-10);
+E = X - xs;                                  % sai số từng vòng (mỗi cột)
+eA = sqrt(sum(E .* (A*E), 1));               % chuẩn A của sai số
+e2 = sqrt(sum(E.^2, 1));
+printf('so vong: %d\n', k);
+printf('chuan A cua sai so giam don dieu? %d\n', all(diff(eA) <= 0));
+printf('chuan 2 cua sai so giam don dieu? %d\n', all(diff(e2) <= 0));
+printf('phan du giam don dieu? %d (so lan tang: %d)\n', ...
+       all(diff(resvec) <= 0), sum(diff(resvec) > 0));
+R = b - A*X;  Rn = R ./ sqrt(sum(R.^2, 1));  % phần dư đã chuẩn hoá
+C = abs(Rn' * Rn);  C(logical(eye(size(C)))) = 0;
+printf('max |cos(r_i, r_j)|, i,j <= 10 : %.1e\n', max(max(C(1:11, 1:11))));
+printf('max |cos(r_i, r_j)|, moi i,j   : %.1e\n', max(C(:)));
+printf('|cos(r_0, r_k)| (vong cuoi)    : %.1e\n', C(1, end));
+\end{lstlisting}
+\begin{ketqua}
+so vong: 82
+chuan A cua sai so giam don dieu? 1
+chuan 2 cua sai so giam don dieu? 1
+phan du giam don dieu? 0 (so lan tang: 4)
+max |cos(r_i, r_j)|, i,j <= 10 : 4.6e-14
+max |cos(r_i, r_j)|, moi i,j   : 6.4e-04
+|cos(r_0, r_k)| (vong cuoi)    : 6.4e-04
+\end{ketqua}
+\textbf{Nhận xét.} (a) Chuẩn $A$ của sai số giảm đơn điệu --- đúng lý thuyết (CG tối ưu theo chuẩn $A$ trên không gian Krylov lớn dần); chuẩn 2 của sai số cũng vậy (một định lý của Hestenes--Stiefel). (b) Phần dư thì \emph{không}: tăng 4 lần trong 82 vòng. Đừng hoảng khi thấy \code{resvec} của \code{pcg} nhấp nhô. (c) 10 vòng đầu, phần dư trực giao tới $10^{-14}$; về sau mất dần trực giao (cỡ $10^{-3}$) do làm tròn --- lý do ``xong sau $n$ bước'' không đúng trên máy, nhưng CG vẫn hội tụ tốt.
+\end{loigiai}
+
+\subsection*{Bài C3}
+\begin{loigiai}
+\begin{lstlisting}
+n = 2000; rand('seed', 4);
+nguon = kron((1:n)', ones(5,1));
+dich  = mod(nguon + randi(n-1, 5*n, 1) - 1, n) + 1;   % không tự trỏ
+W = sparse(dich, nguon, 1, n, n);  W = spones(W);
+P = W * spdiags(1 ./ full(sum(W,1))', 0, n, n);
+for alpha = [0.85 0.99]
+  A = speye(n) - alpha*P;  b = (1-alpha)/n * ones(n,1);
+  % Jacobi (= luỹ thừa, bài 09)
+  x = zeros(n,1); k = 0;
+  while norm(b - A*x) >= 1e-10*norm(b), x = alpha*(P*x) + b; k = k + 1; end
+  [x1, f1, r1, it1] = gmres(A, b, [], 1e-10, 200);
+  [x2, f2, r2, it2] = gmres(A, b, 10, 1e-10, 200);
+  printf('a=%.2f: Jacobi %4d | GMRES %2d | GMRES(10) %2d | lech %.0e\n', ...
+         alpha, k, it1(2), (it2(1)-1)*10 + it2(2), norm(x1 - x)/norm(x));
+end
+\end{lstlisting}
+\begin{ketqua}
+a=0.85: Jacobi  143 | GMRES 26 | GMRES(10) 29 | lech 8e-11
+a=0.99: Jacobi 2303 | GMRES 34 | GMRES(10) 67 | lech 9e-11
+\end{ketqua}
+\textbf{Nhận xét.} Ma trận $I-\alpha P$ không đối xứng nên không dùng CG; GMRES hội tụ trong vài chục vòng. Jacobi/luỹ thừa có $\rho=\alpha$, nên khi $\alpha=0.99$ cần $>2000$ vòng; GMRES gần như không bị ảnh hưởng (34 vòng) vì nó ``săn'' được cả những trị riêng gần 1 bằng đa thức tối ưu. GMRES(10) chỉ lưu 11 vector mà vẫn nhanh hơn Jacobi 34 lần. Mỗi vòng GMRES đắt hơn Jacobi (trực giao hoá), nhưng với $n$ lớn phép nhân ma trận thưa chiếm ưu thế.
+\end{loigiai}
+
+\subsection*{Bài C4}
+\begin{loigiai}
+\begin{pycode}
+import numpy as np
+import scipy.sparse as sp
+from scipy.sparse.linalg import LinearOperator, cg
+from sklearn.datasets import load_digits
+from sklearn.linear_model import Ridge
+
+Xd, y = load_digits(return_X_y=True)
+X = sp.csr_matrix(Xd)                       # 1797 x 64, khoảng một nửa là 0
+y = y.astype(float)
+alpha = 1.0
+xbar = np.asarray(X.mean(axis=0)).ravel(); ybar = y.mean()
+m, n = X.shape
+one = np.ones(m)
+Xc_mv  = lambda v: X @ v - (xbar @ v) * one        # (X - 1 xbar^T) v, không tạo ma trận đầy
+Xc_rmv = lambda u: X.T @ u - xbar * u.sum()        # (X - 1 xbar^T)^T u
+C = LinearOperator((n, n), matvec=lambda v: Xc_rmv(Xc_mv(v)) + alpha * v)
+dem = [0]
+w, info = cg(C, Xc_rmv(y - ybar), rtol=1e-10, maxiter=10000,
+             callback=lambda xk: dem.__setitem__(0, dem[0] + 1))
+b0 = ybar - xbar @ w
+sk = Ridge(alpha=alpha, solver="sparse_cg", tol=1e-10).fit(X, y)
+print("CG:", dem[0], "vòng; lệch hệ số:", f"{np.abs(w - sk.coef_).max():.1e}",
+      "; lệch hệ số chặn:", f"{abs(b0 - sk.intercept_):.1e}")
+print("X vẫn thưa:", sp.issparse(X), ", nnz =", X.nnz, "/", m * n)
+\end{pycode}
+\begin{ketqua}
+CG: 183 vòng; lệch hệ số: 1.5e-09 ; lệch hệ số chặn: 8.4e-11
+X vẫn thưa: True , nnz = 58736 / 115008
+\end{ketqua}
+\textbf{Nhận xét.} Trừ trung bình làm $X$ \emph{đầy} (gần như mọi phần tử khác 0), nên không bao giờ làm phép trừ trên ma trận; chỉ trừ ``bên trong'' phép nhân. Đây đúng là việc \code{\_get\_rescaled\_operator} của sklearn làm khi $X$ thưa và \code{fit\_intercept=True}. Kết quả khớp sklearn tới $10^{-9}$. Số vòng 183 cao hơn ví dụ văn bản vì các pixel tương quan mạnh ($\kappa$ lớn).
+\end{loigiai}
+
+\subsection*{Bài C5}
+\begin{loigiai}
+\begin{pycode}
+import numpy as np
+from scipy.sparse.linalg import cg, LinearOperator
+from sklearn.datasets import load_diabetes
+from sklearn.preprocessing import PolynomialFeatures
+
+X, y = load_diabetes(return_X_y=True)
+P = PolynomialFeatures(degree=3, include_bias=False).fit_transform(X)   # 285 đặc trưng
+Pc = P - P.mean(axis=0); yc = y - y.mean()
+G = Pc.T @ Pc; b = Pc.T @ yc
+g = np.diag(G)
+print(f"{P.shape[1]} đặc trưng; đường chéo X'X từ {g.min():.1e} tới {g.max():.1e}")
+
+def dem_cg(A, M=None):
+    dem = [0]
+    cg(A, b, rtol=1e-8, maxiter=100000, M=M,
+       callback=lambda xk: dem.__setitem__(0, dem[0] + 1))
+    return dem[0]
+
+for alpha in [1e-3, 1e-5, 1e-7]:
+    A = G + alpha * np.eye(len(b)); d = np.diag(A); s = 1 / np.sqrt(d)
+    M = LinearOperator(A.shape, matvec=lambda r, d=d: r / d)   # tiền điều kiện Jacobi
+    k1 = np.linalg.cond(A); k2 = np.linalg.cond(s[:, None] * A * s[None, :])
+    print(f"alpha={alpha:.0e}: kappa {k1:.1e} -> {k2:.1e} | "
+          f"CG {dem_cg(A):4d} vòng, PCG-Jacobi {dem_cg(A, M):4d} vòng")
+\end{pycode}
+(Dòng in ra: $\kappa(A)\to\kappa(D^{-1/2}AD^{-1/2})$, rồi số vòng.)
+\begin{ketqua}
+285 đặc trưng; đường chéo X'X từ 3.5e-06 tới 1.0e+00
+alpha=1e-03: kappa 4.0e+03 -> 3.1e+03 | CG   52 vòng, PCG-Jacobi   46 vòng
+alpha=1e-05: kappa 4.0e+05 -> 5.2e+05 | CG  260 vòng, PCG-Jacobi  316 vòng
+alpha=1e-07: kappa 4.0e+07 -> 4.8e+07 | CG 1720 vòng, PCG-Jacobi 1625 vòng
+\end{ketqua}
+\textbf{Nhận xét.} Đường chéo lệch nhau $3\cdot10^5$ lần, vậy mà Jacobi không làm $\kappa$ giảm (thậm chí tăng ở $\alpha=10^{-5}$) và số vòng gần như không đổi. Lý do: cái làm $\kappa$ lớn ở đây là \textbf{đa cộng tuyến} ($x_1$, $x_1^2$, $x_1^3$, $x_1x_2$, \dots tương quan mạnh --- bài 03), không phải lệch thang đo. Chia đường chéo chỉ sửa thang đo. Thứ thực sự làm bài toán dễ hơn là \textbf{$\alpha$}: mỗi lần $\alpha$ tăng 100 lần, $\kappa$ giảm 100 lần và số vòng giảm khoảng $\sqrt{100}=10$ lần ($1720\to260\to52$, khớp quy luật $\sqrt\kappa$). Bài học: tiền điều kiện phải nhắm đúng nguyên nhân của $\kappa$ lớn.
+\end{loigiai}
+
+\end{document}

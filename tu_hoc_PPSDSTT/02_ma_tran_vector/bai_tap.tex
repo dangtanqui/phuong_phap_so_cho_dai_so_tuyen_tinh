@@ -1,0 +1,310 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 2 (BÀI TẬP)}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 2. Ma trận và vector --- Bài tập}
+\def\coversubtitle{16 bài: hình học vector, hai cách nhìn $A\mathbf x$, tích ma trận, hạng--ảnh--hạch, chi phí tính toán; có gợi ý và lời giải đầy đủ}
+\input{../_template/preamble.tex}
+\providecommand{\bv}{\mathbf v}
+\providecommand{\ba}{\mathbf a}
+\providecommand{\bw}{\mathbf w}
+\providecommand{\bz}{\mathbf z}
+\providecommand{\Null}{\operatorname{Null}}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+\section*{Hướng dẫn}
+\addcontentsline{toc}{section}{Hướng dẫn}
+\begin{itemize}
+  \item Phần A: khái niệm và hình vẽ. Phần B: tính tay (số nhỏ). Phần C: Octave/Python --- dùng các hàm trong \code{code/} của bài 02 (\code{matvec\_hang}, \code{matvec\_cot}, \code{nhan\_ma\_tran}, \code{tuong\_dong\_cosine}).
+  \item Tự làm trước; \textsf{Gợi ý} chỉ đọc khi bí; \textsf{Lời giải} ở cuối. Mọi con số đã kiểm tra bằng máy; thời gian chạy phụ thuộc máy.
+\end{itemize}
+
+% =====================================================================
+\section{Phần A --- Hiểu khái niệm}
+
+\begin{baitap}[title={Bài A1 (vẽ vector)}]
+Cho $\bu=(2,1)$, $\bv=(-1,2)$. Trên giấy kẻ ô, vẽ $\bu$, $\bv$, $\bu+\bv$, $2\bu-\bv$. Tính $\bu^\top\bv$, $\|\bu\|$, $\|\bv\|$. Hai vector có vuông góc không? Hình vẽ có khớp không?
+\end{baitap}
+
+\begin{baitap}[title={Bài A2 (đúng hay sai? giải thích)}]
+\begin{enumerate}[label=(\alph*)]
+  \item Với mọi ma trận vuông cùng cỡ, $AB=BA$.
+  \item $(AB)^\top=A^\top B^\top$.
+  \item Với $A\in\R^{m\times n}$, luôn có $\rank A\le\min(m,n)$.
+  \item Nếu $A\bx=\bzero$ chỉ có nghiệm $\bx=\bzero$ thì với mọi $\bb$, hệ $A\bx=\bb$ có \emph{nhiều nhất} một nghiệm.
+  \item Nếu cosine giữa $\bx$ và $\by$ bằng 1 thì $\bx=\by$.
+  \item Một ma trận $3\times5$ có thể có hạch chỉ gồm vector $\bzero$.
+\end{enumerate}
+\end{baitap}
+
+\begin{baitap}[title={Bài A3 (ma trận của phép biến đổi)}]
+Dùng quy tắc ``cột $j$ = ảnh của $\be_j$'', viết ma trận $2\times2$ của: (a) phản xạ qua trục hoành; (b) phản xạ qua đường $y=x$; (c) chiếu vuông góc xuống trục tung; (d) phóng to đều 3 lần. Vẽ ảnh của hình vuông đơn vị trong mỗi trường hợp. Phép nào khả nghịch?
+\end{baitap}
+
+\begin{baitap}[title={Bài A4 (đọc $X\bw$ theo cột)}]
+Với dữ liệu 4 căn nhà $X=\begin{bmatrix}50&2\\80&3\\60&3\\100&4\end{bmatrix}$ (diện tích, số phòng) và $\bw=(0{,}03;\ 0{,}2)$:
+(a) viết $X\bw$ dưới dạng tổ hợp các cột và tính ra;
+(b) giải thích vì sao vector dự đoán của \emph{mọi} mô hình $X\bw$ (mọi $\bw$) đều nằm trong $\Range(X)$, và điều đó nói gì về việc \code{fit} có thể khớp đúng hoàn toàn mọi vector giá $\by\in\R^4$ hay không.
+\end{baitap}
+
+% =====================================================================
+\section{Phần B --- Tính tay}
+
+\begin{baitap}[title={Bài B1 ($A\bx$ hai cách)}]
+$A=\begin{bmatrix}1&2&0\\0&1&-1\\3&0&1\end{bmatrix}$, $\bx=(2,-1,1)$. Tính $A\bx$ theo hàng và theo cột.
+\end{baitap}
+
+\begin{baitap}[title={Bài B2 (tích ma trận, cỡ, không giao hoán)}]
+$A=\begin{bmatrix}1&0\\2&1\\0&3\end{bmatrix}$, $B=\begin{bmatrix}2&1&0\\1&-1&2\end{bmatrix}$. (a) $AB$ và $BA$ có cỡ bao nhiêu? (b) Tính $AB$ theo cách ``từng hàng'' và kiểm tra lại bằng tổng hai tích ngoài. (c) Tính $BA$.
+\end{baitap}
+
+\begin{baitap}[title={Bài B3 (chuyển vị và $A^\top A$)}]
+(a) Chứng minh $\|A\bx\|^2=\bx^\top A^\top A\bx$, suy ra $\bx^\top A^\top A\bx\ge0$ với mọi $\bx$.
+(b) Suy ra: $A^\top A\bx=\bzero\iff A\bx=\bzero$, tức $\Null(A^\top A)=\Null(A)$. (Kết quả này dùng lại ở bài 05 và 06.)
+\end{baitap}
+\begin{goiy}
+(b) Chiều ``$\Leftarrow$'' dễ. Chiều ``$\Rightarrow$'': nhân trái hai vế $A^\top A\bx=\bzero$ với $\bx^\top$ rồi dùng (a).
+\end{goiy}
+
+\begin{baitap}[title={Bài B4 (độc lập tuyến tính)}]
+Các bộ sau độc lập hay phụ thuộc? Nếu phụ thuộc, chỉ ra một tổ hợp bằng $\bzero$.
+(a) $(1,0,1)$, $(0,1,1)$, $(1,1,0)$.\quad (b) $(1,2,3)$, $(4,5,6)$, $(7,8,9)$.\quad
+(c) Bốn cột của ma trận dữ liệu gồm cột 1 (hệ số chặn) và ba cột one-hot của biến ``khu vực'' $\in\{$A, B, C$\}$, với 4 quan sát thuộc khu A, B, C, A.
+\end{baitap}
+
+\begin{baitap}[title={Bài B5 (hệ $3\times3$ hạng 2, biến tấu từ ví dụ mục 6.3)}]
+$A=\begin{bmatrix}1&2&1\\2&4&0\\3&6&1\end{bmatrix}$. (a) Tìm $\rank A$ và một cơ sở của $\Null(A)$; kiểm tra công thức chiều. (b) Tìm điều kiện trên $\bb=(b_1,b_2,b_3)$ để $A\bx=\bb$ có nghiệm. (c) Viết nghiệm tổng quát với $\bb=(3,4,7)$. (d) Hệ với $\bb'=(1,1,1)$ có nghiệm không?
+\end{baitap}
+\begin{goiy}
+Cột 2 bằng 2 lần cột 1. Ảnh là span của cột 1 và cột 3.
+\end{goiy}
+
+\begin{baitap}[title={Bài B6 (nghịch đảo $2\times2$)}]
+(a) Tìm $A^{-1}$ với $A=\begin{bmatrix}2&1\\5&3\end{bmatrix}$ và dùng nó giải $A\bx=(1,2)$; kiểm tra lại. (b) Vì sao $B=\begin{bmatrix}2&4\\1&2\end{bmatrix}$ không khả nghịch? Trả lời bằng ba cách: công thức $ad-bc$, cột phụ thuộc, hạch.
+\end{baitap}
+
+\begin{baitap}[title={Bài B7 (thứ tự nhân --- biến tấu GVL P1.1.4)}]
+$A\in\R^{m\times n}$, $B\in\R^{n\times p}$, $C\in\R^{p\times q}$. (a) Đếm flop của $(AB)C$ và $A(BC)$. (b) Áp dụng với $m=1000$, $n=10$, $p=1000$, $q=1$. Cách nào rẻ hơn, rẻ hơn bao nhiêu lần?
+\end{baitap}
+
+\begin{baitap}[title={Bài B8 (ma trận Gram)}]
+$X=\begin{bmatrix}1&2\\0&1\\2&0\end{bmatrix}$. Tính $X^\top X$ và $XX^\top$. Giải thích ý nghĩa từng phần tử (tích vô hướng giữa cái gì?). Từ $X^\top X$, tính cosine giữa hai cột của $X$.
+\end{baitap}
+
+% =====================================================================
+\section{Phần C --- Octave / Python}
+
+\begin{baitap}[title={Bài C1 (Octave: gợi ý phim bằng cosine)}]
+Sáu người chấm 5 phim (0 = chưa xem):
+\[
+R=\begin{bmatrix}5&4&0&1&0\\4&5&1&0&5\\0&1&5&4&1\\1&0&4&5&0\\5&5&0&0&4\\0&0&5&5&1\end{bmatrix}.
+\]
+Dùng \code{tuong\_dong\_cosine} tìm người giống người 1 nhất. Người 1 chưa xem phim nào? Nên gợi ý phim nào?
+\end{baitap}
+
+\begin{baitap}[title={Bài C2 (Octave: $(X^\top X)\bw$ hay $X^\top(X\bw)$?)}]
+Với $X$ ngẫu nhiên $20000\times500$ (\code{rand("seed", 2)}) và $\bw\in\R^{500}$, đo thời gian $(X^\top X)\bw$ và $X^\top(X\bw)$. Dự đoán trước tỉ lệ bằng cách đếm flop, rồi so với thực tế.
+\end{baitap}
+
+\begin{baitap}[title={Bài C3 (Python: đa cộng tuyến trên \code{load\_diabetes})}]
+Thêm vào \code{load\_diabetes} một cột ``mới'' $=2\cdot\text{bmi}-\text{s5}$. (a) So sánh hạng trước và sau. (b) Tìm một vector trong hạch của ma trận mới. (c) Huấn luyện \code{LinearRegression} trên dữ liệu cũ và mới; so sánh hệ số của bmi, s5 và dự đoán. Giải thích quan hệ giữa các hệ số.
+\end{baitap}
+\begin{goiy}
+Dùng \code{scipy.linalg.null\_space}. Với dữ liệu mới, $w_{\text{bmi}}\cdot\text{bmi}+w_{\text{s5}}\cdot\text{s5}+w_{\text{mới}}(2\,\text{bmi}-\text{s5})$ gom lại thành hệ số nào của bmi và s5?
+\end{goiy}
+
+\begin{baitap}[title={Bài C4 (Octave: vòng lặp vs vector hoá)}]
+Với $n=1000$ (\code{rand("seed", 1)}), đo thời gian \code{matvec\_hang}, \code{matvec\_cot} và \code{A*x}. Vì sao hai hàm có cùng số flop mà thời gian chênh nhau hàng trăm lần?
+\end{baitap}
+
+% =====================================================================
+\newpage
+\section{Lời giải}
+
+\begin{loigiai}[title={Lời giải A1}]
+$\bu+\bv=(1,3)$; $2\bu-\bv=(4+1,\ 2-2)=(5,0)$. $\bu^\top\bv=2\cdot(-1)+1\cdot2=0$; $\|\bu\|=\|\bv\|=\sqrt5$. Tích vô hướng bằng 0 nên \textbf{vuông góc}: trên hình, $\bv$ là $\bu$ quay $90^\circ$. Vì vuông góc và cùng độ dài, hình bình hành dựng trên $\bu,\bv$ là hình vuông và $\bu+\bv$ là đường chéo của nó.
+\begin{center}
+\begin{tikzpicture}[scale=0.7,>=Stealth]
+  \draw[gray!25,step=1] (-1.5,-0.5) grid (5.5,3.5);
+  \draw[->] (-1.5,0)--(5.6,0); \draw[->] (0,-0.5)--(0,3.6);
+  \draw[->,very thick,blue!70!black] (0,0)--(2,1) node[below right]{$\bu$};
+  \draw[->,very thick,red!70!black] (0,0)--(-1,2) node[left]{$\bv$};
+  \draw[->,very thick,violet] (0,0)--(1,3) node[above]{$\bu+\bv$};
+  \draw[->,very thick,teal] (0,0)--(5,0) node[above]{$2\bu-\bv$};
+  \draw[dashed,gray] (2,1)--(1,3)--(-1,2);
+\end{tikzpicture}
+\end{center}
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A2}]
+(a) \textbf{Sai}: mục 4.1 lý thuyết, $PR\ne RP$ (quay rồi chiếu khác chiếu rồi quay).
+(b) \textbf{Sai}: $(AB)^\top=B^\top A^\top$; với $A$ $2\times3$, $B$ $3\times2$ thì $A^\top B^\top$ thậm chí có cỡ $3\times3$ trong khi $(AB)^\top$ là $2\times2$.
+(c) \textbf{Đúng}: hạng = số cột độc lập tối đa $\le n$, và cũng = số hàng độc lập tối đa $\le m$.
+(d) \textbf{Đúng}: nghiệm tổng quát $=\bx_p+\Null(A)=\{\bx_p\}$ nếu có nghiệm; có thể vô nghiệm khi $A$ không vuông (ví dụ $A$ cỡ $3\times2$ cột độc lập, $\bb\notin\Range A$).
+(e) \textbf{Sai}: cosine bằng 1 chỉ nói \emph{cùng hướng}: $\by=c\bx$ với $c>0$, ví dụ $\by=2\bx$.
+(f) \textbf{Sai}: công thức chiều $\dim\Null A=5-\rank A\ge5-3=2$.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A3}]
+(a) $\be_1\mapsto(1,0)$, $\be_2\mapsto(0,-1)$: $\begin{bmatrix}1&0\\0&-1\end{bmatrix}$. (b) $\be_1\mapsto(0,1)$, $\be_2\mapsto(1,0)$: $\begin{bmatrix}0&1\\1&0\end{bmatrix}$. (c) $\be_1\mapsto(0,0)$, $\be_2\mapsto(0,1)$: $\begin{bmatrix}0&0\\0&1\end{bmatrix}$. (d) $3I=\begin{bmatrix}3&0\\0&3\end{bmatrix}$.\\
+Ảnh hình vuông: (a) hình vuông lật xuống dưới trục hoành; (b) chính hình vuông đó nhưng $\be_1,\be_2$ đổi chỗ (định hướng bị lật); (c) đoạn thẳng từ $(0,0)$ đến $(0,1)$; (d) hình vuông cạnh 3.\\
+Khả nghịch: (a), (b), (d) (hai cột độc lập; nghịch đảo của (a), (b) là chính nó, của (d) là $\tfrac13I$). (c) không khả nghịch: hạng 1, mọi điểm $(t,0)$ đều bị đưa về $\bzero$.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải A4}]
+(a) $X\bw=0{,}03\begin{bmatrix}50\\80\\60\\100\end{bmatrix}+0{,}2\begin{bmatrix}2\\3\\3\\4\end{bmatrix}=\begin{bmatrix}1{,}5+0{,}4\\2{,}4+0{,}6\\1{,}8+0{,}6\\3+0{,}8\end{bmatrix}=\begin{bmatrix}1{,}9\\3{,}0\\2{,}4\\3{,}8\end{bmatrix}$.\\
+(b) Với mọi $\bw$, $X\bw=w_1\ba_1+w_2\ba_2$ là tổ hợp các cột, nên thuộc $\Range(X)$, một mặt phẳng (2 chiều, vì hai cột độc lập) trong $\R^4$. Một vector giá $\by$ tuỳ ý trong $\R^4$ nói chung không nằm trên mặt phẳng đó, nên \code{fit} không thể khớp đúng hoàn toàn; nó chọn điểm của mặt phẳng gần $\by$ nhất (bình phương tối thiểu, bài 06).
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B1}]
+Theo hàng: $(1\cdot2+2\cdot(-1)+0\cdot1,\ 0\cdot2+1\cdot(-1)+(-1)\cdot1,\ 3\cdot2+0+1\cdot1)=(0,-2,7)$.\\
+Theo cột: $2\begin{bmatrix}1\\0\\3\end{bmatrix}-1\begin{bmatrix}2\\1\\0\end{bmatrix}+1\begin{bmatrix}0\\-1\\1\end{bmatrix}=\begin{bmatrix}2-2+0\\0-1-1\\6-0+1\end{bmatrix}=\begin{bmatrix}0\\-2\\7\end{bmatrix}$. Octave \code{A*x} cho \code{0 -2 7}.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B2}]
+(a) $AB$: $(3\times2)(2\times3)=3\times3$; $BA$: $(2\times3)(3\times2)=2\times2$. Khác cả cỡ.\\
+(b) Hàng $i$ của $AB$ = tổ hợp các hàng của $B$ với trọng số là hàng $i$ của $A$:
+hàng 1: $1\cdot[2\ 1\ 0]+0\cdot[1\ {-1}\ 2]=[2\ 1\ 0]$; hàng 2: $2[2\ 1\ 0]+1[1\ {-1}\ 2]=[5\ 1\ 2]$; hàng 3: $0+3[1\ {-1}\ 2]=[3\ {-3}\ 6]$.
+Tích ngoài: $\begin{bmatrix}1\\2\\0\end{bmatrix}[2\ 1\ 0]+\begin{bmatrix}0\\1\\3\end{bmatrix}[1\ {-1}\ 2]=\begin{bmatrix}2&1&0\\4&2&0\\0&0&0\end{bmatrix}+\begin{bmatrix}0&0&0\\1&-1&2\\3&-3&6\end{bmatrix}=\begin{bmatrix}2&1&0\\5&1&2\\3&-3&6\end{bmatrix}$ \checkmark.\\
+(c) $BA=\begin{bmatrix}2\cdot1+1\cdot2+0\cdot0&2\cdot0+1\cdot1+0\cdot3\\1\cdot1+(-1)\cdot2+2\cdot0&0+(-1)\cdot1+2\cdot3\end{bmatrix}=\begin{bmatrix}4&1\\-1&5\end{bmatrix}$. (Đã kiểm tra bằng Octave.)
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B3}]
+(a) $\|A\bx\|^2=(A\bx)^\top(A\bx)=\bx^\top A^\top A\bx$ (dùng $(A\bx)^\top=\bx^\top A^\top$). Bình phương độ dài luôn $\ge0$.\\
+(b) Nếu $A\bx=\bzero$ thì $A^\top A\bx=A^\top\bzero=\bzero$. Ngược lại, nếu $A^\top A\bx=\bzero$ thì $0=\bx^\top(A^\top A\bx)=\|A\bx\|^2$, nên $A\bx=\bzero$. Vậy hai hạch bằng nhau. Hệ quả (công thức chiều, $A^\top A$ có $n$ cột như $A$): $\rank(A^\top A)=\rank A$; đặc biệt nếu các cột của $X$ độc lập thì $X^\top X$ khả nghịch.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B4}]
+(a) $c_1(1,0,1)+c_2(0,1,1)+c_3(1,1,0)=\bzero$: $c_1+c_3=0$, $c_2+c_3=0$, $c_1+c_2=0$. Hai phương trình đầu cho $c_1=c_2=-c_3$; thay vào phương trình 3: $-2c_3=0$. Vậy mọi $c_i=0$: \textbf{độc lập} (Octave \code{rank} $=3$).\\
+(b) \textbf{Phụ thuộc}: $(1,2,3)-2(4,5,6)+(7,8,9)=(1-8+7,\ 2-10+8,\ 3-12+9)=\bzero$ (\code{rank} $=2$).\\
+(c) Ma trận $\begin{bmatrix}1&1&0&0\\1&0&1&0\\1&0&0&1\\1&1&0&0\end{bmatrix}$ (cột: 1, A, B, C). Mỗi hàng có đúng một số 1 ở ba cột one-hot, nên cột A + cột B + cột C = cột 1: tổ hợp $1\cdot(\text{cột }1)-(\text{A})-(\text{B})-(\text{C})=\bzero$. \textbf{Phụ thuộc} --- lý do bỏ một nhóm (\code{drop="first"}).
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B5}]
+(a) Cột 2 $=2\times$ cột 1; cột 1 $=(1,2,3)$ và cột 3 $=(1,0,1)$ không tỉ lệ nên độc lập. $\rank A=2$. Hạch: $-2\cdot(\text{cột }1)+1\cdot(\text{cột }2)=\bzero$ nên $(-2,1,0)\in\Null A$; $\dim\Null A=3-2=1$, cơ sở $\{(-2,1,0)\}$.\\
+(b) $\bb\in\Range A=\Span\{(1,2,3),(1,0,1)\}$: $\bb=a(1,2,3)+c(1,0,1)=(a+c,\ 2a,\ 3a+c)$. Thành phần 3 $=$ thành phần 1 $+$ thành phần 2. Điều kiện: $b_3=b_1+b_2$.\\
+(c) $(3,4,7)$: $7=3+4$ \checkmark. $2a=4\Rightarrow a=2$, $c=3-2=1$: $\bb=2\cdot(\text{cột }1)+1\cdot(\text{cột }3)$, nghiệm riêng $\bx_p=(2,0,1)$. Nghiệm tổng quát $\bx=(2,0,1)+t(-2,1,0)$, $t\in\R$. (Octave: \code{A*[2;0;1]} $=(3,4,7)$, \code{A*[-2;1;0]} $=\bzero$.)\\
+(d) $(1,1,1)$: $1\ne1+1$, \textbf{vô nghiệm} (\code{rank([A b'])} $=3$).
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B6}]
+(a) $ad-bc=6-5=1$, $A^{-1}=\begin{bmatrix}3&-1\\-5&2\end{bmatrix}$. $\bx=A^{-1}(1,2)=(3-2,\ -5+4)=(1,-1)$. Kiểm tra: $A\bx=(2-1,\ 5-3)=(1,2)$ \checkmark. (Trên máy vẫn nên dùng \code{A\textbackslash b}; ở đây $2\times2$ làm tay cho quen.)\\
+(b) $ad-bc=4-4=0$. Cột 2 $=2\times$ cột 1 nên cột phụ thuộc, hạng 1. Hạch chứa $(2,-1)\ne\bzero$: $B(2,-1)=(4-4,\ 2-2)=\bzero$. Cả ba cách cùng nói: không khả nghịch.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B7}]
+(a) $(AB)C$: $AB$ tốn $2mnp$, rồi $(AB)C$ tốn $2mpq$: tổng $2mnp+2mpq$. $A(BC)$: $BC$ tốn $2npq$, rồi $A(BC)$ tốn $2mnq$: tổng $2npq+2mnq$.\\
+(b) $(AB)C$: $2\cdot1000\cdot10\cdot1000+2\cdot1000\cdot1000\cdot1=2\cdot10^7+2\cdot10^6=2{,}2\cdot10^7$. $A(BC)$: $2\cdot10\cdot1000\cdot1+2\cdot1000\cdot10\cdot1=4\cdot10^4$. $A(BC)$ rẻ hơn 550 lần. Quy tắc: tránh tạo ma trận trung gian lớn ($AB$ là $1000\times1000$, còn $BC$ chỉ là $10\times1$).
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải B8}]
+$X^\top X=\begin{bmatrix}1+0+4&2+0+0\\2+0+0&4+1+0\end{bmatrix}=\begin{bmatrix}5&2\\2&5\end{bmatrix}$: phần tử $(j,k)$ là tích vô hướng cột $j$ với cột $k$ (đường chéo: bình phương độ dài cột).\\
+$XX^\top=\begin{bmatrix}5&2&2\\2&1&0\\2&0&4\end{bmatrix}$: phần tử $(i,k)$ là tích vô hướng hàng $i$ với hàng $k$ (giữa hai quan sát).\\
+Cosine giữa hai cột $=\dfrac{2}{\sqrt5\sqrt5}=0{,}4$. (Đã kiểm tra bằng Octave.)
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C1}]
+\begin{lstlisting}
+addpath('code')
+%      P1 P2 P3 P4 P5
+R = [  5  4  0  1  0 ;     % người 1
+       4  5  1  0  5 ;     % người 2
+       0  1  5  4  1 ;     % người 3
+       1  0  4  5  0 ;     % người 4
+       5  5  0  0  4 ;     % người 5
+       0  0  5  5  1 ];    % người 6
+S = tuong_dong_cosine(R);
+printf("%6.3f %6.3f %6.3f %6.3f %6.3f %6.3f\n", S');
+s1 = S(1, :);  s1(1) = -Inf;          % bỏ chính người 1
+[~, k] = max(s1)
+chua_xem = find(R(1, :) == 0)
+R(k, chua_xem)
+\end{lstlisting}
+\begin{ketqua}
+ 1.000  0.754  0.188  0.238  0.855  0.108
+ 0.754  1.000  0.279  0.151  0.977  0.171
+ 0.188  0.279  1.000  0.941  0.169  0.982
+ 0.238  0.151  0.941  1.000  0.095  0.972
+ 0.855  0.977  0.169  0.095  1.000  0.069
+ 0.108  0.171  0.982  0.972  0.069  1.000
+k = 5
+chua_xem =
+   3   5
+ans =
+   0   4
+\end{ketqua}
+Người 5 giống người 1 nhất (cosine 0{,}855). Người 1 chưa xem phim 3 và 5; người 5 chấm phim 3 là 0 (chưa xem), phim 5 là 4 điểm $\Rightarrow$ gợi ý \textbf{phim 5}. Đặt \code{s1(1) = -Inf} để không chọn nhầm chính người 1 (cosine với chính mình luôn bằng 1).
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C2}]
+\textbf{Dự đoán}: $X^\top X$ tốn $2mp^2=2\cdot20000\cdot500^2=10^{10}$ flop (cộng $2p^2$ cho phép nhân với $\bw$); $X^\top(X\bw)$ tốn $2mp+2mp=4\cdot10^7$. Tỉ lệ khoảng 250 lần.
+\begin{lstlisting}
+rand("seed", 2);
+X = rand(20000, 500);  w = rand(500, 1);
+tic; g1 = (X' * X) * w; t1 = toc;
+tic; g2 = X' * (X * w); t2 = toc;
+printf("(X'*X)*w : %.4f giây\nX'*(X*w) : %.4f giây\nlệch tương đối: %.1e\n", t1, t2, norm(g1 - g2) / norm(g1));
+\end{lstlisting}
+\begin{ketqua}
+(X'*X)*w : 2.7915 giây
+X'*(X*w) : 0.0182 giây
+lệch tương đối: 4.3e-15
+\end{ketqua}
+Thực tế chênh khoảng 150 lần --- cùng bậc với dự đoán (tỉ lệ thời gian không đúng bằng tỉ lệ flop vì tốc độ mỗi flop của BLAS cấp 2 và cấp 3 khác nhau). Kết quả giống nhau tới $10^{-15}$. Đây là thủ thuật cốt lõi của gradient descent cho hồi quy và của \code{sparse\_cg}/\code{lsqr} (bài 10): gradient $X^\top(X\bw-\by)$ được tính mà không bao giờ dựng $X^\top X$.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C3}]
+\begin{pycode}
+import numpy as np
+from scipy.linalg import null_space
+from sklearn.datasets import load_diabetes
+from sklearn.linear_model import LinearRegression
+
+X, y = load_diabetes(return_X_y=True)          # 442 x 10, cột 2 là bmi, cột 8 là s5
+moi = 2 * X[:, 2] - X[:, 8]                     # đặc trưng "mới" = 2*bmi - s5
+X2 = np.column_stack([X, moi])                  # 442 x 11
+print("hạng X =", np.linalg.matrix_rank(X), "  hạng X2 =", np.linalg.matrix_rank(X2))
+
+z = null_space(X2)[:, 0]                        # một vector trong hạch của X2
+print("vector hạch (làm tròn):", (z / z[-1]).round(3))
+
+m1 = LinearRegression().fit(X, y)
+m2 = LinearRegression().fit(X2, y)
+print("hệ số bmi, s5, mới (m2):", m2.coef_[[2, 8, 10]].round(2))
+print("hệ số bmi, s5 (m1)     :", m1.coef_[[2, 8]].round(2))
+print("lệch dự đoán lớn nhất  :", np.abs(m1.predict(X) - m2.predict(X2)).max())
+\end{pycode}
+\begin{ketqua}
+hạng X = 10   hạng X2 = 10
+vector hạch (làm tròn): [-0.  0. -2. -0.  0. -0.  0.  0.  1.  0.  1.]
+hệ số bmi, s5, mới (m2): [423.71 799.34  48.07]
+hệ số bmi, s5 (m1)     : [519.85 751.27]
+lệch dự đoán lớn nhất  : 1.4210854715202004e-13
+\end{ketqua}
+(a) Thêm cột mà hạng vẫn 10: cột mới là tổ hợp của các cột cũ. (b) Vector hạch (chuẩn hoá để thành phần cuối bằng 1) là $(0,\dots,-2,\dots,1,0,1)$: $-2\cdot\text{bmi}+1\cdot\text{s5}+1\cdot\text{mới}=\bzero$ (``\code{-0.}'' là số rất nhỏ âm, làm tròn thành 0). (c) Dự đoán giống hệt (lệch $10^{-13}$), nhưng hệ số khác: ở mô hình mới, hệ số thực tế của bmi là $423{,}71+2\cdot48{,}07=519{,}85$ và của s5 là $799{,}34-48{,}07=751{,}27$ --- đúng bằng mô hình cũ. Cách ``chia'' giữa ba cột là tuỳ ý (mọi $\bw+t\bz$ đều cho cùng dự đoán); \code{LinearRegression} chọn một nghiệm cụ thể (nghiệm có chuẩn nhỏ nhất, bài 08). Đừng diễn giải từng hệ số riêng lẻ khi có đa cộng tuyến.
+\end{loigiai}
+
+\begin{loigiai}[title={Lời giải C4}]
+\begin{lstlisting}
+rand("seed", 1);
+n = 1000;  A = rand(n);  x = rand(n, 1);
+tic; y1 = matvec_hang(A, x); t1 = toc;
+tic; y2 = matvec_cot(A, x);  t2 = toc;
+tic; y3 = A * x;             t3 = toc;
+printf("theo hàng: %.3f giây\ntheo cột : %.3f giây\nA*x      : %.5f giây\n", t1, t2, t3);
+printf("lệch: %.1e  %.1e\n", norm(y1 - y3), norm(y2 - y3));
+\end{lstlisting}
+\begin{ketqua}
+theo hàng: 5.731 giây
+theo cột : 0.011 giây
+A*x      : 0.00072 giây
+lệch: 0.0e+00  0.0e+00
+\end{ketqua}
+Cả ba cùng $2n^2=2\cdot10^6$ flop, cùng kết quả. Nhưng \code{matvec\_hang} có \emph{hai} vòng lặp lồng nhau viết bằng Octave: $10^6$ lần thông dịch lệnh \code{s = s + A(i,j)*x(j)}. \code{matvec\_cot} chỉ có \emph{một} vòng lặp $n=1000$ lần, mỗi lần một phép toán vector \code{y + x(j)*A(:,j)} chạy bằng mã biên dịch (và đọc cột liên tục trong bộ nhớ, vì Octave lưu theo cột). \code{A*x} gọi thẳng BLAS. Bài học: số flop cho biết \emph{tốc độ tăng} theo $n$; còn hằng số thực tế phụ thuộc cách cài đặt --- hãy vector hoá.
+\end{loigiai}
+
+\end{document}

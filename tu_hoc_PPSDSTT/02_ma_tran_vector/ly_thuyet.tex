@@ -1,0 +1,1183 @@
+\documentclass[12pt,a4paper]{article}
+\def\courseshortheader{PP SỐ CHO ĐSTT --- BÀI 2: MA TRẬN VÀ VECTOR}
+\def\coverbookline{PHƯƠNG PHÁP SỐ CHO ĐẠI SỐ TUYẾN TÍNH}
+\def\covermaintitle{Bài 2. Ma trận và vector nhìn từ gốc}
+\def\coversubtitle{$A\mathbf x$ thực sự làm gì? Khi nào $A\mathbf x=\mathbf b$ có nghiệm, có bao nhiêu nghiệm? --- Vector, tích vô hướng, ma trận như phép biến đổi, ảnh, hạch, hạng, chi phí tính toán}
+\input{../_template/preamble.tex}
+\providecommand{\ba}{\mathbf a}
+\providecommand{\bv}{\mathbf v}
+\providecommand{\bw}{\mathbf w}
+\providecommand{\bz}{\mathbf z}
+\providecommand{\bc}{\mathbf c}
+\providecommand{\Null}{\operatorname{Null}}
+\begin{document}
+\input{../_template/trang_bia.tex}
+\newpage
+\tableofcontents
+\newpage
+\input{../_template/loi_noi_dau.tex}
+
+% =====================================================================
+\section*{Mở đầu}
+\addcontentsline{toc}{section}{Mở đầu}
+
+\begin{dongco}[title={Câu hỏi của bài này}]
+\textbf{``$A\bx$ thực sự làm gì? Khi nào $A\bx=\bb$ có nghiệm, và có bao nhiêu nghiệm?''}
+
+\medskip
+Ở bài 01, bạn đã thấy \code{predict} là một phép nhân $X\bw$ và \code{fit} là giải một hệ $A\bw=\by$. Bạn cũng gặp một hệ có \emph{vô số} nghiệm (bài tập B3 của bài 01: số phòng bằng 2 lần cột 1) và một hệ \emph{vô nghiệm}. Bài này xây nền móng để hiểu tận gốc chuyện đó: vector là gì, nhân ma trận nghĩa là gì (theo hai cách nhìn), vì sao có đặc trưng ``thừa'' thì hệ số mô hình trở nên tuỳ ý, và tốn bao nhiêu phép tính cho mỗi việc.
+\end{dongco}
+
+\noindent\textbf{Sau bài này bạn sẽ:}
+\begin{enumerate}
+  \item Tính và giải thích bằng hình: tổ hợp tuyến tính, tích vô hướng, độ dài, góc, độ tương đồng cosine (và dùng nó để tìm văn bản/người dùng giống nhau).
+  \item Tính $A\bx$ theo hai cách: \emph{theo hàng} (các tích vô hướng) và \emph{theo cột} (trộn các cột với trọng số $\bx$), và biết khi nào cách nào giúp hiểu vấn đề.
+  \item Nhìn một ma trận $2\times2$ là một phép biến đổi mặt phẳng (quay, co giãn, chiếu, trượt), hiểu tích $AB$ là ``làm $B$ trước rồi $A$'' và vì sao $AB\ne BA$.
+  \item Xác định độc lập tuyến tính, hạng, ảnh, hạch của một ma trận nhỏ bằng tay; viết nghiệm tổng quát ``nghiệm riêng + hạch'' của hệ $3\times3$ hạng 2.
+  \item Biết khi nào ma trận khả nghịch và vì sao \textbf{không} giải hệ bằng \code{inv(A)*b}.
+  \item Đếm số phép tính (flop) của $\bx^\top\by$, $A\bx$, $AB$ và chọn thứ tự ngoặc rẻ hơn.
+\end{enumerate}
+
+\noindent\textbf{Cần nhớ từ bài trước} (bài 01):
+\begin{itemize}
+  \item Dữ liệu là ma trận: hàng = quan sát, cột = đặc trưng (bài 01, mục ``Dữ liệu chính là ma trận'').
+  \item \code{predict} = nhân ma trận với vector; \code{fit} = giải (gần đúng) hệ $A\bw=\by$; khi có nhiều quan sát hơn hệ số thì \code{\textbackslash} trả về nghiệm bình phương tối thiểu (bài 01, mục ``Mô hình tuyến tính: \code{predict} là nhân, \code{fit} là giải hệ'' và mục ``Giải hệ phương trình: toán tử \code{\textbackslash}'').
+  \item Octave: \code{A(i,j)}, \code{A(:,j)}, \code{A'}, \code{*}, \code{.*}, \code{A\textbackslash b}; NumPy: \code{A.T}, \code{@}, \code{np.linalg.solve} (bài 01, mục ``Làm quen GNU Octave'').
+\end{itemize}
+
+% =====================================================================
+\section{Vector: danh sách số và mũi tên}
+
+\subsection{Hai cách nhìn một vector}
+
+\begin{dongco}
+Căn nhà ``50 m$^2$, 2 phòng'' là một cặp số $(50,2)$. Người dùng chấm 4 bộ phim $(5,4,0,1)$ là bốn số. Ta cần một ngôn ngữ chung để cộng, so sánh, đo ``khoảng cách'' giữa những danh sách số như vậy --- đó là vector.
+\end{dongco}
+
+Một \textbf{vector} trong $\R^n$ là một danh sách $n$ số thực, viết thành cột:
+\[
+\bx=\begin{bmatrix}x_1\\ x_2\\ \vdots\\ x_n\end{bmatrix}\in\R^n .
+\]
+Ký hiệu $\R^n$ đọc là ``R-n'': tập mọi danh sách $n$ số thực. $x_i$ là \textbf{thành phần} thứ $i$. Để tiết kiệm chỗ, ta hay viết $\bx=(x_1,\dots,x_n)$ hoặc $\bx=[x_1\ \cdots\ x_n]^\top$ (dấu $^\top$ là chuyển vị, biến hàng thành cột --- mục 4.4).
+
+Với $n=2$ hoặc $3$, vector còn là một \textbf{mũi tên} đi từ gốc toạ độ tới điểm $(x_1,x_2)$. Mũi tên có thể tịnh tiến đi chỗ khác mà vẫn là cùng vector: điều quan trọng là \emph{hướng} và \emph{độ dài}, không phải điểm đặt.
+
+\begin{center}
+\begin{tikzpicture}[scale=0.85,>=Stealth]
+  \draw[step=1,gray!20] (-0.5,-0.5) grid (7.5,4.5);
+  \draw[->] (-0.5,0)--(7.6,0) node[right]{$x_1$};
+  \draw[->] (0,-0.5)--(0,4.6) node[above]{$x_2$};
+  \draw[->,very thick,blue!70!black] (0,0)--(3,2) node[midway,above left]{$\bx=(3,2)$};
+  \fill[blue!70!black] (3,2) circle (1.5pt) node[right,font=\small]{điểm $(3,2)$};
+  \draw[->,very thick,blue!40] (4,1)--(7,3) node[midway,below right,font=\small]{cùng vector $\bx$, đặt ở chỗ khác};
+  \draw[dashed,gray] (3,0)--(3,2)--(0,2);
+  \node[below,font=\small] at (3,0){3}; \node[left,font=\small] at (0,2){2};
+\end{tikzpicture}
+\end{center}
+
+\begin{ynghia}[title={Trong KHDL, ta dùng cả hai cách nhìn}]
+Máy tính chỉ thấy \emph{danh sách số}. Còn con người hiểu bằng \emph{hình}: hai căn nhà ``gần nhau'' nghĩa là hai mũi tên gần nhau; hai văn bản ``cùng chủ đề'' nghĩa là hai mũi tên cùng hướng. Với $n=64$ (ảnh chữ số) hay $n=50\,000$ (văn bản) ta không vẽ được, nhưng trực giác 2D, 3D vẫn đúng --- vì mọi công thức chỉ dùng các phép toán trên danh sách số.
+\end{ynghia}
+
+\subsection{Cộng vector và nhân vector với một số}
+
+\textbf{Ví dụ tay.} Cho $\bu=(2,1)$, $\bv=(1,3)$.
+\[
+\bu+\bv=\begin{bmatrix}2+1\\1+3\end{bmatrix}=\begin{bmatrix}3\\4\end{bmatrix},\qquad
+2\bu=\begin{bmatrix}2\cdot2\\2\cdot1\end{bmatrix}=\begin{bmatrix}4\\2\end{bmatrix},\qquad
+-\bu=\begin{bmatrix}-2\\-1\end{bmatrix}.
+\]
+Cộng \emph{từng thành phần}; nhân số với \emph{từng thành phần}. Về hình: $\bu+\bv$ là đi theo $\bu$ rồi đi tiếp theo $\bv$ (``nối đuôi''), tức là đường chéo hình bình hành; $2\bu$ cùng hướng, dài gấp đôi; $-\bu$ ngược hướng.
+
+\begin{center}
+\begin{tikzpicture}[scale=0.85,>=Stealth]
+  \begin{scope}
+  \draw[step=1,gray!20] (-0.5,-0.5) grid (4.5,4.5);
+  \draw[->] (-0.5,0)--(4.6,0); \draw[->] (0,-0.5)--(0,4.6);
+  \fill[orange!10] (0,0)--(2,1)--(3,4)--(1,3)--cycle;
+  \draw[->,very thick,blue!70!black] (0,0)--(2,1) node[midway,below right]{$\bu$};
+  \draw[->,very thick,red!70!black] (0,0)--(1,3) node[midway,left]{$\bv$};
+  \draw[->,thick,red!40,dashed] (2,1)--(3,4);
+  \draw[->,thick,blue!40,dashed] (1,3)--(3,4);
+  \draw[->,very thick,violet] (0,0)--(3,4) node[above right]{$\bu+\bv=(3,4)$};
+  \node[font=\small] at (2,-1.1){cộng: nối đuôi / hình bình hành};
+  \end{scope}
+  \begin{scope}[xshift=7.5cm]
+  \draw[step=1,gray!20] (-2.5,-1.5) grid (4.5,2.5);
+  \draw[->] (-2.5,0)--(4.6,0); \draw[->] (0,-1.5)--(0,2.6);
+  \draw[->,very thick,teal!70!black] (0,0)--(4,2) node[above]{$2\bu$};
+  \draw[->,very thick,blue!70!black] (0,0)--(2,1) node[midway,above]{$\bu$};
+  \draw[->,very thick,gray] (0,0)--(-2,-1) node[left]{$-\bu$};
+  \node[font=\small] at (1,-2.1){nhân với số: kéo dài, co, lật};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+
+\subsection{Tổ hợp tuyến tính --- phép toán quan trọng nhất của môn}
+
+\begin{dongco}
+Một cửa hàng bán hai loại giỏ quà. Giỏ A gồm 2 hộp bánh, 1 chai nước; giỏ B gồm 1 hộp bánh, 3 chai nước. Mua 2 giỏ A và 1 giỏ B được bao nhiêu bánh, bao nhiêu nước? Có cách mua nào được đúng 7 bánh, 11 chai nước không?
+\end{dongco}
+
+Viết giỏ A là $\bu=(2,1)$, giỏ B là $\bv=(1,3)$. Mua $c_1$ giỏ A và $c_2$ giỏ B được
+\[
+c_1\bu+c_2\bv = c_1\begin{bmatrix}2\\1\end{bmatrix}+c_2\begin{bmatrix}1\\3\end{bmatrix}=\begin{bmatrix}2c_1+c_2\\ c_1+3c_2\end{bmatrix}.
+\]
+Với $c_1=2$, $c_2=1$: $(4+1,\ 2+3)=(5,5)$. Câu hỏi thứ hai đòi $2c_1+c_2=7$ và $c_1+3c_2=11$: lấy phương trình đầu nhân 3 trừ phương trình sau, được $5c_1=10$, nên $c_1=2$, rồi $c_2=3$. Vậy $2\bu+3\bv=(7,11)$.
+
+\begin{dinhnghia}[title={Tổ hợp tuyến tính}]
+Cho các vector $\bv_1,\dots,\bv_k\in\R^n$ và các số $c_1,\dots,c_k\in\R$. Vector
+\[
+c_1\bv_1+c_2\bv_2+\dots+c_k\bv_k
+\]
+gọi là một \textbf{tổ hợp tuyến tính} (linear combination) của $\bv_1,\dots,\bv_k$ với \textbf{hệ số} (trọng số) $c_1,\dots,c_k$.
+\end{dinhnghia}
+
+\begin{ynghia}[title={Câu hỏi ``có cách mua nào\dots'' chính là ``hệ có nghiệm không''}]
+``Có $c_1,c_2$ nào để $c_1\bu+c_2\bv=\bb$ không?'' là một hệ phương trình tuyến tính. Cả bài này xoay quanh nhận xét đó: \textbf{giải hệ tuyến tính = tìm trọng số để trộn các vector cột ra vector vế phải}. Mục 2 nói rõ hơn.
+\end{ynghia}
+
+\subsection{Tích vô hướng, độ dài, góc}
+
+\begin{dongco}
+Hai văn bản có giống nhau không? Hai khách hàng có ``khẩu vị'' giống nhau không? Ta cần một con số đo mức ``cùng hướng'' của hai vector. Tích vô hướng cho ta con số đó, kèm luôn độ dài và góc.
+\end{dongco}
+
+\textbf{Ví dụ tay.} $\bu=(3,4)$, $\bv=(4,3)$.
+\begin{itemize}
+  \item Tích vô hướng: nhân từng cặp thành phần rồi cộng: $\bu^\top\bv=3\cdot4+4\cdot3=24$.
+  \item Độ dài: $\|\bu\|=\sqrt{3^2+4^2}=\sqrt{25}=5$ (định lý Pythagore); tương tự $\|\bv\|=5$.
+  \item Góc: $\cos\theta=\dfrac{\bu^\top\bv}{\|\bu\|\,\|\bv\|}=\dfrac{24}{5\cdot5}=0{,}96$, nên $\theta\approx16{,}26^\circ$.
+\end{itemize}
+
+\begin{dinhnghia}[title={Tích vô hướng, chuẩn Euclid, góc}]
+Với $\bx,\by\in\R^n$:
+\begin{itemize}
+  \item \textbf{Tích vô hướng} (dot product, inner product): $\bx^\top\by=x_1y_1+x_2y_2+\dots+x_ny_n=\sum_{i=1}^n x_iy_i$. Kết quả là một \emph{số}.
+  \item \textbf{Độ dài} (chuẩn Euclid, chuẩn 2): $\|\bx\|=\sqrt{\bx^\top\bx}=\sqrt{x_1^2+\dots+x_n^2}$.
+  \item Nếu $\bx,\by\ne\bzero$, \textbf{góc} $\theta\in[0^\circ,180^\circ]$ giữa chúng xác định bởi $\cos\theta=\dfrac{\bx^\top\by}{\|\bx\|\,\|\by\|}$. Con số này gọi là \textbf{độ tương đồng cosine} (cosine similarity).
+  \item $\bx$ và $\by$ \textbf{vuông góc} (trực giao) nếu $\bx^\top\by=0$.
+\end{itemize}
+\end{dinhnghia}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.9,>=Stealth]
+  \foreach \dx/\ang/\lab/\val in {0/25/{cùng hướng}/{$\cos\theta\approx1$}, 4.3/90/{vuông góc}/{$\cos\theta=0$}, 8.6/165/{ngược hướng}/{$\cos\theta\approx-1$}}{
+    \begin{scope}[xshift=\dx cm]
+      \draw[->,very thick,blue!70!black] (0,0)--(2,0) node[below]{$\bx$};
+      \draw[->,very thick,red!70!black] (0,0)--(\ang:1.8) node[above]{$\by$};
+      \draw (0.5,0) arc (0:\ang:0.5); \node at (\ang/2:0.8){\small$\theta$};
+      \node[font=\small,align=center] at (0.6,-1.0){\lab\\\val};
+    \end{scope}}
+\end{tikzpicture}
+\end{center}
+
+\begin{tinhchat}[title={Tính chất hay dùng}]
+Với mọi $\bx,\by,\bz\in\R^n$ và số $c$:
+(i) $\bx^\top\by=\by^\top\bx$;\quad (ii) $\bx^\top(\by+\bz)=\bx^\top\by+\bx^\top\bz$;\quad (iii) $(c\bx)^\top\by=c\,(\bx^\top\by)$;\quad (iv) $\bx^\top\bx=\|\bx\|^2\ge0$, bằng 0 chỉ khi $\bx=\bzero$;\\
+(v) \textbf{Bất đẳng thức Cauchy--Schwarz}: $|\bx^\top\by|\le\|\bx\|\,\|\by\|$. Nhờ (v) mà $\cos\theta$ luôn nằm trong $[-1,1]$, nên định nghĩa góc ở trên có nghĩa với mọi $n$.
+\end{tinhchat}
+(i)--(iv) kiểm tra trực tiếp từ công thức tổng. (v) cần một mẹo nhỏ:
+
+\begin{ynghia}[title={Đọc thêm: chứng minh Cauchy--Schwarz}]
+Nếu $\by=\bzero$ thì hai vế bằng 0. Nếu $\by\ne\bzero$, với mọi số thực $t$, độ dài bình phương không âm:
+\[
+0\le\|\bx-t\by\|^2=(\bx-t\by)^\top(\bx-t\by)=\|\bx\|^2-2t\,\bx^\top\by+t^2\|\by\|^2 .
+\]
+Vế phải là tam thức bậc hai theo $t$, luôn $\ge0$, nên biệt thức $\le0$: $4(\bx^\top\by)^2-4\|\bx\|^2\|\by\|^2\le0$, tức $|\bx^\top\by|\le\|\bx\|\,\|\by\|$. \hfill$\square$
+\end{ynghia}
+
+\paragraph{Code.} Octave và NumPy:
+\begin{lstlisting}
+u = [3; 4];  v = [4; 3];
+u' * v                         % tích vô hướng = 3*4 + 4*3
+norm(u)                        % độ dài = sqrt(3^2 + 4^2)
+c = (u' * v) / (norm(u) * norm(v))
+goc = acosd(c)                 % góc (độ)
+\end{lstlisting}
+\begin{ketqua}
+ans = 24
+ans = 5
+c = 0.9600
+goc = 16.260
+\end{ketqua}
+\begin{pycode}
+import numpy as np
+u = np.array([3, 4]);  v = np.array([4, 3])
+print(u @ v, np.linalg.norm(u))
+c = u @ v / (np.linalg.norm(u) * np.linalg.norm(v))
+print(c, np.degrees(np.arccos(c)))
+\end{pycode}
+\begin{ketqua}
+24 5.0
+0.96 16.260204708311967
+\end{ketqua}
+
+\subsection{Độ tương đồng cosine: văn bản nào giống văn bản nào?}
+
+Ba văn bản, đếm số lần xuất hiện của 4 từ (``bag of words''):
+\begin{center}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & dữ liệu & mô hình & bóng đá & cầu thủ\\
+\midrule
+VB1 (bài về học máy) & 4 & 3 & 0 & 1\\
+VB2 (bài ngắn về học máy) & 2 & 1 & 0 & 0\\
+VB3 (bài về bóng đá) & 0 & 1 & 5 & 3\\
+\bottomrule
+\end{tabular}
+\end{center}
+Tính tay cosine giữa VB1 và VB2: tích vô hướng $4\cdot2+3\cdot1+0+0=11$; $\|\text{VB1}\|=\sqrt{16+9+0+1}=\sqrt{26}$, $\|\text{VB2}\|=\sqrt{4+1}=\sqrt5$, nên $\cos=11/\sqrt{130}\approx0{,}9648$. Giữa VB1 và VB3: $0+3+0+3=6$, $\|\text{VB3}\|=\sqrt{35}$, $\cos=6/\sqrt{910}\approx0{,}1989$.
+
+VB2 ngắn hơn VB1 nhiều (ít từ hơn) nhưng cosine gần 1: \emph{cosine chỉ nhìn hướng, bỏ qua độ dài} --- đúng thứ ta cần khi so chủ đề hai văn bản dài ngắn khác nhau. Hàm \code{tuong\_dong\_cosine} (thư mục \code{code/}) tính mọi cặp cùng lúc:
+
+\lstinputlisting[title={\small\code{code/tuong\_dong\_cosine.m}}]{code/tuong_dong_cosine.m}
+\begin{lstlisting}
+%      dữ liệu  mô hình  bóng đá  cầu thủ
+D = [   4        3        0        1  ;    % văn bản 1: bài về học máy
+        2        1        0        0  ;    % văn bản 2: bài ngắn về học máy
+        0        1        5        3 ];    % văn bản 3: bài về bóng đá
+S = tuong_dong_cosine(D)
+\end{lstlisting}
+\begin{ketqua}
+S =
+   1.000000   0.964764   0.198898
+   0.964764   1.000000   0.075593
+   0.198898   0.075593   1.000000
+\end{ketqua}
+
+\begin{luuy}[title={Bẫy với cosine}]
+\begin{itemize}
+  \item Vector toàn số 0 (văn bản không chứa từ nào trong từ điển) không có hướng: cosine không xác định (chia cho 0). Hàm trên báo lỗi thay vì trả về \code{NaN} im lặng.
+  \item Số đếm luôn $\ge0$ nên cosine giữa văn bản nằm trong $[0,1]$. Với dữ liệu có dấu (ví dụ sau khi trừ trung bình), cosine có thể âm: ``ngược khẩu vị''.
+  \item Cosine khác khoảng cách Euclid $\|\bx-\by\|$: hai vector cùng hướng nhưng độ dài khác hẳn có cosine bằng 1 nhưng khoảng cách lớn. Chọn thước đo nào tuỳ câu hỏi.
+\end{itemize}
+\end{luuy}
+
+\begin{ungdung}[title={Cosine trong KHDL}]
+Tìm văn bản tương tự (TF-IDF + cosine), hệ gợi ý dựa trên người dùng tương tự (mục~\ref{sec:khdl}), tìm kiếm ngữ nghĩa bằng embedding (mỗi câu là vector vài trăm chiều, so bằng cosine), \code{sklearn.metrics.pairwise.cosine\_similarity}, \code{NearestNeighbors(metric="cosine")}.
+\end{ungdung}
+
+% =====================================================================
+\section{\texorpdfstring{$A\bx$}{Ax} theo hai cách nhìn}
+\label{sec:Ax}
+
+\begin{dongco}
+Ở bài 01 bạn tính $A\bw$ theo kiểu ``hàng gặp vector''. Cách đó đúng nhưng chưa trả lời được câu hỏi lớn: \emph{với những $\bb$ nào thì $A\bx=\bb$ có nghiệm?} Cách nhìn thứ hai --- theo cột --- trả lời ngay câu hỏi đó.
+\end{dongco}
+
+Ma trận $A\in\R^{m\times n}$ nghĩa là $A$ có $m$ hàng, $n$ cột, mọi phần tử là số thực; $a_{ij}$ là phần tử ở hàng $i$, cột $j$. Ta ký hiệu cột thứ $j$ là $\ba_j\in\R^m$. Lấy ví dụ
+\[
+A=\begin{bmatrix}2&-1\\1&1\end{bmatrix},\qquad \bx=\begin{bmatrix}1\\2\end{bmatrix}.
+\]
+
+\paragraph{Cách 1 --- theo hàng: mỗi phần tử kết quả là một tích vô hướng.}
+\[
+A\bx=\begin{bmatrix}(2,-1)\cdot(1,2)\\(1,1)\cdot(1,2)\end{bmatrix}=\begin{bmatrix}2\cdot1+(-1)\cdot2\\1\cdot1+1\cdot2\end{bmatrix}=\begin{bmatrix}0\\3\end{bmatrix}.
+\]
+
+\paragraph{Cách 2 --- theo cột: kết quả là tổ hợp tuyến tính các cột, trọng số là $\bx$.}
+\[
+A\bx=x_1\ba_1+x_2\ba_2=1\begin{bmatrix}2\\1\end{bmatrix}+2\begin{bmatrix}-1\\1\end{bmatrix}=\begin{bmatrix}2-2\\1+2\end{bmatrix}=\begin{bmatrix}0\\3\end{bmatrix}.
+\]
+Cùng kết quả --- vì cùng các phép nhân, chỉ cộng theo thứ tự khác.
+
+\begin{center}
+\begin{tikzpicture}[scale=1.0,>=Stealth]
+  \draw[step=1,gray!20] (-2.5,-0.5) grid (3.5,3.5);
+  \draw[->] (-2.5,0)--(3.6,0); \draw[->] (0,-0.5)--(0,3.6);
+  \draw[->,very thick,blue!70!black] (0,0)--(2,1) node[right]{$\ba_1=(2,1)$};
+  \draw[->,very thick,red!70!black] (0,0)--(-1,1) node[left]{$\ba_2=(-1,1)$};
+  \draw[->,thick,red!50,dashed] (2,1)--(1,2); \draw[->,thick,red!50,dashed] (1,2)--(0,3);
+  \node[red!60!black,font=\small,right] at (1.3,2.0){$+2\ba_2$};
+  \draw[->,very thick,violet] (0,0)--(0,3) node[above right]{$A\bx=1\ba_1+2\ba_2=(0,3)$};
+\end{tikzpicture}
+\end{center}
+
+\begin{dinhnghia}[title={Tích ma trận--vector}]
+Với $A\in\R^{m\times n}$ và $\bx\in\R^n$, $A\bx\in\R^m$ là vector có thành phần thứ $i$
+\[
+(A\bx)_i=\sum_{j=1}^n a_{ij}x_j=a_{i1}x_1+\dots+a_{in}x_n\qquad(i=1,\dots,m),
+\]
+và tương đương, $A\bx=x_1\ba_1+x_2\ba_2+\dots+x_n\ba_n$. Số cột của $A$ phải bằng số thành phần của $\bx$.
+\end{dinhnghia}
+
+\begin{ynghia}[title={Hệ quả lớn của cách nhìn theo cột}]
+$A\bx=\bb$ hỏi: \emph{có trộn được các cột của $A$ ra $\bb$ không, và trộn bằng trọng số nào?} Do đó:
+\begin{itemize}
+  \item hệ có nghiệm $\iff$ $\bb$ là một tổ hợp tuyến tính các cột của $A$ (mục 6 gọi tập đó là \emph{ảnh} của $A$);
+  \item nghiệm duy nhất $\iff$ chỉ có \emph{một} cách trộn --- không cột nào ``thừa'' (mục 5: độc lập tuyến tính).
+\end{itemize}
+\end{ynghia}
+
+\begin{ungdung}[title={Đọc $X\bw$ theo cột trong mô hình giá nhà}]
+$X\bw=w_1\cdot(\text{cột diện tích})+w_2\cdot(\text{cột số phòng})+\dots$: vector dự đoán là \emph{tổ hợp các cột đặc trưng}. Huấn luyện là chọn trọng số để tổ hợp đó gần $\by$ nhất. Nếu $\by$ không nằm trong tập các tổ hợp (thường gặp) thì chỉ lấy được tổ hợp \emph{gần nhất} --- đó là ý hình học của bình phương tối thiểu ở bài 06.
+\end{ungdung}
+
+\paragraph{Cài đặt cả hai cách.} Hai hàm trong \code{code/} chỉ khác thứ tự vòng lặp:
+\lstinputlisting[title={\small\code{code/matvec\_hang.m}}]{code/matvec_hang.m}
+\lstinputlisting[title={\small\code{code/matvec\_cot.m}}]{code/matvec_cot.m}
+\begin{lstlisting}
+A = [2 -1; 1 1];  x = [1; 2];
+A * x
+matvec_hang(A, x)
+matvec_cot(A, x)
+\end{lstlisting}
+\begin{ketqua}
+ans =
+   0
+   3
+ans =
+   0
+   3
+ans =
+   0
+   3
+\end{ketqua}
+\begin{pycode}
+A = np.array([[2, -1], [1, 1]]);  x = np.array([1, 2])
+theo_hang = np.array([A[i, :] @ x for i in range(2)])   # mỗi hàng . x
+theo_cot = x[0] * A[:, 0] + x[1] * A[:, 1]              # trộn các cột
+print(A @ x, theo_hang, theo_cot)
+\end{pycode}
+\begin{ketqua}
+[0 3] [0 3] [0 3]
+\end{ketqua}
+
+\begin{luuy}[title={Cùng phép tính, khác tốc độ}]
+Hai cách có cùng số phép tính, nhưng trên máy thật cách nào nhanh hơn phụ thuộc ma trận được lưu theo hàng hay theo cột trong bộ nhớ (Octave/MATLAB/Fortran lưu theo cột, NumPy mặc định theo hàng). GVL gọi cách theo cột là ``gaxpy hướng cột'' \sach{GVL 1.1.6}{29}.
+\end{luuy}
+
+% =====================================================================
+\section{Ma trận là một phép biến đổi}
+\label{sec:biendoi}
+
+\begin{dongco}
+Nhân với $A$ biến mỗi vector $\bx$ thành vector $A\bx$. Với ma trận $2\times2$, ta \emph{vẽ} được việc đó: nó làm gì với cả mặt phẳng? Hình ảnh này sẽ quay lại ở bài 07 (trị riêng: hướng không bị xoay) và bài 08 (SVD: mọi ma trận là xoay -- co giãn -- xoay).
+\end{dongco}
+
+\paragraph{Mẹo then chốt.} Gọi $\be_1=(1,0)$, $\be_2=(0,1)$. Theo cách nhìn cột, $A\be_1=1\cdot\ba_1+0\cdot\ba_2=\ba_1$ và $A\be_2=\ba_2$. Vậy:
+\begin{center}
+\fbox{\textbf{cột $j$ của $A$ chính là ảnh của $\be_j$.}}
+\end{center}
+Biết hai cột là biết $A$ làm gì với hình vuông đơn vị (cạnh $\be_1$, $\be_2$): nó biến thành hình bình hành có cạnh $\ba_1$, $\ba_2$.
+
+\begin{center}
+\begin{tikzpicture}[scale=0.95,>=Stealth]
+  \tikzset{sq/.style={dashed,gray}, im/.style={fill=orange!20,draw=orange!70!black,thick}}
+  % 1. co gian
+  \begin{scope}
+    \draw[gray!30,step=1] (-0.4,-0.4) grid (2.4,2.4);
+    \draw[im] (0,0)--(2,0)--(2,0.5)--(0,0.5)--cycle;
+    \draw[sq] (0,0) rectangle (1,1);
+    \draw[->,very thick,blue!70!black] (0,0)--(2,0); \draw[->,very thick,red!70!black] (0,0)--(0,0.5);
+    \node[font=\small,align=center] at (1,-1.1){\textbf{Co giãn}\\$\begin{bmatrix}2&0\\0&0{,}5\end{bmatrix}$};
+  \end{scope}
+  % 2. quay 90
+  \begin{scope}[xshift=4cm]
+    \draw[gray!30,step=1] (-1.4,-0.4) grid (1.4,2.4);
+    \draw[im] (0,0)--(0,1)--(-1,1)--(-1,0)--cycle;
+    \draw[sq] (0,0) rectangle (1,1);
+    \draw[->,very thick,blue!70!black] (0,0)--(0,1); \draw[->,very thick,red!70!black] (0,0)--(-1,0);
+    \node[font=\small,align=center] at (0,-1.1){\textbf{Quay $90^\circ$}\\$\begin{bmatrix}0&-1\\1&0\end{bmatrix}$};
+  \end{scope}
+  % 3. chieu
+  \begin{scope}[xshift=7.5cm]
+    \draw[gray!30,step=1] (-0.4,-0.4) grid (2.4,2.4);
+    \draw[sq] (0,0) rectangle (1,1);
+    \draw[orange!70!black,line width=2.5pt] (0,0)--(1,0);
+    \draw[->,very thick,blue!70!black] (0,0)--(1,0); \fill[red!70!black] (0,0) circle (2.2pt);
+    \node[font=\small,align=center] at (1,-1.1){\textbf{Chiếu} xuống trục hoành\\$\begin{bmatrix}1&0\\0&0\end{bmatrix}$};
+  \end{scope}
+  % 4. truot
+  \begin{scope}[xshift=11.5cm]
+    \draw[gray!30,step=1] (-0.4,-0.4) grid (2.4,2.4);
+    \draw[im] (0,0)--(1,0)--(2,1)--(1,1)--cycle;
+    \draw[sq] (0,0) rectangle (1,1);
+    \draw[->,very thick,blue!70!black] (0,0)--(1,0); \draw[->,very thick,red!70!black] (0,0)--(1,1);
+    \node[font=\small,align=center] at (1,-1.1){\textbf{Trượt}\\$\begin{bmatrix}1&1\\0&1\end{bmatrix}$};
+  \end{scope}
+\end{tikzpicture}
+
+{\small Nét đứt: hình vuông đơn vị. Màu cam: ảnh của nó. Mũi tên xanh: $A\be_1$ (cột 1). Mũi tên đỏ: $A\be_2$ (cột 2).}
+\end{center}
+
+\begin{vidu}[title={Quay một góc $\theta$}]
+Quay ngược chiều kim đồng hồ góc $\theta$ đưa $\be_1=(1,0)$ tới $(\cos\theta,\sin\theta)$ và $\be_2=(0,1)$ tới $(-\sin\theta,\cos\theta)$ (vẽ đường tròn đơn vị để thấy). Hai ảnh đó là hai cột, nên
+\[
+R_\theta=\begin{bmatrix}\cos\theta&-\sin\theta\\ \sin\theta&\cos\theta\end{bmatrix}.
+\]
+Với $\theta=90^\circ$: $\cos=0$, $\sin=1$, ra đúng ma trận ở hình trên.
+\end{vidu}
+
+\begin{tinhchat}[title={Vì sao gọi là biến đổi \emph{tuyến tính}}]
+Với mọi $\bx,\by\in\R^n$ và số $c$: \quad $A(\bx+\by)=A\bx+A\by$ \quad và \quad $A(c\bx)=c\,(A\bx)$.
+
+\emph{Vì sao:} thành phần $i$ của $A(\bx+\by)$ là $\sum_j a_{ij}(x_j+y_j)=\sum_ja_{ij}x_j+\sum_ja_{ij}y_j$; tương tự với $c$. Về hình: đường thẳng biến thành đường thẳng (hoặc co về một điểm), gốc toạ độ đứng yên, lưới ô vuông biến thành lưới hình bình hành đều nhau.
+\end{tinhchat}
+
+\begin{luuy}
+Phép chiếu ``ép dẹt'' cả mặt phẳng xuống một đường: \emph{mất thông tin}. Nhiều điểm khác nhau có cùng ảnh, nên không thể ``đi ngược'' để tìm lại $\bx$ từ $A\bx$ --- ma trận đó \emph{không khả nghịch}. Mục 6 nói chính xác điều này bằng hạch và hạng.
+\end{luuy}
+
+% =====================================================================
+\section{Tích ma trận}
+\label{sec:tich}
+
+\subsection{Tích = làm liên tiếp hai phép biến đổi}
+
+\begin{dongco}
+Quay một hình $90^\circ$ rồi chiếu xuống trục hoành --- kết quả là một phép biến đổi tuyến tính mới. Ma trận của nó là gì? Câu trả lời \emph{định nghĩa} phép nhân hai ma trận.
+\end{dongco}
+
+Làm $B$ trước, rồi $A$: $\bx\mapsto B\bx\mapsto A(B\bx)$. Ma trận $C$ của phép ghép này có cột $j$ là ảnh của $\be_j$: $C\be_j=A(B\be_j)=A\,\mathbf b_j$ với $\mathbf b_j$ là cột $j$ của $B$. Vậy ta \emph{định nghĩa}
+\[
+AB=\big[\,A\mathbf b_1\ \ A\mathbf b_2\ \ \cdots\ \ A\mathbf b_p\,\big],
+\]
+và khi đó $(AB)\bx=A(B\bx)$ với mọi $\bx$. \textbf{Chú ý thứ tự: trong $AB$, $B$ tác động trước.}
+
+\begin{vidu}[title={Quay rồi chiếu, hay chiếu rồi quay?}]
+$R=\begin{bmatrix}0&-1\\1&0\end{bmatrix}$ (quay $90^\circ$), $P=\begin{bmatrix}1&0\\0&0\end{bmatrix}$ (chiếu xuống trục hoành).
+
+\textbf{Quay trước, rồi chiếu} $=PR$. Theo dõi $\be_1$: quay thành $(0,1)$, chiếu thành $(0,0)$. Theo dõi $\be_2$: quay thành $(-1,0)$, chiếu giữ nguyên $(-1,0)$. Vậy $PR=\begin{bmatrix}0&-1\\0&0\end{bmatrix}$.
+
+\textbf{Chiếu trước, rồi quay} $=RP$. $\be_1$: chiếu giữ $(1,0)$, quay thành $(0,1)$. $\be_2$: chiếu thành $(0,0)$, quay vẫn $(0,0)$. Vậy $RP=\begin{bmatrix}0&0\\1&0\end{bmatrix}$.
+
+$PR\ne RP$: \textbf{phép nhân ma trận không giao hoán}. Đời thường cũng vậy: ``mặc áo rồi khoác áo khoác'' khác ``khoác áo khoác rồi mặc áo''.
+\end{vidu}
+\begin{lstlisting}
+R = [0 -1; 1 0];               % quay 90 độ ngược chiều kim đồng hồ
+P = [1 0; 0 0];                % chiếu xuống trục hoành
+P * R                          % quay TRƯỚC, rồi chiếu
+R * P                          % chiếu TRƯỚC, rồi quay
+\end{lstlisting}
+\begin{ketqua}
+ans =
+   0  -1
+   0   0
+ans =
+   0   0
+   1   0
+\end{ketqua}
+
+\subsection{Bốn cách nhìn tích \texorpdfstring{$AB$}{AB}}
+
+\begin{dinhnghia}[title={Tích hai ma trận}]
+Với $A\in\R^{m\times n}$, $B\in\R^{n\times p}$ (số cột của $A$ = số hàng của $B$), $C=AB\in\R^{m\times p}$ có
+\[
+c_{ij}=\sum_{k=1}^n a_{ik}b_{kj}\qquad(i=1,\dots,m;\ j=1,\dots,p).
+\]
+\end{dinhnghia}
+
+Lấy $A=\begin{bmatrix}1&2\\3&4\end{bmatrix}$, $B=\begin{bmatrix}5&6\\7&8\end{bmatrix}$. Bốn cách tính, cùng ra $AB=\begin{bmatrix}19&22\\43&50\end{bmatrix}$:
+
+\begin{enumerate}
+  \item \textbf{Từng phần tử = hàng $i$ của $A$ $\cdot$ cột $j$ của $B$.} $c_{11}=1\cdot5+2\cdot7=19$, $c_{12}=1\cdot6+2\cdot8=22$, $c_{21}=3\cdot5+4\cdot7=43$, $c_{22}=3\cdot6+4\cdot8=50$.
+  \item \textbf{Từng cột: cột $j$ của $AB$ = $A\times$(cột $j$ của $B$).} $A\begin{bmatrix}5\\7\end{bmatrix}=5\begin{bmatrix}1\\3\end{bmatrix}+7\begin{bmatrix}2\\4\end{bmatrix}=\begin{bmatrix}19\\43\end{bmatrix}$. Mỗi cột của $AB$ là tổ hợp các cột của $A$.
+  \item \textbf{Từng hàng: hàng $i$ của $AB$ = (hàng $i$ của $A$)$\times B$.} $[1\ \ 2]B=1\cdot[5\ \ 6]+2\cdot[7\ \ 8]=[19\ \ 22]$. Mỗi hàng của $AB$ là tổ hợp các hàng của $B$.
+  \item \textbf{Tổng các ``tích ngoài'' cột $\times$ hàng.} $AB=\ba_1\mathbf b^{(1)}+\ba_2\mathbf b^{(2)}$, với $\mathbf b^{(k)}$ là hàng $k$ của $B$:
+  \[
+  \begin{bmatrix}1\\3\end{bmatrix}[5\ \ 6]+\begin{bmatrix}2\\4\end{bmatrix}[7\ \ 8]
+  =\begin{bmatrix}5&6\\15&18\end{bmatrix}+\begin{bmatrix}14&16\\28&32\end{bmatrix}=\begin{bmatrix}19&22\\43&50\end{bmatrix}.
+  \]
+  Một cột $m\times1$ nhân một hàng $1\times p$ cho ma trận $m\times p$ gọi là \textbf{tích ngoài} (outer product); mọi cột của nó tỉ lệ với nhau (``hạng 1'').
+\end{enumerate}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.55]
+  \tikzset{m/.style={draw,thick}, hl/.style={fill=orange!40}}
+  \foreach \x/\t in {0/{(1) phần tử}, 7/{(2) cột}, 14/{(3) hàng}, 21/{(4) cột$\times$hàng}}{
+    \node[font=\small] at (\x+2.4,-3.3){\t};}
+  % (1)
+  \fill[hl] (0,-1)rectangle(2,-1.5); \draw[m] (0,0)rectangle(2,-2); \node at (2.4,-1){$\cdot$};
+  \fill[hl] (3.3,0)rectangle(3.8,-2); \draw[m] (2.8,0)rectangle(4.8,-2);
+  \node at (5.3,-1){$\to$}; \draw[m] (5.8,0)rectangle(6.8,-1); \fill[hl](6.3,-0.5)rectangle(6.8,-1);
+  % (2)
+  \begin{scope}[xshift=7cm]
+  \draw[m] (0,0)rectangle(2,-2); \fill[hl] (3.3,0)rectangle(3.8,-2); \draw[m] (2.8,0)rectangle(4.8,-2);
+  \node at (5.3,-1){$\to$}; \fill[hl](6.1,0)rectangle(6.4,-1.2); \draw[m] (5.8,0)rectangle(6.8,-1.2);
+  \end{scope}
+  % (3)
+  \begin{scope}[xshift=14cm]
+  \fill[hl] (0,-1)rectangle(2,-1.5); \draw[m] (0,0)rectangle(2,-2); \draw[m] (2.8,0)rectangle(4.8,-2);
+  \node at (5.3,-1){$\to$}; \fill[hl](5.8,-0.5)rectangle(7,-0.8); \draw[m] (5.8,0)rectangle(7,-1.2);
+  \end{scope}
+  % (4)
+  \begin{scope}[xshift=21cm]
+  \fill[hl] (0.5,0)rectangle(1,-2); \draw[m] (0,0)rectangle(2,-2);
+  \fill[hl] (2.8,-0.5)rectangle(4.8,-1); \draw[m] (2.8,0)rectangle(4.8,-2);
+  \node at (5.3,-1){$\to$}; \fill[hl](5.8,0)rectangle(7,-1.2); \draw[m] (5.8,0)rectangle(7,-1.2);
+  \node[font=\scriptsize] at (6.4,-1.6){$+\cdots$};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+
+\begin{lstlisting}
+A = [1 2; 3 4];  B = [5 6; 7 8];
+A * B
+B * A
+A * B(:, 1)                    % cột 1 của AB
+A(1, :) * B                    % hàng 1 của AB
+A(:, 1) * B(1, :) + A(:, 2) * B(2, :)   % tổng hai tích ngoài
+\end{lstlisting}
+\begin{ketqua}
+ans =
+   19   22
+   43   50
+ans =
+   23   34
+   31   46
+ans =
+   19
+   43
+ans =
+   19   22
+ans =
+   19   22
+   43   50
+\end{ketqua}
+\begin{pycode}
+A = np.array([[1, 2], [3, 4]]);  B = np.array([[5, 6], [7, 8]])
+print(A @ B)
+print(np.outer(A[:, 0], B[0, :]) + np.outer(A[:, 1], B[1, :]))
+\end{pycode}
+\begin{ketqua}
+[[19 22]
+ [43 50]]
+[[19 22]
+ [43 50]]
+\end{ketqua}
+
+\begin{ynghia}[title={Mỗi cách nhìn dùng ở đâu về sau?}]
+(1) là định nghĩa, dùng khi tính tay. (2) và (3) giải thích vì sao các cột của $AB$ nằm trong ``tập trộn được'' từ cột của $A$ --- nên $\rank(AB)\le\rank(A)$ (mục 6). (4) là chìa khoá của SVD ở bài 08: một ma trận là tổng các ma trận hạng 1, và giữ vài số hạng lớn nhất là ``nén'' ma trận.
+\end{ynghia}
+
+\subsection{Quy tắc tính toán}
+
+\begin{tinhchat}[title={Đại số ma trận (khi các cỡ khớp)}]
+\begin{itemize}
+  \item Kết hợp: $(AB)C=A(BC)$ --- làm $C$, rồi $B$, rồi $A$; nhóm cách nào cũng là cùng chuỗi biến đổi.
+  \item Phân phối: $A(B+C)=AB+AC$, $(A+B)C=AC+BC$.
+  \item Ma trận đơn vị $I_n$ (1 trên đường chéo, 0 ở chỗ khác): $AI=IA=A$.
+  \item \textbf{Không giao hoán}: nói chung $AB\ne BA$; thậm chí $AB$ có nghĩa mà $BA$ không (sai cỡ).
+  \item $AB=0$ không suy ra $A=0$ hay $B=0$. Ví dụ $P\begin{bmatrix}0&0\\0&1\end{bmatrix}=0$ (chiếu xuống trục hoành một vector nằm trên trục tung).
+\end{itemize}
+\end{tinhchat}
+
+\subsection{Chuyển vị}
+
+\textbf{Chuyển vị} $A^\top$ của $A\in\R^{m\times n}$ là ma trận $n\times m$ có $(A^\top)_{ij}=a_{ji}$: hàng thành cột. Octave: \code{A'}; NumPy: \code{A.T}. Một vector cột $\bx$ chuyển vị thành vector hàng $\bx^\top$, nên tích vô hướng $\bx^\top\by$ chính là tích ma trận $(1\times n)(n\times1)$.
+
+\begin{tinhchat}[title={Chuyển vị của tích}]
+$(AB)^\top=B^\top A^\top$ \quad (đảo thứ tự!). Hệ quả: $(ABC)^\top=C^\top B^\top A^\top$, và $(X^\top X)^\top=X^\top X$.
+
+\emph{Vì sao:} phần tử $(i,j)$ của $(AB)^\top$ là phần tử $(j,i)$ của $AB$, bằng $\sum_k a_{jk}b_{ki}=\sum_k (B^\top)_{ik}(A^\top)_{kj}$ --- đúng là phần tử $(i,j)$ của $B^\top A^\top$. \hfill$\square$
+\end{tinhchat}
+\begin{lstlisting}
+A = [1 2 0; 3 1 4];  B = [1 0; 2 1; 0 3];
+(A * B)'
+B' * A'
+\end{lstlisting}
+\begin{ketqua}
+ans =
+    5    5
+    2   13
+ans =
+    5    5
+    2   13
+\end{ketqua}
+(Kiểm tra tay: $AB=\begin{bmatrix}1+4+0&0+2+0\\3+2+0&0+1+12\end{bmatrix}=\begin{bmatrix}5&2\\5&13\end{bmatrix}$.) Còn $A^\top B^\top$ có cỡ $(3\times2)(2\times3)=3\times3$ --- khác hẳn: lỗi hay gặp là quên đảo thứ tự.
+
+% =====================================================================
+\section{Độc lập tuyến tính, span, cơ sở, số chiều}
+\label{sec:doclap}
+
+\subsection{Một đặc trưng ``thừa'': giá USD và giá VND}
+
+\begin{dongco}
+Bạn ghép hai nguồn dữ liệu nhà: nguồn thứ nhất ghi giá bằng USD, nguồn thứ hai bằng VND. Bạn giữ cả hai cột. Vì 1 USD $\approx$ 25\,000 VND, cột giá VND bằng 25\,000 lần cột giá USD (ở đây đơn vị là nghìn USD và triệu VND nên hệ số là 25). Có vấn đề gì không?
+\end{dongco}
+
+Bảng 4 căn nhà (cột 1: diện tích, cột 2: giá nghìn USD, cột 3: giá triệu VND), cần dự đoán phí dịch vụ $\by$ (triệu đồng):
+\begin{lstlisting}
+%     diện tích  giá (nghìn USD)  giá (triệu VND)
+X = [   50          96              2400 ;
+        80         140              3500 ;
+        60         116              2900 ;
+       100         160              4000 ];
+rank(X)
+X(:, 3) - 25 * X(:, 2)          % cột VND trừ 25 lần cột USD
+\end{lstlisting}
+\begin{ketqua}
+ans = 2
+ans =
+   0
+   0
+   0
+   0
+\end{ketqua}
+$X$ có 3 cột nhưng ``hạng'' (định nghĩa ở mục 6) chỉ là 2: chỉ có 2 cột ``thật sự khác nhau''. Giải hệ:
+\begin{lstlisting}
+y = [49; 75; 59; 90];           % phí dịch vụ (triệu đồng)
+w = X \ y
+\end{lstlisting}
+\begin{ketqua}
+w =
+   5.0000e-01
+   3.9936e-04
+   9.9840e-03
+\end{ketqua}
+\begin{lstlisting}
+z = null(X)                     % hướng mà X "triệt tiêu"
+w2 = w + 1000 * z;              % một bộ hệ số khác hẳn
+[X * w, X * w2]                 % ... nhưng dự đoán y hệt
+\end{lstlisting}
+\begin{ketqua}
+z =
+        0
+   0.9992
+  -0.0400
+ans =
+   49   49
+   75   75
+   59   59
+   90   90
+\end{ketqua}
+Hai bộ hệ số khác hẳn nhau ($\bw_2$ có hệ số USD cỡ 1000) mà dự đoán giống hệt. Lý do: vector $\bz\approx(0;\ 0{,}9992;\ -0{,}04)$ tỉ lệ với $(0,25,-1)$, và $X\bz=25\cdot(\text{cột USD})-(\text{cột VND})=\bzero$. Cộng bao nhiêu lần $\bz$ vào $\bw$ cũng không đổi $X\bw$. Dữ liệu \emph{không thể} cho biết ``ảnh hưởng của giá USD'' tách khỏi ``ảnh hưởng của giá VND''. Hiện tượng này trong thống kê gọi là \textbf{đa cộng tuyến hoàn hảo} (perfect multicollinearity).
+
+\subsection{Độc lập tuyến tính}
+
+\begin{dinhnghia}[title={Độc lập / phụ thuộc tuyến tính}]
+Các vector $\bv_1,\dots,\bv_k$ gọi là \textbf{độc lập tuyến tính} nếu
+\[
+c_1\bv_1+\dots+c_k\bv_k=\bzero\quad\text{chỉ xảy ra khi}\quad c_1=\dots=c_k=0 .
+\]
+Ngược lại (có một bộ $c_i$ không đồng thời bằng 0 cho tổng bằng $\bzero$), chúng \textbf{phụ thuộc tuyến tính}: khi đó ít nhất một vector là tổ hợp tuyến tính của các vector còn lại --- nó ``thừa''.
+\end{dinhnghia}
+
+Với các cột của $X$ ở trên: $0\cdot\ba_1+25\ba_2-1\cdot\ba_3=\bzero$ với hệ số $(0,25,-1)\ne\bzero$, nên ba cột phụ thuộc tuyến tính. Nói theo ngôn ngữ ma trận: \textbf{các cột của $A$ độc lập $\iff$ $A\bc=\bzero$ chỉ có nghiệm $\bc=\bzero$.}
+
+\begin{vidu}[title={Kiểm tra tay}]
+(a) $\bv_1=(1,2)$, $\bv_2=(3,1)$: giải $c_1+3c_2=0$, $2c_1+c_2=0$. Từ phương trình đầu $c_1=-3c_2$, thay vào: $-6c_2+c_2=-5c_2=0$, nên $c_2=0$, $c_1=0$. \textbf{Độc lập.}\\
+(b) $\bv_1=(1,2)$, $\bv_2=(2,4)$: $2\bv_1-\bv_2=\bzero$. \textbf{Phụ thuộc} --- hai mũi tên nằm trên cùng một đường thẳng.\\
+(c) Ba vector bất kỳ trong $\R^2$ luôn phụ thuộc (mục 5.3 giải thích: $\R^2$ chỉ có ``2 chiều'').
+\end{vidu}
+
+\subsection{Span, cơ sở, số chiều}
+
+\begin{dinhnghia}[title={Span, không gian con, cơ sở, số chiều}]
+\begin{itemize}
+  \item $\Span\{\bv_1,\dots,\bv_k\}$ là tập \emph{mọi} tổ hợp tuyến tính $c_1\bv_1+\dots+c_k\bv_k$ --- ``mọi thứ trộn được''.
+  \item Một tập $S\subseteq\R^n$ là \textbf{không gian con} nếu nó chứa $\bzero$ và đóng với phép cộng, phép nhân số (cộng/nhân hai phần tử của $S$ vẫn ở trong $S$). Mọi span là một không gian con; về hình, đó là gốc toạ độ, một đường thẳng qua gốc, một mặt phẳng qua gốc,\dots
+  \item Một \textbf{cơ sở} của không gian con $S$ là một bộ vector \emph{độc lập tuyến tính} có span bằng $S$: đủ để tạo ra mọi phần tử, không thừa cái nào.
+  \item Mọi cơ sở của $S$ có cùng số phần tử; số đó gọi là \textbf{số chiều} $\dim S$.
+\end{itemize}
+\end{dinhnghia}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.8,>=Stealth]
+  \begin{scope}
+    \fill[blue!6] (-2.5,-1.5) rectangle (3.5,3);
+    \begin{scope}
+    \clip (-2.5,-1.5) rectangle (3.5,3);
+    \foreach \a in {-3,...,3}{\draw[gray!40] ($(\a*2,\a*1)+(-2*1,-2*3)$)--($(\a*2,\a*1)+(2*1,2*3)$);}
+    \foreach \b in {-2,...,2}{\draw[gray!40] ($(\b*1,\b*3)+(-3*2,-3*1)$)--($(\b*1,\b*3)+(3*2,3*1)$);}
+    \end{scope}
+    \draw[->,very thick,blue!70!black] (0,0)--(2,1) node[below right]{$\bu$};
+    \draw[->,very thick,red!70!black] (0,0)--(1,3) node[left]{$\bv$};
+    \node[font=\small,align=center,text width=6cm] at (0.5,-2.4){$\bu,\bv$ độc lập: span $=$ cả mặt phẳng\\(lưới các tổ hợp phủ kín, $\dim=2$)};
+  \end{scope}
+  \begin{scope}[xshift=9.5cm]
+    \draw[gray!30,step=1] (-2.5,-1.5) grid (3.5,3);
+    \draw[thick,violet!60] (-2.5,-1.25)--(3.5,1.75);
+    \draw[->,very thick,blue!70!black] (0,0)--(2,1) node[below right]{$\bu$};
+    \draw[->,very thick,red!70!black] (0,0)--(-1.6,-0.8) node[above left]{$-0{,}8\bu$};
+    \node[font=\small,align=center,text width=6cm] at (0.5,-2.4){hai vector cùng phương: span $=$ một đường thẳng\\(vector thứ hai thừa, $\dim=1$)};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+
+\begin{vidu}[title={Cơ sở chuẩn}]
+$\be_1=(1,0,\dots,0)$, \dots, $\be_n=(0,\dots,0,1)$ là một cơ sở của $\R^n$: $\bx=x_1\be_1+\dots+x_n\be_n$ và cách viết đó duy nhất. Vậy $\dim\R^n=n$. Trong $\R^n$ không có quá $n$ vector độc lập (một bộ $n+1$ vector luôn có một vector thừa) --- đó là lý do của ví dụ (c) ở trên.
+\end{vidu}
+
+\begin{ungdung}[title={Đa cộng tuyến trong thực tế}]
+\begin{itemize}
+  \item Cùng đại lượng ở hai đơn vị (USD/VND, m$^2$/feet$^2$), one-hot giữ đủ mọi nhóm \emph{cùng với} cột hệ số chặn (tổng các cột one-hot = cột 1) --- lý do của tuỳ chọn \code{OneHotEncoder(drop="first")}.
+  \item Đa cộng tuyến \emph{gần} hoàn hảo (hai cột gần tỉ lệ, như $x^9$ và $x^{10}$ ở thí nghiệm 1 bài 01) không làm hạng giảm về mặt toán, nhưng làm hệ số cực kỳ nhạy với sai số --- bài 03 đo điều đó bằng số điều kiện; bài 06 và Ridge xử lý nó.
+\end{itemize}
+\end{ungdung}
+
+% =====================================================================
+\section{Ảnh, hạch, hạng --- và khi nào \texorpdfstring{$A\bx=\bb$}{Ax=b} có nghiệm}
+\label{sec:anhhach}
+
+\subsection{Định nghĩa}
+
+\begin{dinhnghia}[title={Ảnh, hạch, hạng}]
+Cho $A\in\R^{m\times n}$.
+\begin{itemize}
+  \item \textbf{Ảnh} (range, column space): $\Range(A)=\{A\bx:\ \bx\in\R^n\}=\Span\{\ba_1,\dots,\ba_n\}\subseteq\R^m$ --- mọi vector ``trộn được'' từ các cột.
+  \item \textbf{Hạch} (null space, kernel): $\Null(A)=\{\bx\in\R^n:\ A\bx=\bzero\}\subseteq\R^n$ --- mọi bộ trọng số làm các cột ``triệt tiêu nhau''.
+  \item \textbf{Hạng}: $\rank(A)=\dim\Range(A)$ = số cột độc lập tối đa. (Một định lý quan trọng: số này cũng bằng số \emph{hàng} độc lập tối đa, nên $\rank A\le\min(m,n)$.)
+\end{itemize}
+\end{dinhnghia}
+
+\begin{dinhly}[title={Công thức chiều (rank--nullity)}]
+Với $A\in\R^{m\times n}$:\qquad $\rank(A)+\dim\Null(A)=n$ \quad (số cột).
+\end{dinhly}
+Đọc bằng lời: mỗi cột hoặc ``góp một chiều mới'' cho ảnh, hoặc ``thừa'' và tạo ra một hướng trong hạch. Ví dụ USD/VND: $n=3$ cột, hạng 2, hạch 1 chiều (hướng $\bz$).
+
+\begin{ynghia}[title={Đọc thêm: vì sao công thức chiều đúng (phác thảo)}]
+Khử Gauss (bài 04 dạy chi tiết; bài 01 đã làm tay: trừ các phương trình cho nhau) đưa $A\bx=\bzero$ về dạng bậc thang mà \emph{không đổi tập nghiệm}. Giả sử có $r$ cột chứa ``trụ'' (pivot) và $n-r$ biến còn lại là \emph{biến tự do}. (i) Chọn tuỳ ý các biến tự do thì các biến trụ được xác định duy nhất; cho từng biến tự do bằng 1 (các biến tự do khác bằng 0) được $n-r$ vector nghiệm độc lập, và mọi nghiệm là tổ hợp của chúng: $\dim\Null A=n-r$. (ii) Các cột trụ \emph{của $A$ ban đầu} độc lập, và mỗi cột tự do là tổ hợp của chúng (chính là nghiệm ở (i)): $\rank A=r$. Cộng lại được $n$. \hfill$\square$
+\end{ynghia}
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth,scale=0.95]
+  \draw[thick,fill=blue!5] (0,0) ellipse (2.3 and 1.7); \node at (0,2.0){$\R^n$ (không gian của $\bx$)};
+  \draw[thick,fill=green!6] (7,0) ellipse (2.3 and 1.7); \node at (7,2.0){$\R^m$ (không gian của $\bb$)};
+  \draw[very thick,red!70!black] (-1.6,-1.0)--(0.4,0.9) node[above,font=\small]{$\Null(A)$};
+  \fill (0,0.5) circle (1.5pt);
+  \draw[fill=orange!25,draw=orange!70!black] (6.0,-0.9)--(8.4,-0.5)--(8.0,0.9)--(5.6,0.5)--cycle;
+  \node[font=\small] at (7.0,1.25){$\Range(A)$};
+  \fill (7,0) circle (2pt) node[below,font=\small]{$\bzero$};
+  \draw[->,thick,red!60!black] (-0.6,-0.4) to[bend right=15] node[below,font=\small]{mọi điểm của hạch $\mapsto\bzero$} (6.9,-0.05);
+  \draw[->,thick,blue!60!black] (1.2,0.8) to[bend left=15] node[above,font=\small]{$\bx\mapsto A\bx$} (7.4,0.4);
+  \fill (9.0,1.1) circle (2pt) node[right,font=\small]{$\bb\notin\Range A$: vô nghiệm};
+\end{tikzpicture}
+\end{center}
+
+\subsection{Hai câu hỏi về hệ \texorpdfstring{$A\bx=\bb$}{Ax=b}}
+
+\begin{dinhly}[title={Có nghiệm không? Bao nhiêu nghiệm?}]
+\begin{enumerate}
+  \item $A\bx=\bb$ \textbf{có nghiệm} $\iff$ $\bb\in\Range(A)$ $\iff$ $\rank[A\ \ \bb]=\rank A$ (thêm cột $\bb$ không làm tăng hạng).
+  \item Nếu $\bx_p$ là \emph{một} nghiệm (nghiệm riêng), thì \textbf{mọi nghiệm} có dạng
+  \[
+  \bx=\bx_p+\bz,\qquad \bz\in\Null(A).
+  \]
+  Do đó: nghiệm \textbf{duy nhất} $\iff$ $\Null(A)=\{\bzero\}$ $\iff$ $\rank A=n$; còn nếu hạch khác $\{\bzero\}$ thì có \textbf{vô số} nghiệm.
+\end{enumerate}
+\end{dinhly}
+\emph{Vì sao (2) đúng:} nếu $A\bz=\bzero$ thì $A(\bx_p+\bz)=A\bx_p+A\bz=\bb+\bzero=\bb$, nên $\bx_p+\bz$ là nghiệm. Ngược lại, nếu $\bx$ là nghiệm bất kỳ thì $A(\bx-\bx_p)=\bb-\bb=\bzero$, nên $\bz:=\bx-\bx_p$ thuộc hạch. \hfill$\square$
+
+\begin{center}
+\begin{tikzpicture}[>=Stealth,scale=0.9]
+  \draw[->] (-1,0)--(6,0); \draw[->] (0,-1)--(0,4);
+  \draw[thick,red!70!black] (-0.8,-0.4)--(5.5,2.75) node[right,font=\small]{$\Null(A)$ (qua gốc)};
+  \draw[thick,blue!70!black] (-0.8,1.6)--(5.5,4.75) node[right,font=\small]{tập nghiệm $\bx_p+\Null(A)$};
+  \draw[->,very thick,violet] (0,0)--(0,2) node[left,font=\small]{$\bx_p$};
+  \draw[->,thick,red!60] (0,2)--(2,3); \node[font=\small,red!60!black] at (1.3,2.25){$+\bz$};
+  \fill[blue!70!black] (2,3) circle (2pt) node[above left,font=\small]{nghiệm khác};
+\end{tikzpicture}
+\end{center}
+
+\subsection{Ví dụ làm tay: hệ \texorpdfstring{$3\times3$}{3x3} hạng 2}
+
+\[
+A=\begin{bmatrix}1&1&2\\1&2&3\\2&3&5\end{bmatrix},\qquad \bb=\begin{bmatrix}4\\6\\10\end{bmatrix},\qquad \bb'=\begin{bmatrix}1\\0\\0\end{bmatrix}.
+\]
+
+\textbf{Bước 1 --- khử.} Viết ma trận mở rộng $[A\mid\bb]$ và trừ hàng (như bài 01):
+\[
+\left[\begin{array}{ccc|c}1&1&2&4\\1&2&3&6\\2&3&5&10\end{array}\right]
+\xrightarrow[\ H_3-2H_1\ ]{\ H_2-H_1\ }
+\left[\begin{array}{ccc|c}1&1&2&4\\0&1&1&2\\0&1&1&2\end{array}\right]
+\xrightarrow{\ H_3-H_2\ }
+\left[\begin{array}{ccc|c}1&1&2&4\\0&1&1&2\\0&0&0&0\end{array}\right].
+\]
+Hàng cuối thành $0=0$: còn 2 phương trình thật sự cho 3 ẩn. Có 2 trụ (cột 1, 2) nên $\rank A=2$, và $x_3$ là biến tự do.
+
+\textbf{Bước 2 --- hạch.} Giải $A\bx=\bzero$ (cùng các bước khử, vế phải 0): $x_2+x_3=0$, $x_1+x_2+2x_3=0$. Cho $x_3=t$: $x_2=-t$, $x_1=-x_2-2x_3=t-2t=-t$. Vậy $\Null(A)=\{t(-1,-1,1)\}=\Span\{(1,1,-1)\}$, một đường thẳng: $\dim\Null A=1$. Kiểm tra công thức chiều: $2+1=3$ \checkmark. Ý nghĩa: cột 3 = cột 1 + cột 2.
+
+\textbf{Bước 3 --- nghiệm riêng.} Cho $x_3=0$: $x_2=2$, $x_1=4-2-0=2$. Vậy $\bx_p=(2,2,0)$; kiểm tra $A\bx_p=(2+2,\ 2+4,\ 4+6)=(4,6,10)=\bb$ \checkmark.
+
+\textbf{Bước 4 --- nghiệm tổng quát.}
+\[
+\bx=\begin{bmatrix}2\\2\\0\end{bmatrix}+t\begin{bmatrix}1\\1\\-1\end{bmatrix},\qquad t\in\R .
+\]
+
+\textbf{Bước 5 --- vế phải $\bb'$.} Cùng phép khử: $H_2-H_1$ cho vế phải $-1$, $H_3-2H_1$ cho $-2$, rồi $H_3-H_2$ cho $-2-(-1)=-1$. Hàng cuối thành $0=-1$: \textbf{vô nghiệm}, tức $\bb'\notin\Range(A)$. (Thử lại: ảnh gồm các $c_1\ba_1+c_2\ba_2=(c_1+c_2,\ c_1+2c_2,\ 2c_1+3c_2)$, luôn có thành phần 3 = thành phần 1 + thành phần 2. Với $\bb$: $10=4+6$ \checkmark; với $\bb'$: $0\ne1+0$.)
+
+\paragraph{Kiểm tra bằng Octave.}
+\begin{lstlisting}
+A = [1 1 2; 1 2 3; 2 3 5];
+rank(A)
+null(A)
+b = [4; 6; 10];
+rank([A b])
+xp = [2; 2; 0];
+A * xp
+A * (xp + 7 * [1; 1; -1])
+b2 = [1; 0; 0];
+rank([A b2])
+\end{lstlisting}
+\begin{ketqua}
+ans = 2
+ans =
+  -0.5774
+  -0.5774
+   0.5774
+ans = 2
+ans =
+    4
+    6
+   10
+ans =
+    4
+    6
+   10
+ans = 3
+\end{ketqua}
+\code{null} trả về vector có độ dài 1, $(-1,-1,1)/\sqrt3\approx(-0{,}5774;\ -0{,}5774;\ 0{,}5774)$ --- cùng đường thẳng với $(1,1,-1)$ ta tìm tay. Thêm $\bb$ không tăng hạng (có nghiệm); thêm $\bb'$ tăng hạng lên 3 (vô nghiệm).
+
+\begin{luuy}[title={\code{A\textbackslash b} với ma trận suy biến}]
+\begin{lstlisting}
+x = A \ b
+\end{lstlisting}
+\begin{ketqua}
+warning: matrix singular to machine precision
+x =
+   0.6667
+   0.6667
+   1.3333
+\end{ketqua}
+Octave cảnh báo nhưng vẫn trả về \emph{một} nghiệm: $(2/3,2/3,4/3)=\bx_p-\tfrac43(1,1,-1)$ --- đúng là một điểm trên đường nghiệm, nhưng không phải ``nghiệm duy nhất'' (vì không có). \textbf{Đừng bỏ qua cảnh báo này}: nó nghĩa là đáp số bạn nhận được chỉ là một trong vô số (hoặc là nghiệm của một bài toán khác). Trong hồi quy, đó chính là tình huống đa cộng tuyến.
+\end{luuy}
+
+\begin{ungdung}[title={Ảnh, hạch, hạng trong KHDL}]
+\begin{itemize}
+  \item $\Null(X)\ne\{\bzero\}$ (đặc trưng phụ thuộc tuyến tính) $\Rightarrow$ hệ số hồi quy không duy nhất: cộng bất kỳ $\bz\in\Null X$ vào $\bw$ không đổi dự đoán. Diễn giải ``đặc trưng này quan trọng'' dựa vào hệ số khi đó là vô nghĩa.
+  \item Nhiều đặc trưng hơn quan sát ($p>m$, ví dụ dữ liệu gen): $\rank X\le m<p$ nên hạch luôn khác $\{\bzero\}$ --- bắt buộc phải thêm điều kiện (Ridge, Lasso) để chọn một nghiệm.
+  \item Hạng thấp = dữ liệu ``thật ra'' ít chiều hơn số cột: ý tưởng của PCA và hệ gợi ý (bài 08).
+\end{itemize}
+\end{ungdung}
+
+\subsection{Ma trận nghịch đảo}
+
+\begin{dinhnghia}[title={Ma trận khả nghịch}]
+Ma trận vuông $A\in\R^{n\times n}$ \textbf{khả nghịch} (invertible, non-singular) nếu có $A^{-1}\in\R^{n\times n}$ với $AA^{-1}=A^{-1}A=I$. Khi đó $A\bx=\bb$ có nghiệm duy nhất $\bx=A^{-1}\bb$ với mọi $\bb$.
+\end{dinhnghia}
+
+\begin{dinhly}[title={Các điều kiện tương đương (cho $A$ vuông $n\times n$)}]
+$A$ khả nghịch $\iff$ $\rank A=n$ $\iff$ $\Null(A)=\{\bzero\}$ $\iff$ các cột độc lập tuyến tính $\iff$ $\Range(A)=\R^n$ $\iff$ $A\bx=\bb$ có nghiệm duy nhất với mọi $\bb$.
+\end{dinhly}
+\emph{Ý chính:} theo công thức chiều, với ma trận vuông, ``hạch chỉ có $\bzero$'' (nghiệm duy nhất) và ``ảnh là cả $\R^n$'' (luôn có nghiệm) là \emph{cùng một điều kiện} $\rank A=n$. Phép chiếu ở mục 3 có hạng 1 nên không khả nghịch; phép quay, co giãn (hệ số khác 0), trượt thì khả nghịch.
+
+\begin{vidu}[title={Nghịch đảo $2\times2$}]
+$\begin{bmatrix}a&b\\c&d\end{bmatrix}^{-1}=\dfrac{1}{ad-bc}\begin{bmatrix}d&-b\\-c&a\end{bmatrix}$, tồn tại khi $ad-bc\ne0$ (nhân thử để kiểm tra). Với $A=\begin{bmatrix}1&2\\3&4\end{bmatrix}$: $ad-bc=4-6=-2$, $A^{-1}=-\tfrac12\begin{bmatrix}4&-2\\-3&1\end{bmatrix}=\begin{bmatrix}-2&1\\1{,}5&-0{,}5\end{bmatrix}$. Octave \code{inv([1 2; 3 4])} in ra đúng \code{-2.0000 1.0000; 1.5000 -0.5000}.
+\end{vidu}
+
+\begin{luuy}[title={Vì sao \textbf{không} giải hệ bằng \code{inv(A)*b}}]
+Trên giấy $\bx=A^{-1}\bb$. Trên máy, \emph{đừng} tính $A^{-1}$ rồi nhân:
+\begin{lstlisting}
+rand("seed", 1);
+n = 2000;
+A = rand(n);  b = rand(n, 1);
+tic; x1 = inv(A) * b; t1 = toc;
+tic; x2 = A \ b;      t2 = toc;
+printf("inv(A)*b : %.3f giây, phần dư %.1e\n", t1, norm(A*x1 - b));
+printf("A\\b      : %.3f giây, phần dư %.1e\n", t2, norm(A*x2 - b));
+\end{lstlisting}
+\begin{ketqua}
+inv(A)*b : 4.531 giây, phần dư 5.5e-11
+A\b      : 1.052 giây, phần dư 1.6e-11
+\end{ketqua}
+\begin{pycode}
+import time
+rng = np.random.default_rng(0)
+n = 2000
+A = rng.random((n, n));  b = rng.random(n)
+t = time.perf_counter(); x1 = np.linalg.inv(A) @ b; t1 = time.perf_counter() - t
+t = time.perf_counter(); x2 = np.linalg.solve(A, b); t2 = time.perf_counter() - t
+print(f"inv(A) @ b : {t1:.3f} giây, phần dư {np.linalg.norm(A @ x1 - b):.1e}")
+print(f"solve(A, b): {t2:.3f} giây, phần dư {np.linalg.norm(A @ x2 - b):.1e}")
+\end{pycode}
+\begin{ketqua}
+inv(A) @ b : 0.966 giây, phần dư 3.8e-10
+solve(A, b): 0.746 giây, phần dư 3.6e-11
+\end{ketqua}
+(Thời gian phụ thuộc máy.) Ba lý do:
+\begin{enumerate}
+  \item \textbf{Chậm hơn}: tính $A^{-1}$ tốn khoảng $2n^3$ phép tính, còn \code{\textbackslash} (phân rã LU) chỉ khoảng $\tfrac23n^3$ --- gấp khoảng 3 lần (bài 04).
+  \item \textbf{Kém chính xác hơn}: phần dư $\|A\bx-\bb\|$ lớn hơn (ở đây 3--10 lần); với ma trận ``xấu'' khoảng cách còn lớn hơn (bài 03, 04).
+  \item \textbf{Phá cấu trúc}: nghịch đảo của ma trận thưa thường đặc kín --- mất hết lợi thế bộ nhớ (bài 05).
+\end{enumerate}
+Quy tắc: thấy $A^{-1}\bb$ trong công thức, hãy \emph{đọc} là ``nghiệm của $A\bx=\bb$'' và gõ \code{A\textbackslash b} (NumPy: \code{np.linalg.solve}).
+\end{luuy}
+
+% =====================================================================
+\section{Các lớp ma trận sẽ gặp trong môn}
+\label{sec:lop}
+
+\begin{dongco}
+Câu hỏi thứ ba của môn học (bài 01): \emph{tận dụng cấu trúc không?} Dưới đây là những ``cấu trúc'' sẽ dùng lại; mỗi loại mua cho ta một đường tắt.
+\end{dongco}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.32]
+  \newcommand{\cell}[3]{\fill[#3] ({#1},{-(#2)}) rectangle ++(1,-1);}
+  \foreach \k/\name in {0/{đường chéo}, 9/{tam giác trên}, 18/{đối xứng}, 27/{ba đường chéo}, 36/{thưa}}{
+    \draw[thick] (\k,0) rectangle ++(7,-7); \node[font=\small] at (\k+3.5,-8.2){\name};}
+  \foreach \i in {0,...,6}{\cell{\i}{\i}{blue!60}}
+  \foreach \i in {0,...,6}{\foreach \j in {\i,...,6}{\cell{9+\j}{\i}{blue!60}}}
+  \foreach \i/\j/\c in {0/0/blue!60,1/1/blue!60,2/2/blue!60,3/3/blue!60,4/4/blue!60,5/5/blue!60,6/6/blue!60,
+     0/2/orange!70,2/0/orange!70,1/4/green!60!black,4/1/green!60!black,3/5/red!60,5/3/red!60,0/6/violet!60,6/0/violet!60,2/3/teal,3/2/teal}{\cell{18+\j}{\i}{\c}}
+  \foreach \i in {0,...,6}{\cell{27+\i}{\i}{blue!60}}
+  \foreach \i in {0,...,5}{\cell{28+\i}{\i}{blue!60}\cell{27+\i}{\i+1}{blue!60}}
+  \foreach \i/\j in {0/0,0/4,1/2,2/5,3/1,3/3,4/6,5/0,5/4,6/2,6/6,2/2}{\cell{36+\j}{\i}{blue!60}}
+\end{tikzpicture}
+
+{\small Ô tô màu: phần tử có thể khác 0; ô trắng: luôn bằng 0. Ở ma trận đối xứng, hai ô cùng màu bằng nhau.}
+\end{center}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.17\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}p{0.3\linewidth}>{\raggedright\arraybackslash}p{0.16\linewidth}@{}}
+\toprule
+\textbf{Lớp} & \textbf{Định nghĩa} & \textbf{Lợi ích} & \textbf{Chi tiết} \\
+\midrule
+Đường chéo & $a_{ij}=0$ khi $i\ne j$; viết $D=\diag(d_1,\dots,d_n)$ & $D\bx=(d_1x_1,\dots,d_nx_n)$: chỉ $n$ phép nhân; giải $D\bx=\bb$: $x_i=b_i/d_i$ & bài này \\
+Tam giác trên / dưới & $a_{ij}=0$ khi $i>j$ / $i<j$ & giải bằng thế ngược/xuôi, $\approx n^2$ phép tính thay vì $n^3$ & bài 04 \\
+Đối xứng & $A^\top=A$ & lưu một nửa; Cholesky rẻ gấp đôi LU; trị riêng thực & bài 05, 07 \\
+Trực giao & $Q^\top Q=I$ & $Q^{-1}=Q^\top$ (miễn phí); giữ nguyên độ dài, góc $\Rightarrow$ không khuếch đại sai số & bài 06 \\
+Băng / ba đường chéo & $a_{ij}=0$ khi $|i-j|>k$ & lưu $\approx(2k+1)n$ số; giải trong $O(n)$ với ba đường chéo & bài 05 \\
+Thưa & phần lớn phần tử bằng 0 & lưu và tính theo số phần tử khác 0 & bài 05, 09, 10 \\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+\begin{vidu}[title={$X^\top X$ luôn đối xứng; ma trận quay là trực giao}]
+\textbf{Đối xứng.} Theo mục 4.4, $(X^\top X)^\top=X^\top(X^\top)^\top=X^\top X$. Phần tử $(j,k)$ của $X^\top X$ là tích vô hướng cột $j$ với cột $k$ của $X$ --- đối xứng vì $\ba_j^\top\ba_k=\ba_k^\top\ba_j$.
+
+\textbf{Trực giao.} Với $R_\theta$ ở mục 3: $R_\theta^\top R_\theta=\begin{bmatrix}\cos^2\theta+\sin^2\theta&-\cos\theta\sin\theta+\sin\theta\cos\theta\\ \cdots&\sin^2\theta+\cos^2\theta\end{bmatrix}=I$. Nghĩa là: hai cột dài 1 và vuông góc nhau. Hệ quả: $\|Q\bx\|^2=(Q\bx)^\top(Q\bx)=\bx^\top Q^\top Q\bx=\bx^\top\bx=\|\bx\|^2$ --- quay không làm dài/ngắn vector. Đó là lý do các thuật toán ``tốt'' (QR, SVD) xây dựng trên ma trận trực giao (bài 06, 08).
+\end{vidu}
+
+% =====================================================================
+\section{Chi phí tính toán}
+\label{sec:chiphi}
+
+\begin{dongco}
+Ở bài 01 (thí nghiệm 2), \code{svd} chậm hơn \code{cholesky} trên 100 lần; ở mục ``Ma trận nghịch đảo'' bên trên, \code{inv(A)*b} chậm hơn \code{A\textbackslash b}. Muốn dự đoán trước điều đó (không phải chạy thử), ta \emph{đếm phép tính}.
+\end{dongco}
+
+\subsection{Đếm flop}
+
+Một \textbf{flop} (floating point operation) là một phép cộng, trừ, nhân hoặc chia hai số thực dấu phẩy động. Ta đếm flop theo cỡ bài toán, giữ số hạng lớn nhất.
+
+\begin{itemize}
+  \item \textbf{Tích vô hướng} $\bx^\top\by$, $\bx,\by\in\R^n$: $n$ phép nhân, $n-1$ phép cộng: $2n-1\approx\mathbf{2n}$ flop.
+  \item \textbf{Ma trận--vector} $A\bx$, $A\in\R^{m\times n}$: $m$ tích vô hướng độ dài $n$: $\approx\mathbf{2mn}$ flop (vuông: $2n^2$).
+  \item \textbf{Ma trận--ma trận} $AB$, $A\in\R^{m\times n}$, $B\in\R^{n\times p}$: $mp$ phần tử, mỗi cái một tích vô hướng độ dài $n$: $\approx\mathbf{2mnp}$ flop (vuông: $2n^3$).
+\end{itemize}
+
+\begin{dinhnghia}[title={Ký hiệu $O(\cdot)$ (``big-O'')}]
+$f(n)=O(g(n))$ nghĩa là có hằng số $C$ để $f(n)\le C\,g(n)$ với mọi $n$ đủ lớn: $f$ tăng \emph{không nhanh hơn} $g$, bỏ qua hằng số. Ví dụ $2n^3+5n^2=O(n^3)$. Hệ quả thực tế: thuật toán $O(n^3)$ khi $n$ gấp đôi thì tốn gấp khoảng $2^3=8$ lần; $O(n^2)$ gấp 4 lần; $O(n)$ gấp 2 lần.
+\end{dinhnghia}
+
+\begin{center}
+{\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Phép toán} & \textbf{flop} & \textbf{$n=1000$} & \textbf{$n$ gấp đôi thì\dots} \\
+\midrule
+$\bx^\top\by$ & $2n$ & $2\cdot10^3$ & $\times2$ \\
+$A\bx$ & $2n^2$ & $2\cdot10^6$ & $\times4$ \\
+$AB$ & $2n^3$ & $2\cdot10^9$ & $\times8$ \\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+\subsection{Thứ tự dấu ngoặc: \texorpdfstring{$(AB)\bx$}{(AB)x} hay \texorpdfstring{$A(B\bx)$}{A(Bx)}?}
+
+Theo tính kết hợp, $(AB)\bx=A(B\bx)$ --- cùng kết quả. Nhưng chi phí với $A,B\in\R^{n\times n}$:
+\[
+(AB)\bx:\ \underbrace{2n^3}_{AB}+\underbrace{2n^2}_{(AB)\bx},\qquad
+A(B\bx):\ \underbrace{2n^2}_{B\bx}+\underbrace{2n^2}_{A(B\bx)}=4n^2 .
+\]
+Với $n=1000$: khoảng $2\cdot10^9$ so với $4\cdot10^6$ flop --- chênh 500 lần.
+\begin{lstlisting}
+rand("seed", 1);
+n = 1000;
+A = rand(n);  B = rand(n);  x = rand(n, 1);
+tic; y1 = (A * B) * x; t1 = toc;
+tic; y2 = A * (B * x); t2 = toc;
+printf("(A*B)*x : %.4f giây\n", t1);
+printf("A*(B*x) : %.4f giây\n", t2);
+printf("chênh lệch kết quả: %.1e\n", norm(y1 - y2) / norm(y1));
+\end{lstlisting}
+\begin{ketqua}
+(A*B)*x : 0.5396 giây
+A*(B*x) : 0.0015 giây
+chênh lệch kết quả: 1.1e-15
+\end{ketqua}
+\begin{pycode}
+n = 1000
+A = rng.random((n, n));  B = rng.random((n, n));  x = rng.random(n)
+t = time.perf_counter(); y1 = (A @ B) @ x; t1 = time.perf_counter() - t
+t = time.perf_counter(); y2 = A @ (B @ x); t2 = time.perf_counter() - t
+print(f"(A @ B) @ x: {t1:.4f} giây")
+print(f"A @ (B @ x): {t2:.4f} giây")
+\end{pycode}
+\begin{ketqua}
+(A @ B) @ x: 0.0149 giây
+A @ (B @ x): 0.0007 giây
+\end{ketqua}
+(Thời gian phụ thuộc máy; NumPy dùng thư viện BLAS đa luồng nên nhanh hơn Octave ở đây, nhưng tỉ lệ vẫn lớn.) Octave và NumPy đều tính \emph{từ trái qua phải}, nên \code{A*B*x} là $(AB)\bx$ --- đắt. Tự đặt ngoặc!
+
+\begin{ungdung}[title={Thứ tự ngoặc trong KHDL}]
+$X^\top X\bw$ với $X\in\R^{m\times p}$: tính $X^\top(X\bw)$ tốn $4mp$ flop, còn $(X^\top X)\bw$ tốn $2mp^2+2p^2$. Các phương pháp lặp ở bài 10 (\code{sparse\_cg}, \code{lsqr}) chính là ``không bao giờ dựng $X^\top X$, chỉ nhân $X$ và $X^\top$ với vector''. Cũng vậy, lan truyền ngược (backpropagation) trong mạng nơ-ron là chọn thứ tự nhân rẻ nhất cho một chuỗi tích ma trận.
+\end{ungdung}
+
+\subsection{Số flop chưa phải tất cả: vòng lặp vs thư viện}
+
+Hàm \code{nhan\_ma\_tran} tính $AB$ đúng theo định nghĩa:
+\lstinputlisting[title={\small\code{code/nhan\_ma\_tran.m}}]{code/nhan_ma_tran.m}
+\begin{lstlisting}
+rand("seed", 1);
+for n = [50 100]
+  A = rand(n);  B = rand(n);
+  tic; C1 = nhan_ma_tran(A, B); t1 = toc;
+  tic; C2 = A * B;              t2 = toc;
+  printf("n = %3d: ba vòng lặp %.3f giây, A*B %.5f giây, lệch %.1e\n", n, t1, t2, max(abs(C1(:) - C2(:))));
+end
+\end{lstlisting}
+\begin{ketqua}
+n =  50: ba vòng lặp 1.236 giây, A*B 0.00013 giây, lệch 0.0e+00
+n = 100: ba vòng lặp 11.716 giây, A*B 0.00040 giây, lệch 0.0e+00
+\end{ketqua}
+Cùng $2n^3$ flop, cùng kết quả, nhưng chênh hàng vạn lần. Hai nguyên nhân: (1) Octave (và Python thuần) thông dịch từng lệnh trong vòng lặp, rất chậm; (2) \code{A*B} gọi thư viện BLAS cấp 3, được tối ưu cho bộ nhớ đệm (cache) và nhiều lõi \sach{GVL 1.1.17}{36}. Bài học: \textbf{viết thuật toán bằng phép toán vector/ma trận} (``vector hoá''), để vòng lặp lồng nhau cho thư viện. Tỉ lệ thời gian $11{,}716/1{,}236\approx9{,}5$ khi $n$ gấp đôi cũng khớp dự đoán $2^3=8$.
+
+\begin{ynghia}[title={Đọc thêm: nhân ma trận nhanh hơn $n^3$? (Strassen)}]
+Năm 1969, Strassen chỉ ra có thể nhân hai ma trận $2\times2$ (khối) chỉ với 7 phép nhân thay vì 8. Áp dụng đệ quy, chi phí giảm còn $O(n^{\log_2 7})\approx O(n^{2{,}807})$. Trên thực tế, BLAS thường vẫn dùng thuật toán thông thường vì đơn giản, ổn định số hơn và tận dụng phần cứng tốt; Strassen chỉ có lợi với $n$ rất lớn \sach{GVL 1.3.11}{54}.
+\end{ynghia}
+
+% =====================================================================
+\section{Kết nối KHDL: những phép nhân bạn gặp hằng ngày}
+\label{sec:khdl}
+
+\paragraph{Dự đoán theo lô (batch prediction).} $\hat\by=X\bw$ cho $m$ quan sát cùng lúc tốn $2mp$ flop --- một lời gọi BLAS cấp 2, nhanh hơn nhiều so với vòng lặp \code{for} gọi \code{predict} từng dòng.
+
+\paragraph{Ma trận Gram $X^\top X$.} Với 4 căn nhà (diện tích, số phòng):
+\begin{lstlisting}
+X = [50 2; 80 3; 60 3; 100 4];
+G = X' * X
+\end{lstlisting}
+\begin{ketqua}
+G =
+   22500     920
+     920      38
+\end{ketqua}
+Đọc từng phần tử (cách nhìn ``hàng của $X^\top$ $\cdot$ cột của $X$'' = ``cột $\cdot$ cột''): $G_{11}=50^2+80^2+60^2+100^2=22500=\|\text{cột diện tích}\|^2$; $G_{22}=4+9+9+16=38$; $G_{12}=50\cdot2+80\cdot3+60\cdot3+100\cdot4=920$ = tích vô hướng hai cột đặc trưng. Nếu các cột đã trừ trung bình, $\tfrac{1}{m-1}X^\top X$ chính là \textbf{ma trận hiệp phương sai} --- trung tâm của PCA (bài 08) và của phương trình chuẩn $X^\top X\bw=X^\top\by$ (bài 04--06). Chú ý chênh lệch $22500$ và $38$: các đặc trưng khác thang đo --- lý do cần chuẩn hoá (bài 03).
+
+\paragraph{Ma trận tương đồng $XX^\top$.} Ngược lại, $XX^\top$ ($m\times m$) chứa tích vô hướng giữa mọi cặp \emph{quan sát}. Chuẩn hoá mỗi hàng về độ dài 1 trước, ta được ma trận cosine --- toàn bộ $m^2$ cặp chỉ bằng một phép nhân ma trận.
+
+\begin{vidu}[title={Hệ gợi ý nhỏ: ai có ``gu'' giống An?}]
+Năm người chấm 4 phim (0 = chưa xem):
+\begin{pycode}
+import numpy as np
+np.set_printoptions(precision=3, suppress=True)
+ten = ["An", "Bình", "Chi", "Dũng", "Em"]
+#            HĐ1 HĐ2 TC1 TC2   (HĐ = phim hành động, TC = phim tình cảm)
+R = np.array([[5,  4,  0,  1],    # An
+              [4,  5,  1,  0],    # Bình
+              [1,  0,  5,  4],    # Chi
+              [0,  1,  4,  5],    # Dũng
+              [5,  5,  0,  0]])   # Em
+Rn = R / np.linalg.norm(R, axis=1, keepdims=True)   # mỗi hàng dài 1
+S = Rn @ Rn.T                                       # mọi cặp cosine: 1 phép nhân
+print(S)
+k = np.argsort(-S[0])[1]                            # bỏ chính An (cột 0)
+print("Người giống An nhất:", ten[k], "với cosine", S[0, k].round(3))
+\end{pycode}
+\begin{ketqua}
+[[1.    0.952 0.214 0.214 0.982]
+ [0.952 1.    0.214 0.214 0.982]
+ [0.214 0.214 1.    0.952 0.109]
+ [0.214 0.214 0.952 1.    0.109]
+ [0.982 0.982 0.109 0.109 1.   ]]
+Người giống An nhất: Em với cosine 0.982
+\end{ketqua}
+Hai nhóm hiện rõ: \{An, Bình, Em\} thích phim hành động, \{Chi, Dũng\} thích phim tình cảm. Gợi ý cho An những phim Em thích mà An chưa xem. \code{sklearn.metrics.pairwise.cosine\_similarity(R)} cho cùng ma trận $S$ (hàng đầu: \code{[1. 0.952 0.214 0.214 0.982]}). Bài 08 làm tốt hơn: dùng SVD để \emph{điền} các ô 0.
+\end{vidu}
+
+% =====================================================================
+\section*{Tổng kết, tự kiểm tra, thuật ngữ}
+\addcontentsline{toc}{section}{Tổng kết, tự kiểm tra, thuật ngữ}
+
+\begin{tongket}[title={Tổng kết bài 2}]
+\begin{itemize}
+  \item Vector: danh sách số = mũi tên. Tổ hợp tuyến tính $c_1\bv_1+\dots+c_k\bv_k$ là phép toán trung tâm.
+  \item $\bx^\top\by=\sum x_iy_i$; $\|\bx\|=\sqrt{\bx^\top\bx}$; $\cos\theta=\bx^\top\by/(\|\bx\|\|\by\|)$ --- độ tương đồng cosine. Cauchy--Schwarz đảm bảo $|\cos\theta|\le1$.
+  \item $A\bx$ theo hàng = các tích vô hướng; theo cột = $x_1\ba_1+\dots+x_n\ba_n$. Cột $j$ của $A$ là ảnh của $\be_j$.
+  \item Ma trận = biến đổi tuyến tính; $AB$ = làm $B$ trước rồi $A$; $AB\ne BA$; bốn cách nhìn $AB$; $(AB)^\top=B^\top A^\top$.
+  \item Độc lập tuyến tính $\iff$ $A\bc=\bzero$ chỉ có $\bc=\bzero$. Đặc trưng phụ thuộc tuyến tính (đa cộng tuyến) $\Rightarrow$ hệ số không duy nhất.
+  \item $\Range A$ = span các cột; $\Null A=\{\bx:A\bx=\bzero\}$; $\rank A+\dim\Null A=n$. $A\bx=\bb$ có nghiệm $\iff\bb\in\Range A$; nghiệm tổng quát = nghiệm riêng + hạch.
+  \item $A$ vuông khả nghịch $\iff\rank A=n$. Không giải hệ bằng \code{inv(A)*b}: dùng \code{A\textbackslash b}.
+  \item Chi phí: $\bx^\top\by$: $2n$; $A\bx$: $2mn$; $AB$: $2mnp$ flop. Đặt ngoặc khôn: $A(B\bx)$. Vector hoá thay vì vòng lặp.
+\end{itemize}
+\end{tongket}
+
+\begin{tukiemtra}
+\begin{enumerate}
+  \item Cho $\bu=(1,2)$, $\bv=(3,-1)$. Vẽ $\bu+\bv$ và $2\bu-\bv$. Tính $\bu^\top\bv$; hai vector có vuông góc không?
+  \item Vì sao cosine của VB1 và VB2 (mục 1.5) gần 1 dù VB2 ngắn hơn nhiều? Khi nào nên dùng khoảng cách Euclid thay cho cosine?
+  \item Tính $A\bx$ theo cột với $A=\begin{bmatrix}1&0\\2&1\end{bmatrix}$, $\bx=(3,-1)$. Kết quả là tổ hợp nào của các cột?
+  \item Tại sao ``cột $j$ của $A$ là ảnh của $\be_j$''? Dùng điều đó viết ma trận phản xạ qua trục hoành.
+  \item Vì sao trong $AB$ thì $B$ tác động trước? Cho một ví dụ $AB\ne BA$ bằng lời (biến đổi hình học).
+  \item Phát biểu định nghĩa độc lập tuyến tính. Ba cột (diện tích, giá USD, giá VND) có độc lập không? Hậu quả với \code{LinearRegression}?
+  \item Phát biểu công thức chiều. Ma trận $5\times8$ có hạch ít nhất bao nhiêu chiều? Vì sao?
+  \item Khi nào $A\bx=\bb$ có nghiệm? Khi nào nghiệm duy nhất? Viết dạng nghiệm tổng quát và giải thích vì sao nó đúng.
+  \item Nêu ba lý do không dùng \code{inv(A)*b}.
+  \item Đếm flop của $(AB)\bx$ và $A(B\bx)$ với $A,B\in\R^{n\times n}$. Octave tính \code{A*B*x} theo thứ tự nào?
+  \item Phần tử $(j,k)$ của $X^\top X$ có nghĩa gì? Vì sao $X^\top X$ luôn đối xứng?
+  \item \textbf{Giải thích cho bạn cùng lớp bằng lời}: ``Vì sao khi có hai cột đặc trưng tỉ lệ với nhau thì hệ số hồi quy in ra không đáng tin, dù dự đoán vẫn tốt?'' (dùng các từ: tổ hợp cột, hạch).
+\end{enumerate}
+\end{tukiemtra}
+
+\subsection*{Bảng thuật ngữ Việt -- Anh}
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.42\linewidth}>{\raggedright\arraybackslash}p{0.5\linewidth}@{}}
+\toprule
+\textbf{Tiếng Việt} & \textbf{Tiếng Anh} \\
+\midrule
+\endhead
+tổ hợp tuyến tính & linear combination \\
+tích vô hướng & dot product, inner product \\
+chuẩn (độ dài) Euclid & Euclidean norm, 2-norm \\
+độ tương đồng cosine & cosine similarity \\
+trực giao, vuông góc & orthogonal \\
+biến đổi tuyến tính & linear transformation (linear map) \\
+phép quay, co giãn, chiếu, trượt, phản xạ & rotation, scaling, projection, shear, reflection \\
+tích ngoài & outer product \\
+giao hoán & commutative \\
+ma trận đơn vị & identity matrix \\
+chuyển vị & transpose \\
+độc lập / phụ thuộc tuyến tính & linearly independent / dependent \\
+không gian con; span & subspace; span \\
+cơ sở; số chiều & basis; dimension \\
+ảnh (không gian cột) & range, column space \\
+hạch (không gian không) & null space, kernel \\
+hạng; công thức chiều & rank; rank--nullity theorem \\
+nghiệm riêng; nghiệm tổng quát & particular solution; general solution \\
+khả nghịch; suy biến & invertible (non-singular); singular \\
+đa cộng tuyến & multicollinearity \\
+ma trận đường chéo / tam giác / đối xứng / trực giao & diagonal / triangular / symmetric / orthogonal matrix \\
+ma trận băng / ba đường chéo / thưa & band / tridiagonal / sparse matrix \\
+ma trận Gram; ma trận hiệp phương sai & Gram matrix; covariance matrix \\
+phép tính dấu phẩy động & flop (floating point operation) \\
+vector hoá & vectorization \\
+\bottomrule
+\end{longtable}}
+
+\begin{doichieu}[title={Đọc thêm từ sách}]
+\begin{itemize}
+  \item \sach{GVL 1.1.1--1.1.4}{26--27}: ký hiệu, phép toán ma trận và vector. \sach{GVL 1.1.5--1.1.6}{28--29}: tích vô hướng, saxpy, $A\bx$ theo hàng và theo cột (gaxpy). \sach{GVL 1.1.9}{31}: tích ngoài. \sach{GVL 1.1.10--1.1.14}{32--35}: các cách viết thuật toán nhân ma trận (tích vô hướng, saxpy, tích ngoài). \sach{GVL 1.1.15--1.1.17}{36}: đếm flop, big-O, BLAS. Bài tập P1.1.4 \sach{GVL}{37}: thứ tự nhân $ABC$.
+  \item \sach{GVL 1.2.1}{39}, \sach{GVL 1.2.6--1.2.7}{42}: ma trận băng, đường chéo, đối xứng. \sach{GVL 1.3.11}{54}: Strassen.
+  \item \sach{GVL 2.1.1}{88}: độc lập, span, cơ sở, số chiều; ảnh, hạch, hạng, nghịch đảo ở các trang 88--89.
+  \item \sach{HJ 0.1}{20--23}: không gian vector, span, độc lập, cơ sở, số chiều. \sach{HJ 0.2}{24--27}: ma trận như biến đổi tuyến tính, ảnh/hạch, công thức chiều (0.2.3), ``metamechanics'' của phép nhân (0.2.6, tr.~26). \sach{HJ 0.4}{31--32}: hạng. \sach{HJ 0.5}{33}: khả nghịch. \sach{HJ 0.6}{34}: tích vô hướng, Cauchy--Schwarz, góc. \sach{HJ 0.9}{49--54}: các lớp ma trận đặc biệt.
+  \item \sachmuc{Wendland ch.1}: ký hiệu và kiến thức nền ĐSTT dùng cho cả sách.
+\end{itemize}
+\end{doichieu}
+
+\end{document}

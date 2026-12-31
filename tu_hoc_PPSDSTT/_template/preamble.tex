@@ -1,0 +1,407 @@
+% =============================================================================
+% Preamble chung cho bộ tự học "Phương pháp số cho đại số tuyến tính"
+% Chép từ khoa_hoc_du_lieu/tu_hoc_KHDL/_template/preamble.tex; khác biệt:
+%   khối code mặc định là Octave/MATLAB (lớp dùng GNU Octave), có thêm style
+%   pycode cho đoạn đối chiếu NumPy, và lệnh \sach{..}{..} trích dẫn sách.
+% Yêu cầu: định nghĩa \courseshortheader, \coverbookline, \covermaintitle,
+%          \coversubtitle TRƯỚC khi \input file này.
+% Biên dịch: pdfLaTeX (MiKTeX / TeX Live / Overleaf), chạy 2 lần để có mục lục.
+% =============================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[vietnamese,shorthands=off]{babel} % tắt phím tắt " của babel (code hay có "-, "=)
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{geometry}
+\usepackage{enumitem}
+\usepackage[most]{tcolorbox}
+\usepackage[pdfpagelabels=false]{hyperref} % tránh lỗi khi trang bị ngắt giữa khối code có chữ Việt
+\usepackage{fancyhdr}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{tikz}
+\usetikzlibrary{calc,arrows.meta,decorations.pathreplacing,positioning,shapes.geometric}
+\usepackage{eso-pic}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{upquote}
+
+\geometry{a4paper, margin=2cm, bottom=2.5cm}
+\hypersetup{colorlinks=true, linkcolor=blue!70!black, urlcolor=blue}
+\setlist[itemize]{topsep=4pt, itemsep=2pt}
+\setlist[enumerate]{topsep=4pt, itemsep=2pt}
+
+% ---------------------------------------------------------------- hộp dựng sẵn
+% Header/footer/watermark có chữ Việt được dựng sẵn thành hộp ngay đầu tài liệu.
+% Lý do: nếu trang bị ngắt giữa một khối code (listings), lúc in trang các byte
+% UTF-8 đang mang nghĩa của listings -> chữ Việt trong header sẽ gây lỗi.
+\newsavebox{\vnHeadL}\newsavebox{\vnHeadR}
+\newsavebox{\vnFootL}\newsavebox{\vnFootR}\newsavebox{\vnWater}
+\AtBeginDocument{%
+  \sbox{\vnHeadL}{\small\textit{\courseshortheader}}%
+  \sbox{\vnHeadR}{\small\textit{Đặng Tấn Quí}}%
+  \sbox{\vnFootL}{\footnotesize\textcopyright\ Đặng Tấn Quí}%
+  \sbox{\vnFootR}{\footnotesize SĐT: 0377\,122\,210}%
+  \sbox{\vnWater}{\fontsize{60}{72}\selectfont\bfseries\sffamily Đặng Tấn Quí}%
+}
+
+% ---------------------------------------------------------------- UTF-8 khi in trang
+% Khi trang bị ngắt giữa một khối code, listings đang gán nghĩa riêng cho các byte
+% 128--255; lúc đó LaTeX ghi mục lục/nhãn (có chữ Việt) sẽ hỏng. Ta lưu nghĩa gốc
+% (của inputenc utf8) lúc bắt đầu tài liệu và khôi phục ở đầu mỗi lần in trang.
+\makeatletter
+\def\vn@saveutf{\count@=128 \loop
+  \begingroup\lccode`\~=\count@
+  \lowercase{\endgroup\expandafter\let\csname vn@u\the\count@\endcsname~}%
+  \advance\count@\@ne \ifnum\count@<256 \repeat}
+\def\vn@restoreutf{\count@=128 \loop
+  \begingroup\lccode`\~=\count@
+  \lowercase{\endgroup\expandafter\let\expandafter~\csname vn@u\the\count@\endcsname}%
+  \advance\count@\@ne \ifnum\count@<256 \repeat}
+\AtBeginDocument{\vn@saveutf
+  \output=\expandafter{\expandafter\vn@restoreutf\the\output}}
+\makeatother
+
+% ---------------------------------------------------------------- watermark
+\AddToShipoutPictureFG{%
+  \AtPageCenter{%
+    \begin{tikzpicture}[remember picture, overlay]
+      \node[rotate=45, scale=1, opacity=0.06]{\usebox{\vnWater}};
+    \end{tikzpicture}%
+  }%
+}
+
+% ---------------------------------------------------------------- header/footer
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\usebox{\vnHeadL}}
+\fancyhead[R]{\usebox{\vnHeadR}}
+\fancyfoot[C]{\thepage}
+\fancyfoot[L]{\usebox{\vnFootL}}
+\fancyfoot[R]{\usebox{\vnFootR}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+\fancypagestyle{plain}{%
+  \fancyhf{}
+  \fancyfoot[C]{\thepage}
+  \fancyfoot[L]{\usebox{\vnFootL}}
+  \fancyfoot[R]{\usebox{\vnFootR}}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0.4pt}
+}
+
+% ---------------------------------------------------------------- box lý thuyết (giống mẫu)
+\newtcolorbox{dongco}[1][]{%
+  enhanced, breakable,
+  colback=teal!4!white, colframe=teal!60!black,
+  fonttitle=\bfseries, title={Động cơ học -- Tại sao cần khái niệm này?}, #1%
+}
+\newtcolorbox{ynghia}[1][]{%
+  enhanced, breakable,
+  colback=purple!3!white, colframe=purple!50!black,
+  fonttitle=\bfseries, title={Ý nghĩa \& Trực giác}, #1%
+}
+\newtcolorbox{ungdung}[1][]{%
+  enhanced, breakable,
+  colback=olive!5!white, colframe=olive!60!black,
+  fonttitle=\bfseries, title={Ứng dụng thực tế}, #1%
+}
+\newtcolorbox{dinhnghia}[1][]{%
+  enhanced, breakable,
+  colback=blue!3!white, colframe=blue!60!black,
+  fonttitle=\bfseries, title={Định nghĩa}, #1%
+}
+\newtcolorbox{dinhly}[1][]{%
+  enhanced, breakable,
+  colback=green!3!white, colframe=green!50!black,
+  fonttitle=\bfseries, title={Định lý}, #1%
+}
+\newtcolorbox{tinhchat}[1][]{%
+  enhanced, breakable,
+  colback=yellow!5!white, colframe=orange!50!black,
+  fonttitle=\bfseries, title={Tính chất}, #1%
+}
+\newtcolorbox{phuongphap}[1][]{%
+  enhanced, breakable,
+  colback=gray!5!white, colframe=gray!50!black,
+  fonttitle=\bfseries, title={Phương pháp}, #1%
+}
+\newtcolorbox{luuy}[1][]{%
+  enhanced, breakable,
+  colback=red!3!white, colframe=red!50!black,
+  fonttitle=\bfseries, title={Lưu ý}, #1%
+}
+\newtcolorbox{congthuc}[1][]{%
+  enhanced, breakable,
+  colback=cyan!3!white, colframe=cyan!50!black,
+  fonttitle=\bfseries, title={Công thức}, #1%
+}
+\newtcolorbox{vidu}[1][]{%
+  enhanced, breakable,
+  colback=violet!3!white, colframe=violet!50!black,
+  fonttitle=\bfseries, title={Ví dụ}, #1%
+}
+\newtcolorbox{phanvidu}[1][]{%
+  enhanced, breakable,
+  colback=red!2!white, colframe=red!40!black,
+  fonttitle=\bfseries, title={Phản ví dụ}, #1%
+}
+\newtcolorbox{tongket}[1][]{%
+  enhanced, breakable,
+  colback=blue!4!white, colframe=blue!70!black,
+  fonttitle=\bfseries, title={Tổng kết chương}, #1%
+}
+
+% ---------------------------------------------------------------- box bổ sung cho tự học
+% Đối chiếu với tài liệu gốc (slide / sách)
+\newtcolorbox{doichieu}[1][]{%
+  enhanced, breakable,
+  colback=brown!5!white, colframe=brown!60!black,
+  fonttitle=\bfseries, title={Đối chiếu tài liệu gốc}, #1%
+}
+% Thực hành ngay (gõ lại code, thử nghiệm)
+\newtcolorbox{thuchanh}[1][]{%
+  enhanced, breakable,
+  colback=green!4!white, colframe=green!40!black,
+  fonttitle=\bfseries, title={Thực hành ngay}, #1%
+}
+% Đề bài tập
+\newtcolorbox{baitap}[1][]{%
+  enhanced, breakable,
+  colback=orange!4!white, colframe=orange!70!black,
+  fonttitle=\bfseries, title={Bài tập}, #1%
+}
+% Gợi ý (đọc khi bí)
+\newtcolorbox{goiy}[1][]{%
+  enhanced, breakable,
+  colback=yellow!6!white, colframe=yellow!50!black,
+  fonttitle=\bfseries, title={Gợi ý}, #1%
+}
+% Lời giải
+\newtcolorbox{loigiai}[1][]{%
+  enhanced, breakable,
+  colback=gray!3!white, colframe=black!60,
+  fonttitle=\bfseries, title={Lời giải}, #1%
+}
+% Câu hỏi tự kiểm tra (ôn vấn đáp)
+\newtcolorbox{tukiemtra}[1][]{%
+  enhanced, breakable,
+  colback=magenta!3!white, colframe=magenta!50!black,
+  fonttitle=\bfseries, title={Câu hỏi tự kiểm tra}, #1%
+}
+
+% ---------------------------------------------------------------- code Python
+\definecolor{codekw}{RGB}{0,0,160}
+\definecolor{codestr}{RGB}{163,21,21}
+\definecolor{codecmt}{RGB}{0,128,0}
+\definecolor{codenum}{RGB}{110,110,110}
+
+\lstdefinestyle{pycode}{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{codekw}\bfseries,
+  stringstyle=\color{codestr},
+  commentstyle=\color{codecmt}\itshape,
+  numberstyle=\tiny\color{codenum},
+  morekeywords={True,False,None,self,as,with,yield,lambda,nonlocal},
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  tabsize=4,
+  frame=single,
+  framerule=0.4pt,
+  rulecolor=\color{black!25},
+  backgroundcolor=\color{black!2},
+  xleftmargin=0.2cm,
+  xrightmargin=0.2cm,
+  % --- chữ tiếng Việt có dấu trong code/comment/chuỗi (pdfLaTeX).
+  % Mỗi chữ được thay bằng ô tương ứng trong bảng mã T5 của vntex (\symbol{n});
+  % cần extendedchars=false. Sinh tự động từ t5enc.def -- đừng sửa tay.
+  extendedchars=false,
+  literate=
+    {á}{{\symbol{161}}}1
+    {à}{{\symbol{160}}}1
+    {ả}{{\symbol{163}}}1
+    {ã}{{\symbol{162}}}1
+    {ạ}{{\symbol{164}}}1
+    {ă}{{\symbol{171}}}1
+    {ắ}{{\symbol{173}}}1
+    {ằ}{{\symbol{172}}}1
+    {ẳ}{{\symbol{175}}}1
+    {ẵ}{{\symbol{174}}}1
+    {ặ}{{\symbol{176}}}1
+    {â}{{\symbol{165}}}1
+    {ấ}{{\symbol{167}}}1
+    {ầ}{{\symbol{166}}}1
+    {ẩ}{{\symbol{169}}}1
+    {ẫ}{{\symbol{168}}}1
+    {ậ}{{\symbol{170}}}1
+    {é}{{\symbol{178}}}1
+    {è}{{\symbol{177}}}1
+    {ẻ}{{\symbol{180}}}1
+    {ẽ}{{\symbol{179}}}1
+    {ẹ}{{\symbol{181}}}1
+    {ê}{{\symbol{182}}}1
+    {ế}{{\symbol{184}}}1
+    {ề}{{\symbol{183}}}1
+    {ể}{{\symbol{186}}}1
+    {ễ}{{\symbol{185}}}1
+    {ệ}{{\symbol{187}}}1
+    {í}{{\symbol{189}}}1
+    {ì}{{\symbol{188}}}1
+    {ỉ}{{\symbol{191}}}1
+    {ĩ}{{\symbol{190}}}1
+    {ị}{{\symbol{224}}}1
+    {ó}{{\symbol{226}}}1
+    {ò}{{\symbol{225}}}1
+    {ỏ}{{\symbol{228}}}1
+    {õ}{{\symbol{227}}}1
+    {ọ}{{\symbol{229}}}1
+    {ô}{{\symbol{230}}}1
+    {ố}{{\symbol{232}}}1
+    {ồ}{{\symbol{231}}}1
+    {ổ}{{\symbol{234}}}1
+    {ỗ}{{\symbol{233}}}1
+    {ộ}{{\symbol{235}}}1
+    {ơ}{{\symbol{236}}}1
+    {ớ}{{\symbol{238}}}1
+    {ờ}{{\symbol{237}}}1
+    {ở}{{\symbol{240}}}1
+    {ỡ}{{\symbol{239}}}1
+    {ợ}{{\symbol{241}}}1
+    {ú}{{\symbol{243}}}1
+    {ù}{{\symbol{242}}}1
+    {ủ}{{\symbol{245}}}1
+    {ũ}{{\symbol{244}}}1
+    {ụ}{{\symbol{246}}}1
+    {ư}{{\symbol{247}}}1
+    {ứ}{{\symbol{249}}}1
+    {ừ}{{\symbol{248}}}1
+    {ử}{{\symbol{251}}}1
+    {ữ}{{\symbol{250}}}1
+    {ự}{{\symbol{252}}}1
+    {ý}{{\symbol{254}}}1
+    {ỳ}{{\symbol{253}}}1
+    {ỷ}{{\symbol{27}}}1
+    {ỹ}{{\symbol{255}}}1
+    {ỵ}{{\symbol{29}}}1
+    {Á}{{\symbol{129}}}1
+    {À}{{\symbol{128}}}1
+    {Ả}{{\symbol{131}}}1
+    {Ã}{{\symbol{130}}}1
+    {Ạ}{{\symbol{132}}}1
+    {Ă}{{\symbol{139}}}1
+    {Ắ}{{\symbol{141}}}1
+    {Ằ}{{\symbol{140}}}1
+    {Ẳ}{{\symbol{143}}}1
+    {Ẵ}{{\symbol{142}}}1
+    {Ặ}{{\symbol{144}}}1
+    {Â}{{\symbol{133}}}1
+    {Ấ}{{\symbol{135}}}1
+    {Ầ}{{\symbol{134}}}1
+    {Ẩ}{{\symbol{137}}}1
+    {Ẫ}{{\symbol{136}}}1
+    {Ậ}{{\symbol{138}}}1
+    {É}{{\symbol{146}}}1
+    {È}{{\symbol{145}}}1
+    {Ẻ}{{\symbol{148}}}1
+    {Ẽ}{{\symbol{147}}}1
+    {Ẹ}{{\symbol{149}}}1
+    {Ê}{{\symbol{150}}}1
+    {Ế}{{\symbol{152}}}1
+    {Ề}{{\symbol{151}}}1
+    {Ể}{{\symbol{154}}}1
+    {Ễ}{{\symbol{153}}}1
+    {Ệ}{{\symbol{155}}}1
+    {Í}{{\symbol{157}}}1
+    {Ì}{{\symbol{156}}}1
+    {Ỉ}{{\symbol{159}}}1
+    {Ĩ}{{\symbol{158}}}1
+    {Ị}{{\symbol{192}}}1
+    {Ó}{{\symbol{194}}}1
+    {Ò}{{\symbol{193}}}1
+    {Ỏ}{{\symbol{196}}}1
+    {Õ}{{\symbol{195}}}1
+    {Ọ}{{\symbol{197}}}1
+    {Ô}{{\symbol{198}}}1
+    {Ố}{{\symbol{200}}}1
+    {Ồ}{{\symbol{199}}}1
+    {Ổ}{{\symbol{202}}}1
+    {Ỗ}{{\symbol{201}}}1
+    {Ộ}{{\symbol{203}}}1
+    {Ơ}{{\symbol{204}}}1
+    {Ớ}{{\symbol{206}}}1
+    {Ờ}{{\symbol{205}}}1
+    {Ở}{{\symbol{208}}}1
+    {Ỡ}{{\symbol{207}}}1
+    {Ợ}{{\symbol{209}}}1
+    {Ú}{{\symbol{211}}}1
+    {Ù}{{\symbol{210}}}1
+    {Ủ}{{\symbol{213}}}1
+    {Ũ}{{\symbol{212}}}1
+    {Ụ}{{\symbol{214}}}1
+    {Ư}{{\symbol{215}}}1
+    {Ứ}{{\symbol{217}}}1
+    {Ừ}{{\symbol{216}}}1
+    {Ử}{{\symbol{219}}}1
+    {Ữ}{{\symbol{218}}}1
+    {Ự}{{\symbol{220}}}1
+    {Ý}{{\symbol{222}}}1
+    {Ỳ}{{\symbol{221}}}1
+    {Ỷ}{{\symbol{26}}}1
+    {Ỹ}{{\symbol{223}}}1
+    {Ỵ}{{\symbol{28}}}1
+    {đ}{{\symbol{31}}}1
+    {Đ}{{\symbol{30}}}1
+}
+% Octave / MATLAB: kế thừa toàn bộ (kể cả bảng chữ Việt), đổi ngôn ngữ
+\lstdefinestyle{octcode}{
+  style=pycode,
+  language=Matlab,
+  morekeywords={eye,zeros,ones,rand,randn,size,rank,null,orth,eig,svd,pinv,inv,
+    norm,dot,diag,triu,tril,spdiags,sparse,full,vander,polyfit,polyval,linspace,
+    max,min,abs,sum,disp,printf,fprintf,numel,length,tic,toc,qr,chol,lu,cond,
+    trace,det,kron,sqrt,sin,cos,pi,log,exp,plot,hold,legend,xlabel,ylabel,
+    title,grid,function,endfunction,endfor,endif,endwhile,printf},
+  morecomment=[l]{\#},
+}
+\lstset{style=octcode}
+
+% Khối kết quả chạy (output) -- không tô màu cú pháp
+\lstdefinestyle{pyout}{
+  style=pycode,
+  language={},
+  basicstyle=\ttfamily\small\color{black!75},
+  backgroundcolor=\color{yellow!4},
+  frame=leftline,
+  rulecolor=\color{orange!60!black},
+}
+\lstnewenvironment{ketqua}{\lstset{style=pyout}}{}
+
+% Lệnh tiện ích
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\slide}[2]{\textsf{\color{brown!60!black}[Slide #1, tr.~#2]}}
+\providecommand{\sach}[2]{\textsf{\color{brown!60!black}[#1, tr.~#2]}}
+\providecommand{\sachmuc}[1]{\textsf{\color{brown!60!black}[#1]}}
+% Đoạn code Python/NumPy đối chiếu
+\lstnewenvironment{pycode}{\lstset{style=pycode}}{}
+% Ký hiệu toán dùng chung
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\K}{\mathbb{K}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\bx}{\mathbf{x}}
+\newcommand{\by}{\mathbf{y}}
+\newcommand{\bu}{\mathbf{u}}
+\newcommand{\be}{\mathbf{e}}
+\newcommand{\bb}{\mathbf{b}}
+\newcommand{\bzero}{\mathbf{0}}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\Span}{Span}
+\DeclareMathOperator{\Range}{Range}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\dotp}{dot}
